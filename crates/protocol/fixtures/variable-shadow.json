@@ -24,6 +24,9 @@
             "blur": 2,
             "spread": -1,
             "color": "#0000001a",
+            "colorToken": {
+              "variableId": "var_0193f2a4c1d27401"
+            },
             "inset": false
           }
         ]

@@ -47,13 +47,29 @@ export const ColorValueSchema = z.object({
 });
 export type ColorValue = z.infer<typeof ColorValueSchema>;
 
-/** One box shadow. Bind the whole shadow to a `shadow` variable for tokens. */
+/** A binding to a variable by ID. The value resolves per mode. */
+export const TokenRefSchema = z.object({
+  variableId: VariableIdSchema,
+});
+export type TokenRef = z.infer<typeof TokenRefSchema>;
+
+/**
+ * One box shadow. `color` is a CSS color. To use tokens, bind the whole shadow
+ * to a `shadow` variable, or bind just its color with `colorToken`.
+ */
 export const ShadowSchema = z.object({
   x: z.number(),
   y: z.number(),
   blur: z.number(),
   spread: z.number(),
+  /**
+   * The literal color. When `colorToken` is set, this is the fallback used
+   * where the variable can't be resolved, and writers keep it equal to the
+   * variable's value in its collection's default mode.
+   */
   color: z.string(),
+  /** Binds the color to a `color` variable, resolved per mode. */
+  colorToken: TokenRefSchema.optional(),
   inset: z.boolean().default(false),
 });
 export type Shadow = z.infer<typeof ShadowSchema>;
@@ -62,12 +78,6 @@ export const ShadowsValueSchema = z.object({
   value: z.array(ShadowSchema),
 });
 export type ShadowsValue = z.infer<typeof ShadowsValueSchema>;
-
-/** A binding to a variable by ID. The value resolves per mode. */
-export const TokenRefSchema = z.object({
-  variableId: VariableIdSchema,
-});
-export type TokenRef = z.infer<typeof TokenRefSchema>;
 
 /** A property value: a literal or a token binding, tagged by `kind`. */
 export const PropValueSchema = z.discriminatedUnion("kind", [

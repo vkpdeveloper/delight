@@ -50,7 +50,7 @@ import {
   VariableValueSchema,
 } from "./library";
 import { DesignLinkSchema } from "./link";
-import { NodeSchema, PageSchema, ProjectSchema } from "./model";
+import { NodeKindSchema, NodeSchema, PageSchema, ProjectSchema } from "./model";
 import { OpSchema } from "./ops";
 import { EnforcementSchema, RuleConfigSchema } from "./policy";
 import {
@@ -669,6 +669,21 @@ export const ExportFileSchema = z.object({
 });
 export type ExportFile = z.infer<typeof ExportFileSchema>;
 
+/** Where one design layer ended up in the exported source. */
+export const ExportNodeRefSchema = z.object({
+  nodeId: NodeIdSchema,
+  name: z.string(),
+  kind: NodeKindSchema,
+  /** Path of the file in `files`. */
+  file: z.string(),
+  /** 1-based line and column of the element's opening tag. */
+  line: UintSchema,
+  column: UintSchema,
+  /** The element or component it became, or `#text` for a text node. */
+  element: z.string(),
+});
+export type ExportNodeRef = z.infer<typeof ExportNodeRefSchema>;
+
 export const ExportManifestSchema = z.object({
   /** Packages and versions the export needs. */
   dependencies: z.array(z.string()).default([]),
@@ -678,6 +693,11 @@ export const ExportManifestSchema = z.object({
   unverified: z.array(z.string()).default([]),
   /** Lossy or unsupported conversions, such as DTCG fields. */
   lossy: z.array(z.string()).default([]),
+  /**
+   * Where each exported design layer ended up in the source, so an exported
+   * element can be traced back to its node.
+   */
+  nodeRefs: z.array(ExportNodeRefSchema).default([]),
 });
 export type ExportManifest = z.infer<typeof ExportManifestSchema>;
 
