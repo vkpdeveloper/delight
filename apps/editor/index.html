@@ -2,8 +2,29 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
     <title>Delight</title>
+    <script>
+      // Apply the editor theme before first paint, so Dark never flashes
+      // Light. The same keys are read again by the app.
+      (() => {
+        try {
+          const theme = localStorage.getItem("delight.editor-theme");
+          const dark =
+            theme === "dark" ||
+            (theme !== "light" &&
+              matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+          if (localStorage.getItem("delight.agent-motion") === "off") {
+            document.documentElement.dataset.agentMotion = "off";
+          }
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
