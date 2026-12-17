@@ -12,13 +12,13 @@ The build is 40 PRs in four waves; a PR starts as soon as the PRs it depends on 
 
 ### Waves
 
-| Wave | PRs | Starts when | Purpose |
-| --- | --- | --- | --- |
-| 0 | 2 | Now | Monorepo setup, Mac Mini scripts, shared contracts, this plan |
-| 1 | 20 | W0-1 merged | Independent parts built against the contracts, with stand-ins for their neighbours |
-| 2 | 12 | Each PR's listed Wave 1 dependencies merged | Wiring parts together: the vertical slice, live editor data, issues, rendering, history UI, auth, packaging, motion of agents at work, attribution |
-| 3 | 6 | W2-01 and W2-02 merged | End-to-end acceptance, load harness with short load checks, browser scale, accessibility, failure drills, agent evaluation |
-| Later | 0 | Wave 3 merged, when Kuru chooses | The two long performance runs (section 6); not a PR and not part of any wave |
+| Wave  | PRs | Starts when                                 | Purpose                                                                                                                                            |
+| ----- | --- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0     | 2   | Now                                         | Monorepo setup, Mac Mini scripts, shared contracts, this plan                                                                                      |
+| 1     | 20  | W0-1 merged                                 | Independent parts built against the contracts, with stand-ins for their neighbours                                                                 |
+| 2     | 12  | Each PR's listed Wave 1 dependencies merged | Wiring parts together: the vertical slice, live editor data, issues, rendering, history UI, auth, packaging, motion of agents at work, attribution |
+| 3     | 6   | W2-01 and W2-02 merged                      | End-to-end acceptance, load harness with short load checks, browser scale, accessibility, failure drills, agent evaluation                         |
+| Later | 0   | Wave 3 merged, when Kuru chooses            | The two long performance runs (section 6); not a PR and not part of any wave                                                                       |
 
 ### Ownership
 
@@ -48,7 +48,7 @@ Use these names exactly; `docs/contracts.md` and the Rust doc comments have the 
 - **Writes** (`write`): `WriteRequest {projectId, operationId, expect: Expectations {generation, artboards, library?, document?}, ops, dryRun, label?}` (at most 500 ops, 256 KiB of TSX per op, an 80-character label); `WriteResult {projectId, operationId, actorId, generation, documentRevision, libraryRevision, artboards, created, checks, replayed, link, dryRun?}`; `CheckSummary {structure, shadcn, visual}`, each a `CheckStatus` tagged `status`: `passed`, `failed`, `pending`, `unavailable`, `skipped`; `DryRunReport`.
 - **Issues** (`issues`): `Issue {source, rule, severity, status, ..., changeAuthor?, reportedBy, conditions?, suggestions, rootCause?}`; `Severity` (`blocking`, `warning`, `suggestion`); `IssueStatus` (`open`, `resolved`, `excepted`, `stale`); `Enforcement` (`explore`, `guided`, `strict`); `Policy`, `RuleConfig`, `PolicyException`, `RULES`.
 - **History** (`history`): `HistoryEntry {sequence, operationId, actor, label?, ...}`, `Checkpoint {author, automatic, bytes, ...}`, `VersionRef` (`current`, `checkpoint`), `Comparison`, `RestorePlan {expectedGeneration, activeEditors, ...}`, `RecoverMode` (`useCurrentLibrary`, `preserveAppearance`).
-- **Sync** (`sync`): `ClientMessage` tagged `type`: `hello`, `subscribe`, `unsubscribe`, `write`, `presence`, `resync`, `ping`. `ServerMessage`: `welcome`, `subscribed`, `patch`, `writeAccepted`, `error`, `presenceUpserted`, `presenceRemoved`, `resyncRequired` (reasons `behind`, `unpatchable`, `reopened`), `generationChanged`, `pong`. `Subscription` and `Snapshot` kinds: `outline`, `library`, `artboard`, `presence`, `issues`. `Patch {subscriptionId, seq, generation, revision, operationId?, actorId?, cursor?, changes}`; `Change` tagged `type`: `projectUpdated`, `pageUpserted`, `pageRemoved`, `artboardUpserted`, `artboardRemoved`, `nodeUpserted`, `nodeRemoved`, `collectionUpserted`, `collectionRemoved`, `variableUpserted`, `variableRemoved`, `componentUpserted`, `componentRemoved`, `assetUpserted`, `assetRemoved`, `issueUpserted`, `issueRemoved`, `policyUpdated`. `PresenceState {actor, pageId?, artboardId?, cursor?, selection, activity, label?, following?, updatedAt}`, `CursorTarget` (`point` or `node`), `Activity` (`idle`, `reading`, `writing`, `inspecting`, `reviewing`), `PresenceUpdate`, `SyncLimits`, `PROTOCOL_VERSION`.
+- **Sync** (`sync`): `ClientMessage` tagged `type`: `hello`, `subscribe`, `unsubscribe`, `write`, `presence`, `resync`, `ping`. `ServerMessage`: `welcome`, `subscribed`, `patch`, `writeAccepted`, `error`, `presenceUpserted`, `presenceRemoved`, `resyncRequired` (reasons `behind`, `unpatchable`, `reopened`), `generationChanged`, `pong`. `Subscription` and `Snapshot` kinds: `outline`, `library`, `artboard`, `presence`, `issues`. `Patch {subscriptionId, seq, generation, revision, operationId?, actorId?, cursor?, changes}`; `Change` tagged `type`: `projectUpdated`, `pageUpserted`, `pageRemoved`, `artboardUpserted`, `artboardRemoved`, `nodeUpserted`, `nodeRemoved`, `collectionUpserted`, `collectionRemoved`, `variableUpserted`, `variableRemoved`, `componentUpserted`, `componentRemoved`, `assetUpserted`, `assetRemoved`, `issueUpserted`, `issueRemoved`, `policyUpdated`, `exceptionUpserted`, `exceptionRemoved` (exceptions are library-scoped and the `library` snapshot carries `exceptions`). `PresenceState {actor, pageId?, artboardId?, cursor?, selection, activity, label?, following?, updatedAt}`, `CursorTarget` (`point` or `node`), `Activity` (`idle`, `reading`, `writing`, `inspecting`, `reviewing`), `PresenceUpdate`, `SyncLimits`, `PROTOCOL_VERSION`.
 - **MCP** (`mcp`): `TOOL_NAMES` in order `project`, `context`, `selection`, `find`, `read`, `canvas`, `write`, `tokens`, `components`, `assets`, `inspect`, `lint`, `history`, `checkpoint`, `export`; each has `<Tool>Input` and `<Tool>Output` (`write` uses `WriteRequest` and `WriteResult`); `tools()` returns descriptors with JSON Schemas; `SERVER_INSTRUCTIONS` goes in the `initialize` result.
 - **Errors** (`error`): `ProtocolError {code, message, opIndex?, path?, line?, column?, snippet?, nextAction?, current?, retryAfterMs?}`. Codes: `invalid_request`, `invalid_op`, `payload_too_large`, `unauthorized`, `permission_denied`, `agent_identity_required`, `not_found`, `project_not_open`, `locked`, `stale_revision`, `stale_generation`, `operation_id_reused`, `conflict`, `invalid_tsx`, `unknown_component`, `unknown_class`, `unknown_property`, `type_mismatch`, `unit_mismatch`, `token_cycle`, `unresolved_alias`, `referenced_by_others`, `migration_required`, `policy_blocked`, `rate_limited`, `queue_full`, `render_unavailable`, `lint_unavailable`, `unsupported_format`, `newer_format`, `integrity_failed`, `disk_full`, `io`, `internal`.
 - **Links** (`link`): `DesignLink {projectId, pageId?, artboardId?, nodeIds, checkpointId?}` as `/p/<projectId>?page=&artboard=&node=<id>,<id>&checkpoint=`.
@@ -102,10 +102,10 @@ These apply to every PR they touch and appear again in the acceptance tests of t
 
 Wave 0 is two PRs, and W0-1 blocks every Wave 1 PR because it defines the shapes they all build against.
 
-| PR | Title | Owns | Depends on |
-| --- | --- | --- | --- |
-| W0-1 | Shared contracts and this plan (in progress, branch `claude/project-thread-l74kk6`) | `crates/protocol/**`, `packages/protocol/**`, `docs/contracts.md`, `docs/plan.md`, root `package.json` workspaces (`packages/*`) | Nothing |
-| W0-2 | Repo setup and Mac Mini scripts (in progress elsewhere) | `scripts/**`, `README.md` development section | Nothing |
+| PR   | Title                                                                               | Owns                                                                                                                             | Depends on |
+| ---- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| W0-1 | Shared contracts and this plan (in progress, branch `claude/project-thread-l74kk6`) | `crates/protocol/**`, `packages/protocol/**`, `docs/contracts.md`, `docs/plan.md`, root `package.json` workspaces (`packages/*`) | Nothing    |
+| W0-2 | Repo setup and Mac Mini scripts (in progress elsewhere)                             | `scripts/**`, `README.md` development section                                                                                    | Nothing    |
 
 ### W0-1 Shared contracts and this plan
 
@@ -161,28 +161,28 @@ Already in progress in another task; included as it stands. `main` is already th
 
 Wave 1 is 20 PRs that start together once W0-1 merges; each builds one part against the contracts and stubs its neighbours, so none waits on another.
 
-| PR | Title | Owns | Depends on |
-| --- | --- | --- | --- |
-| W1-01 | Runtime: HTTP, `/mcp` transport, WebSocket (in progress) | `apps/server/**` | W0-1 |
-| W1-02 | Storage: the `.delight` file | `crates/store/**` | W0-1 |
-| W1-03 | Write engine | `crates/engine/**` | W0-1 |
-| W1-04 | TSX subset parser and printer | `crates/tsx/**` | W0-1 |
-| W1-05 | Tailwind mapping | `crates/tailwind/**`, `packages/tailwind/**` | W0-1 |
-| W1-06 | MCP tools | `crates/mcp/**` | W0-1 |
-| W1-07 | Sync hub and presence | `crates/sync/**` | W0-1 |
-| W1-08 | Sync client | `packages/sync-client/**` | W0-1 |
-| W1-09 | Editor shell and Light/Dark themes (in progress) | editor entry files, `apps/editor/src/shell/**`, theme files | W0-1 |
-| W1-10 | Canvas engine (in progress) | `packages/canvas/**` (`@delight/canvas`) | W0-1 |
-| W1-11 | Motion foundation | `apps/editor/src/motion/**` | W0-1 |
-| W1-12 | Library, tokens and assets UI | `apps/editor/src/features/library/**`, `features/tokens/**`, `features/assets/**` | W0-1 |
-| W1-13 | Inspector | `apps/editor/src/features/inspector/**` | W0-1 |
-| W1-14 | Pages, layers and search | `apps/editor/src/features/pages/**`, `features/layers/**`, `features/search/**` | W0-1 |
-| W1-15 | Preview mode and artboard renderer | `apps/editor/src/features/preview/**` | W0-1 |
-| W1-16 | Presence UI, agent cursors and actor badges | `apps/editor/src/features/presence/**` | W0-1 |
-| W1-17 | Lint rules and shadcn lint adapter | `crates/lint/**` | W0-1 |
-| W1-18 | Checkpoints and history logic | `crates/history/**` | W0-1 |
-| W1-19 | React export | `crates/export/**`, `fixtures/export-app/**` | W0-1 |
-| W1-20 | Starter library (shadcn/ui on Base UI) | `crates/starter/**` | W0-1 |
+| PR    | Title                                                    | Owns                                                                              | Depends on |
+| ----- | -------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------- |
+| W1-01 | Runtime: HTTP, `/mcp` transport, WebSocket (in progress) | `apps/server/**`                                                                  | W0-1       |
+| W1-02 | Storage: the `.delight` file                             | `crates/store/**`                                                                 | W0-1       |
+| W1-03 | Write engine                                             | `crates/engine/**`                                                                | W0-1       |
+| W1-04 | TSX subset parser and printer                            | `crates/tsx/**`                                                                   | W0-1       |
+| W1-05 | Tailwind mapping                                         | `crates/tailwind/**`, `packages/tailwind/**`                                      | W0-1       |
+| W1-06 | MCP tools                                                | `crates/mcp/**`                                                                   | W0-1       |
+| W1-07 | Sync hub and presence                                    | `crates/sync/**`                                                                  | W0-1       |
+| W1-08 | Sync client                                              | `packages/sync-client/**`                                                         | W0-1       |
+| W1-09 | Editor shell and Light/Dark themes (in progress)         | editor entry files, `apps/editor/src/shell/**`, theme files                       | W0-1       |
+| W1-10 | Canvas engine (in progress)                              | `packages/canvas/**` (`@delight/canvas`)                                          | W0-1       |
+| W1-11 | Motion foundation                                        | `apps/editor/src/motion/**`                                                       | W0-1       |
+| W1-12 | Library, tokens and assets UI                            | `apps/editor/src/features/library/**`, `features/tokens/**`, `features/assets/**` | W0-1       |
+| W1-13 | Inspector                                                | `apps/editor/src/features/inspector/**`                                           | W0-1       |
+| W1-14 | Pages, layers and search                                 | `apps/editor/src/features/pages/**`, `features/layers/**`, `features/search/**`   | W0-1       |
+| W1-15 | Preview mode and artboard renderer                       | `apps/editor/src/features/preview/**`                                             | W0-1       |
+| W1-16 | Presence UI, agent cursors and actor badges              | `apps/editor/src/features/presence/**`                                            | W0-1       |
+| W1-17 | Lint rules and shadcn lint adapter                       | `crates/lint/**`                                                                  | W0-1       |
+| W1-18 | Checkpoints and history logic                            | `crates/history/**`                                                               | W0-1       |
+| W1-19 | React export                                             | `crates/export/**`, `fixtures/export-app/**`                                      | W0-1       |
+| W1-20 | Starter library (shadcn/ui on Base UI)                   | `crates/starter/**`                                                               | W0-1       |
 
 Rules for every Wave 1 PR:
 
@@ -499,20 +499,20 @@ Already in progress in thread `cmsg_013yVNtNYPFa658rhTtinXWhWW5apAEasPhMVa24dZS7
 
 Wave 2 is 12 PRs; each starts when the Wave 1 PRs it lists have merged, and W2-01 (the vertical slice) goes first because most others plug into it.
 
-| PR | Title | Owns | Depends on |
-| --- | --- | --- | --- |
-| W2-01 | Vertical slice: runtime wiring | `crates/runtime/**`, `crates/agent-sim/**`, `apps/server/src/app/**` and `apps/server/src/main.rs` until it merges | W1-01 to W1-07, W1-18, W1-20 |
-| W2-02 | Editor live data and links | `apps/editor/src/data/**`, `apps/editor/src/routes/**`, `e2e/playwright.config.ts`, `e2e/support/**`, `e2e/live-data/**` | W1-08 to W1-16, W2-01 |
-| W2-03 | Issues panel and lifecycle | `crates/issues/**`, `apps/editor/src/features/issues/**`, `e2e/issues/**`, `apps/server/src/app/issues.rs` | W1-17, W2-01, W2-02 |
-| W2-04 | Rendered checks and screenshots | `crates/render/**`, `apps/editor/src/features/render-worker/**`, `e2e/render/**`, `apps/server/src/app/render.rs` | W1-15, W2-01, W2-02 |
-| W2-05 | Compare, restore and recover UI | `apps/editor/src/features/history/**`, `e2e/history/**`, `apps/server/src/app/history.rs` | W1-18, W2-01, W2-02 |
-| W2-06 | Undo and redo per actor | `crates/undo/**`, `apps/editor/src/features/undo/**`, `apps/server/src/app/undo.rs` | W1-03, W2-01, W2-02 |
-| W2-07 | Remote access, sign-in and permissions | `crates/auth/**`, `apps/server/src/app/auth.rs` | W2-01 |
-| W2-08 | Single binary, container and start screen | `apps/server/src/cli/**`, `apps/server/build.rs`, `packaging/**`, `apps/editor/src/features/start/**`, additive lines in `apps/server/src/main.rs` | W2-01, W2-02 |
-| W2-09 | Design system and token export | `crates/export/src/design_system/**`, one additive line in `crates/export/src/lib.rs` | W1-19, W1-20 |
-| W2-10 | Agent browser pane and phone layouts | `apps/editor/src/shell/**`, `e2e/layouts/**` | W1-09, W2-02 |
-| W2-11 | Agents at work: motion on the canvas | `packages/canvas/**`, `apps/editor/src/features/presence/**`, `apps/editor/src/features/agent-activity/**`, `e2e/agents-at-work/**` | W1-10, W1-11, W1-16, W2-01, W2-02 |
-| W2-12 | Attribution view | `apps/editor/src/features/attribution/**`, `e2e/attribution/**`, `apps/server/src/app/attribution.rs` | W1-18, W2-01, W2-02 |
+| PR    | Title                                     | Owns                                                                                                                                               | Depends on                        |
+| ----- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| W2-01 | Vertical slice: runtime wiring            | `crates/runtime/**`, `crates/agent-sim/**`, `apps/server/src/app/**` and `apps/server/src/main.rs` until it merges                                 | W1-01 to W1-07, W1-18, W1-20      |
+| W2-02 | Editor live data and links                | `apps/editor/src/data/**`, `apps/editor/src/routes/**`, `e2e/playwright.config.ts`, `e2e/support/**`, `e2e/live-data/**`                           | W1-08 to W1-16, W2-01             |
+| W2-03 | Issues panel and lifecycle                | `crates/issues/**`, `apps/editor/src/features/issues/**`, `e2e/issues/**`, `apps/server/src/app/issues.rs`                                         | W1-17, W2-01, W2-02               |
+| W2-04 | Rendered checks and screenshots           | `crates/render/**`, `apps/editor/src/features/render-worker/**`, `e2e/render/**`, `apps/server/src/app/render.rs`                                  | W1-15, W2-01, W2-02               |
+| W2-05 | Compare, restore and recover UI           | `apps/editor/src/features/history/**`, `e2e/history/**`, `apps/server/src/app/history.rs`                                                          | W1-18, W2-01, W2-02               |
+| W2-06 | Undo and redo per actor                   | `crates/undo/**`, `apps/editor/src/features/undo/**`, `apps/server/src/app/undo.rs`                                                                | W1-03, W2-01, W2-02               |
+| W2-07 | Remote access, sign-in and permissions    | `crates/auth/**`, `apps/server/src/app/auth.rs`                                                                                                    | W2-01                             |
+| W2-08 | Single binary, container and start screen | `apps/server/src/cli/**`, `apps/server/build.rs`, `packaging/**`, `apps/editor/src/features/start/**`, additive lines in `apps/server/src/main.rs` | W2-01, W2-02                      |
+| W2-09 | Design system and token export            | `crates/export/src/design_system/**`, one additive line in `crates/export/src/lib.rs`                                                              | W1-19, W1-20                      |
+| W2-10 | Agent browser pane and phone layouts      | `apps/editor/src/shell/**`, `e2e/layouts/**`                                                                                                       | W1-09, W2-02                      |
+| W2-11 | Agents at work: motion on the canvas      | `packages/canvas/**`, `apps/editor/src/features/presence/**`, `apps/editor/src/features/agent-activity/**`, `e2e/agents-at-work/**`                | W1-10, W1-11, W1-16, W2-01, W2-02 |
+| W2-12 | Attribution view                          | `apps/editor/src/features/attribution/**`, `e2e/attribution/**`, `apps/server/src/app/attribution.rs`                                              | W1-18, W2-01, W2-02               |
 
 Rules for every Wave 2 PR:
 
@@ -654,14 +654,14 @@ sleep 2 && curl -sf http://127.0.0.1:7410/health
 
 Wave 3 is 6 PRs that start once W2-01 and W2-02 have merged; they test the whole product against the spec, and fixes they find go into small separate `fix:` PRs against the owning code.
 
-| PR | Title | Owns | Depends on |
-| --- | --- | --- | --- |
-| W3-01 | Spec acceptance tests end to end | `e2e/acceptance/**` | W2-01 to W2-12 as each merges |
-| W3-02 | Load harness and short load checks | `perf/load/**`, `crates/agent-sim/src/trace/**` | W2-01, W2-08 |
-| W3-03 | 100,000-node canvas and dense artboard | `perf/browser/**` | W2-02, W2-11 |
-| W3-04 | Accessibility pass | `e2e/a11y/**` (fixes go in separate `fix(a11y):` PRs) | W2-02, W2-10 |
-| W3-05 | Failure drills | `perf/drills/**` | W2-01, W2-05, W2-08 |
-| W3-06 | Agent evaluation with the billing reference task | `eval/**` | W2-01 to W2-05, W2-12 |
+| PR    | Title                                            | Owns                                                  | Depends on                    |
+| ----- | ------------------------------------------------ | ----------------------------------------------------- | ----------------------------- |
+| W3-01 | Spec acceptance tests end to end                 | `e2e/acceptance/**`                                   | W2-01 to W2-12 as each merges |
+| W3-02 | Load harness and short load checks               | `perf/load/**`, `crates/agent-sim/src/trace/**`       | W2-01, W2-08                  |
+| W3-03 | 100,000-node canvas and dense artboard           | `perf/browser/**`                                     | W2-02, W2-11                  |
+| W3-04 | Accessibility pass                               | `e2e/a11y/**` (fixes go in separate `fix(a11y):` PRs) | W2-02, W2-10                  |
+| W3-05 | Failure drills                                   | `perf/drills/**`                                      | W2-01, W2-05, W2-08           |
+| W3-06 | Agent evaluation with the billing reference task | `eval/**`                                             | W2-01 to W2-05, W2-12         |
 
 Results from W3-02, W3-03 and W3-05 are written to `perf-results/<date>-<run>/` with a `summary.md` that names the hardware (chip, memory, disk, OS), the dataset, the expanded instance count, the configuration and the exact build (git SHA).
 
@@ -745,7 +745,8 @@ url = "http://127.0.0.1:7410/mcp"
 bearer_token_env_var = "DELIGHT_AGENT_TOKEN"   # once W2-07 adds credentials
 ```
 
-  or the equivalent `codex mcp add` command, then confirm with `codex mcp list`. The T3 session restarts its Codex thread if needed to pick up the server.
+or the equivalent `codex mcp add` command, then confirm with `codex mcp list`. The T3 session restarts its Codex thread if needed to pick up the server.
+
 - **Run:** in the T3 Code session, with GPT-6.3 Astra at high reasoning effort, give the agent only the project link and the spec's brief: "Build a billing page for Atom. Use our existing settings screens. Give me a compact option and a roomier one, and show both at phone width." Run it on the existing-file path (Profile artboard selected, its link pasted) and on the empty-file path (create `Atom.delight`, start from the bundled starter, agent defines palette, type scale, spacing and core controls, inspects a specimen artboard, saves "Foundation"). The agent declares its model and reasoning effort at `context`, and Codex's `clientInfo.name` gives `clientKind` `codex`; its cursor, history entries, checkpoints and the attribution view must show its two-word name, the Codex mark, the model and `high` effort.
 - **Score (spec):** component reuse (no duplicate Button, Input or Card); token use (no unexplained raw colors); task completion (both alternatives, both widths, both modes, named checkpoint recoverable); review (zero unresolved blocking issues, every required check ran on the final revision, manual keyboard and screen reader review recorded); effort (corrections, tool calls, context size, elapsed time, interventions; first runs are the baseline). Compare against a human-reviewed inventory that Kuru signs off.
 - **Hosts:** the spec asks for a plain browser plus Codex, Claude Code and T3 Code. This build runs T3 Code (Codex) on the Mac Mini; other hosts are listed as not yet run unless they are available.
@@ -799,15 +800,15 @@ A run that misses a target is reported as missed, with its measurements; fixes g
 
 ### Measures in each run's summary
 
-| Measure | Target | How |
-| --- | --- | --- |
-| Write latency p50, p95, p99 by operation type | p95 under 100 ms (A), under 50 ms (B); strict lint waits reported separately | `agent-sim` timings from send to acknowledgement |
-| Integrity | Zero lost acknowledged writes, zero silent conflicts | Every receipt checked against stored state after the run and after a restart |
-| Live updates | Commit-to-paint p95 under 100 ms locally; end to end reported separately | Frame probe in a connected editor |
-| Memory | Under 512 MiB resident at steady state (A); no out-of-memory, swapping or growth after warmup (A and B) | RSS sampled every 5 s |
-| CPU | Queue drains after each burst; a quiet project schedules no periodic redraws or whole-project scans | CPU sampled every 5 s; queue depth after bursts |
-| Rendering and lint | Queue wait, execution time, peak memory, explicit status when missing | Render and lint job logs |
-| History | 200 checkpoints: bytes, recovery time, growth against full copies | W1-02 and W1-18 counters |
+| Measure                                       | Target                                                                                                  | How                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Write latency p50, p95, p99 by operation type | p95 under 100 ms (A), under 50 ms (B); strict lint waits reported separately                            | `agent-sim` timings from send to acknowledgement                             |
+| Integrity                                     | Zero lost acknowledged writes, zero silent conflicts                                                    | Every receipt checked against stored state after the run and after a restart |
+| Live updates                                  | Commit-to-paint p95 under 100 ms locally; end to end reported separately                                | Frame probe in a connected editor                                            |
+| Memory                                        | Under 512 MiB resident at steady state (A); no out-of-memory, swapping or growth after warmup (A and B) | RSS sampled every 5 s                                                        |
+| CPU                                           | Queue drains after each burst; a quiet project schedules no periodic redraws or whole-project scans     | CPU sampled every 5 s; queue depth after bursts                              |
+| Rendering and lint                            | Queue wait, execution time, peak memory, explicit status when missing                                   | Render and lint job logs                                                     |
+| History                                       | 200 checkpoints: bytes, recovery time, growth against full copies                                       | W1-02 and W1-18 counters                                                     |
 
 Browser scale (the 100,000-node page and the dense artboard) and the shared token edit are measured in Wave 3 by W3-03, and the failure drills are W3-05; neither is part of these runs.
 

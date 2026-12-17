@@ -5,11 +5,9 @@ import {
   Tabs,
   TabsPanel,
 } from "@/components/ui/tabs";
-import { ActivityPanel } from "@/panels/activity-panel";
-import { DesignPanel } from "@/panels/inspector/design-panel";
-import { IssuesPanel } from "@/panels/issues-panel";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { RightTab } from "@/shell/editor-store";
+import { ActivitySlot, InspectorSlot, IssuesSlot } from "@/shell/slot-content";
 
 /** Design, Activity and Issues behind one segmented control. */
 export function RightPanel() {
@@ -32,13 +30,13 @@ export function RightPanel() {
         </SegmentedTab>
       </SegmentedList>
       <TabsPanel value="design">
-        <DesignPanel />
+        <InspectorSlot place="island" />
       </TabsPanel>
       <TabsPanel value="activity">
-        <ActivityPanel />
+        <ActivitySlot place="island" />
       </TabsPanel>
       <TabsPanel value="issues">
-        <IssuesPanel />
+        <IssuesSlot place="island" />
       </TabsPanel>
     </Tabs>
   );
