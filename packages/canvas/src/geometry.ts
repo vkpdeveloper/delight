@@ -99,7 +99,7 @@ export function distanceSq(a: Point, b: Point): number {
 }
 
 export function clamp(value: number, min: number, max: number): number {
-  return value < min ? min : value > max ? max : value;
+  return Math.max(min, Math.min(max, value));
 }
 
 export function lerp(a: number, b: number, t: number): number {

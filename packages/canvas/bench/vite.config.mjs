@@ -20,8 +20,9 @@ function printSummary(report) {
     return;
   }
   console.log(
-    `[bench] worst p95 ${report.summary.worstP95} ms, ` +
-      `${report.summary.phasesMeeting60}/${report.summary.phasesMeasured} phases at 60 fps`,
+    `[bench] ${report.mode}: worst p95 ${report.summary.worstP95} ms, ` +
+      `${report.summary.phasesMeeting60}/${report.summary.phasesMeasured} phases at 60 fps, ` +
+      `agent cursors ${report.agentCheck.pass ? "pass" : "fail"}`,
   );
 }
 
@@ -66,6 +67,8 @@ export function createBenchConfig(onReport) {
       outDir: fileURLToPath(new URL("../dist", import.meta.url)),
       emptyOutDir: true,
       target: "es2023",
+      // Readable function names in the browser's long-frame reports.
+      minify: false,
     },
     server: { port: 5199, headers: isolation },
     preview: { port: 5199, headers: isolation },

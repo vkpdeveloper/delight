@@ -170,5 +170,5 @@ export function overviewLod(
 }
 
 function clampToRange(v: number, min: number, max: number): number {
-  return v < min ? min : v > max ? max : v;
+  return Math.max(min, Math.min(max, v));
 }

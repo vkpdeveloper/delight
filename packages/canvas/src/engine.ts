@@ -38,6 +38,7 @@ import {
   type ArtboardChrome,
   drawChrome,
   drawOverview,
+  LABEL_FONT_SIZE,
   type LabelHit,
   type OverviewItem,
   type WriteChrome,
@@ -124,6 +125,30 @@ export interface CanvasStats {
   revealBudget: number;
 }
 
+/**
+ * What the engine did in one frame. Kept for the last few hundred frames so a
+ * slow frame can be traced to its cause (a mount, a reveal, a preview
+ * capture, a re-raster) without a profiler.
+ */
+export interface FrameNote {
+  /** The frame's requestAnimationFrame time. */
+  t: number;
+  /** Engine and React script time in the frame, in ms. */
+  workMs: number;
+  /** Artboards that got real DOM in this frame. */
+  mounted: number;
+  /** Artboards whose DOM was released in this frame. */
+  unmounted: number;
+  /** Nodes revealed in this frame. */
+  revealed: number;
+  /** Idle-time preview capture since the previous frame, in ms. */
+  captureMs: number;
+  /** The world layer was redrawn sharp at a new zoom in this frame. */
+  rasterReset: boolean;
+  /** Remote changes animating in this frame. */
+  motions: number;
+}
+
 export interface HitResult {
   artboardId: NodeId | null;
   /** Artboard first, deepest selectable node last. */
@@ -134,6 +159,7 @@ const FADE_IN_MS = 160;
 const ZOOM_SETTLE_MS = 160;
 const CAMERA_ANIMATION_MS = 280;
 const STATS_SIZE = 1200;
+const NOTES_SIZE = 600;
 
 function now(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -202,6 +228,7 @@ export class CanvasEngine {
     gen: Generator<undefined, DisplayItem[], undefined>;
   } | null = null;
   private captureHandle: number | null = null;
+  private warmHandle: number | null = null;
 
   private layoutVersion = 0;
   private measuredVersion = -1;
@@ -235,6 +262,17 @@ export class CanvasEngine {
   private modeListeners = new Set<() => void>();
   private detailListeners = new Set<() => void>();
   private followListeners = new Set<() => void>();
+
+  private notes: FrameNote[] = [];
+  private noteIndex = 0;
+  private pending = {
+    mounted: 0,
+    unmounted: 0,
+    revealed: 0,
+    captureMs: 0,
+    rasterReset: false,
+    motions: 0,
+  };
 
   private intervals = new Float64Array(STATS_SIZE);
   private works = new Float64Array(STATS_SIZE);
@@ -388,9 +426,54 @@ export class CanvasEngine {
     this.measureViewport();
     this.applyWorldTransform();
     this.requestFrame();
+    if (typeof requestIdleCallback === "function" && this.warmHandle === null)
+      this.warmHandle = requestIdleCallback(
+        () => {
+          this.warmHandle = null;
+          this.warmText();
+        },
+        { timeout: 2000 },
+      );
+  }
+
+  /**
+   * The first time a font and weight is used, the browser looks it up and
+   * shapes it, which can hold up that frame. Do it for the canvas's own text
+   * (artboard names, badges, agent cursors and tags) while idle, so the
+   * first agent to arrive doesn't pay for it.
+   */
+  private warmText(): void {
+    const dom = this.dom;
+    if (!dom) return;
+    const font = this.themeValue.font;
+    const sampleText = "Teal Heron · Writing 0123456789";
+    const ctx = dom.chrome.getContext("2d");
+    if (ctx) {
+      ctx.save();
+      for (const f of [
+        `${LABEL_FONT_SIZE}px ${font}`,
+        `500 11px ${font}`,
+        `600 11px ${font}`,
+      ]) {
+        ctx.font = f;
+        ctx.measureText(sampleText);
+      }
+      ctx.restore();
+    }
+    const sample = document.createElement("div");
+    sample.className = "dl-agent-cursor";
+    sample.style.visibility = "hidden";
+    sample.innerHTML = `<div class="dl-agent-label"><span class="dl-agent-client">Codex</span><span class="dl-agent-name">Teal Heron</span></div><span class="dl-agent-tag">${sampleText}</span>`;
+    dom.cursors.appendChild(sample);
+    // Reading a size lays the sample out, which shapes its text.
+    void sample.offsetWidth;
+    sample.remove();
   }
 
   detach(): void {
+    if (this.warmHandle !== null && typeof cancelIdleCallback === "function")
+      cancelIdleCallback(this.warmHandle);
+    this.warmHandle = null;
     for (const cleanup of this.attachCleanups) cleanup();
     this.attachCleanups = [];
     if (this.raf) cancelAnimationFrame(this.raf);
@@ -667,6 +750,7 @@ export class CanvasEngine {
     if (this.cameraValue.zoom === this.rasterZoom) return false;
     if (t - this.zoomChangedAt < ZOOM_SETTLE_MS) return true;
     this.rasterZoom = this.cameraValue.zoom;
+    this.pending.rasterReset = true;
     world.style.willChange = "auto";
     requestAnimationFrame(() => {
       if (this.dom?.world === world) world.style.willChange = "transform";
@@ -1464,6 +1548,7 @@ export class CanvasEngine {
     if (!changed) return;
     for (const id of this.detailSet) {
       if (detail.has(id)) continue;
+      this.pending.unmounted++;
       this.reveals.delete(id);
       this.revealScheduler.remove(id);
       this.readyAt.delete(id);
@@ -1472,6 +1557,7 @@ export class CanvasEngine {
     }
     for (const id of detail) {
       if (this.detailSet.has(id)) continue;
+      this.pending.mounted++;
       // A new key per mount, so a quick leave and return still remounts
       // the artboard with its new reveal.
       this.epochs.set(id, (this.epochs.get(id) ?? 0) + 1);
@@ -1574,6 +1660,15 @@ export class CanvasEngine {
     }
     const budget = Math.min(8, deadline ? deadline.timeRemaining() : 6);
     const until = t + Math.max(2, budget);
+    try {
+      this.captureSlice(until);
+    } finally {
+      this.pending.captureMs += now() - t;
+    }
+    this.scheduleCapture();
+  }
+
+  private captureSlice(until: number): void {
     while (now() < until) {
       if (!this.capture) {
         const next = this.captureQueue.values().next();
@@ -1619,7 +1714,6 @@ export class CanvasEngine {
         this.overviewDirty = true;
       }
     }
-    this.scheduleCapture();
   }
 
   // ---------------------------------------------------------------- frame
@@ -1646,7 +1740,9 @@ export class CanvasEngine {
     this.followTick(t);
     this.flushedAt = now();
     this.store.flush();
-    if (this.motionFx.tick(t).length > 0) {
+    const moved = this.motionFx.tick(t).length;
+    if (moved > 0) {
+      this.pending.motions += moved;
       this.overviewDirty = true;
       this.chromeDirty = true;
     }
@@ -1660,9 +1756,12 @@ export class CanvasEngine {
     if (this.lodDirty || this.deferred > 0) this.plan(t);
     if (this.revealScheduler.pending) {
       const moving = t - this.lastCameraChange < 150;
-      if (
-        this.revealScheduler.tick(this.revealPriority, moving ? 0.5 : 1) > 0
-      ) {
+      const revealed = this.revealScheduler.tick(
+        this.revealPriority,
+        moving ? 0.5 : 1,
+      );
+      if (revealed > 0) {
+        this.pending.revealed += revealed;
         this.layoutVersion++;
         this.chromeDirty = true;
       }
@@ -1697,6 +1796,7 @@ export class CanvasEngine {
     }
     const rasterPending = this.settleRaster(t);
     const work = now() - start;
+    this.recordNote(t, work);
     if (interval > 0) {
       this.recordFrame(interval, work);
       if (this.revealScheduler.pending)
@@ -1842,6 +1942,46 @@ export class CanvasEngine {
     this.works[this.statIndex] = work;
     this.statIndex = (this.statIndex + 1) % STATS_SIZE;
     this.statCount = Math.min(STATS_SIZE, this.statCount + 1);
+  }
+
+  private recordNote(t: number, workMs: number): void {
+    const p = this.pending;
+    const note: FrameNote = {
+      t,
+      workMs,
+      mounted: p.mounted,
+      unmounted: p.unmounted,
+      revealed: p.revealed,
+      captureMs: p.captureMs,
+      rasterReset: p.rasterReset,
+      motions: p.motions,
+    };
+    if (this.notes.length < NOTES_SIZE) this.notes.push(note);
+    else this.notes[this.noteIndex] = note;
+    this.noteIndex = (this.noteIndex + 1) % NOTES_SIZE;
+    p.mounted = 0;
+    p.unmounted = 0;
+    p.revealed = 0;
+    p.captureMs = 0;
+    p.rasterReset = false;
+    p.motions = 0;
+  }
+
+  /**
+   * The engine's notes on its recent frames, oldest first: what it mounted,
+   * revealed, captured and animated in each. Pass `since` to get only the
+   * frames after that time. For diagnostics and the benchmark; a host has no
+   * need for it.
+   */
+  recentFrames(since = Number.NEGATIVE_INFINITY): FrameNote[] {
+    const ordered =
+      this.notes.length < NOTES_SIZE
+        ? this.notes
+        : [
+            ...this.notes.slice(this.noteIndex),
+            ...this.notes.slice(0, this.noteIndex),
+          ];
+    return ordered.filter((note) => note.t > since);
   }
 
   resetStats(): void {

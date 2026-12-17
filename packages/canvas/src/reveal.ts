@@ -86,7 +86,7 @@ export class ArtboardReveal {
     if (this.done) return count;
     const start = this.childStart.get(id) ?? 0;
     const visible = this.revealed - start;
-    return visible <= 0 ? 0 : visible >= count ? count : visible;
+    return Math.max(0, Math.min(count, visible));
   };
 
   subscribe = (id: NodeId, listener: Listener): (() => void) => {

@@ -3,12 +3,22 @@
  * Builds the benchmark page, serves it, opens it in the Chrome already on
  * this machine and prints frame times, mounted layers and memory.
  *
- *   bun run bench                  headless Chrome, 100,000 nodes
+ *   bun run bench                  both runs, headless Chrome, 100,000 nodes
  *   bun run bench -- --headed      a real window (best on a desktop session)
- *   bun run bench -- --nodes 50000 --strict --no-build
+ *   bun run bench -- --mode uncapped --nodes 50000 --strict --no-build
  *
- * --strict exits with an error when a pan or zoom phase misses 60 fps or
- * offscreen DOM isn't released. Set CHROME_PATH to pick a browser.
+ * It runs the page twice by default (--mode both):
+ *
+ * - uncapped: Chrome starts with vsync and its frame-rate limit off, so the
+ *   time between frames is what a frame really costs. Judged by p95 against
+ *   16.7 ms.
+ * - vsync: frames are paced by the display, as a person sees them. Reports
+ *   the refresh interval, the share of 60 Hz frames dropped and the main
+ *   thread's own time per frame.
+ *
+ * --strict exits with an error when a phase misses 60 fps, the agent cursor
+ * check fails, offscreen DOM isn't released, or the main thread stalls for
+ * over 100 ms while measuring. Set CHROME_PATH to pick a browser.
  */
 import { spawn } from "node:child_process";
 import {
@@ -37,7 +47,18 @@ const skipBuild = flag("no-build");
 const nodes = Number(option("nodes", "100000"));
 const timeoutMs = Number(option("timeout", "600000"));
 const port = Number(option("port", "5199"));
+const modeArg = option("mode", "both");
 const resultsDir = fileURLToPath(new URL("../bench-results/", import.meta.url));
+
+/** A stall this long on the main thread fails --strict. */
+const STALL_MS = 100;
+const UNCAPPED_FLAGS = ["--disable-gpu-vsync", "--disable-frame-rate-limit"];
+
+function modesOf(value) {
+  if (value === "both") return ["uncapped", "vsync"];
+  if (value === "uncapped" || value === "vsync") return [value];
+  throw new Error(`--mode must be uncapped, vsync or both, not "${value}".`);
+}
 
 function findChrome() {
   const fromEnv = process.env.CHROME_PATH;
@@ -76,34 +97,134 @@ function findChrome() {
   );
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pad = (value, width) => String(value).padEnd(width);
 const padLeft = (value, width) => String(value).padStart(width);
 const percent = (share) => `${(share * 100).toFixed(1)}%`;
+const fixed = (value) => (typeof value === "number" ? value.toFixed(1) : "-");
+const count = (value) => Number(value).toLocaleString("en-US");
+const verdict = (p) => (p.meets60 === null ? "-" : p.meets60 ? "yes" : "NO");
 
-function printReport(report) {
-  const lines = [];
+/** The run whose numbers decide the result: uncapped, when it really was. */
+function primaryOf(runs) {
+  return runs.uncapped?.uncapped
+    ? runs.uncapped
+    : (runs.vsync ?? runs.uncapped);
+}
+
+function hitchLine(h) {
+  return `    at ${count(h.atMs)} ms: ${h.intervalMs.toFixed(1)} ms frame. ${h.cause}`;
+}
+
+function printHitches(lines, report) {
+  const withHitches = report.phases.filter((p) => p.hitches.length > 0);
+  if (withHitches.length === 0) {
+    lines.push("  No frame over 25 ms while measuring.");
+    return;
+  }
+  for (const p of withHitches) {
+    lines.push(`  ${p.name}`);
+    for (const h of p.hitches) lines.push(hitchLine(h));
+  }
+}
+
+function printUncapped(lines, report) {
   lines.push("");
+  if (report.uncapped) {
+    lines.push(
+      `Frame cost with vsync off (${UNCAPPED_FLAGS.join(" ")}): an idle frame takes ${report.idleFrameMs} ms`,
+    );
+  } else {
+    lines.push(
+      `Run with vsync off: Chrome still paced frames at ${report.idleFrameMs} ms, so it is judged like the vsync run`,
+    );
+  }
   lines.push(
-    `Delight canvas benchmark · ${report.page.nodes.toLocaleString("en-US")} nodes · ${report.page.artboards} artboards`,
-  );
-  lines.push(
-    `Viewport ${report.viewport.width}×${report.viewport.height} @${report.viewport.dpr}x · GPU ${report.gpu ?? "unknown"}`,
-  );
-  lines.push(`Browser ${report.userAgent}`);
-  const t = report.timings;
-  lines.push(
-    `Load: generate ${t.generateMs} ms · store ${t.storeMs} ms · first frame ${t.firstFrameMs} ms · settled ${t.settledMs} ms`,
-  );
-  lines.push("");
-  lines.push(
-    `${pad("phase", 16)}${padLeft("frames", 7)}${padLeft("p50", 8)}${padLeft("p95", 8)}${padLeft("p99", 8)}${padLeft("max", 8)}${padLeft(">16.7", 8)}${padLeft(">33", 7)}${padLeft("eng p95", 9)}${padLeft("long", 6)}${padLeft("boards", 8)}${padLeft("nodes", 8)}  60fps`,
+    `${pad("phase", 16)}${padLeft("frames", 7)}${padLeft("p50", 7)}${padLeft("p95", 7)}${padLeft("p99", 7)}${padLeft("max", 8)}${padLeft(">16.7", 7)}${padLeft("main95", 8)}${padLeft("eng95", 7)}${padLeft("boards", 8)}${padLeft("nodes", 8)}  60fps`,
   );
   for (const p of report.phases) {
     lines.push(
-      `${pad(p.name, 16)}${padLeft(p.frames, 7)}${padLeft(p.p50.toFixed(1), 8)}${padLeft(p.p95.toFixed(1), 8)}${padLeft(p.p99.toFixed(1), 8)}${padLeft(p.max.toFixed(1), 8)}${padLeft(percent(p.slowShare), 8)}${padLeft(percent(p.jankShare), 7)}${padLeft(p.engineWorkP95.toFixed(1), 9)}${padLeft(p.longTasks, 6)}${padLeft(p.mountedArtboardsMax, 8)}${padLeft(p.mountedNodesMax, 8)}  ${p.meets60 === null ? "-" : p.meets60 ? "yes" : "NO"}`,
+      `${pad(p.name, 16)}${padLeft(p.frames, 7)}${padLeft(fixed(p.p50), 7)}${padLeft(fixed(p.p95), 7)}${padLeft(fixed(p.p99), 7)}${padLeft(fixed(p.max), 8)}${padLeft(percent(p.slowShare), 7)}${padLeft(fixed(p.mainP95), 8)}${padLeft(fixed(p.engineWorkP95), 7)}${padLeft(p.mountedArtboardsMax, 8)}${padLeft(p.mountedNodesMax, 8)}  ${verdict(p)}`,
     );
   }
-  const m = report.memory;
+}
+
+function printVsync(lines, report) {
+  const hz = report.idleFrameMs > 0 ? Math.round(1000 / report.idleFrameMs) : 0;
+  lines.push("");
+  lines.push(
+    `As a person sees it, paced by the display: one refresh every ${report.idleFrameMs} ms (about ${hz} Hz)`,
+  );
+  lines.push(
+    `${pad("phase", 16)}${padLeft("frames", 7)}${padLeft("p50", 7)}${padLeft("p95", 7)}${padLeft("max", 8)}${padLeft("dropped", 9)}${padLeft("main50", 8)}${padLeft("main95", 8)}${padLeft("mainmax", 9)}${padLeft("long", 6)}  60fps`,
+  );
+  for (const p of report.phases) {
+    lines.push(
+      `${pad(p.name, 16)}${padLeft(p.frames, 7)}${padLeft(fixed(p.p50), 7)}${padLeft(fixed(p.p95), 7)}${padLeft(fixed(p.max), 8)}${padLeft(`${p.dropped} ${percent(p.droppedShare)}`, 9)}${padLeft(fixed(p.mainP50), 8)}${padLeft(fixed(p.mainP95), 8)}${padLeft(fixed(p.mainMax), 9)}${padLeft(p.longTasks, 6)}  ${verdict(p)}`,
+    );
+  }
+}
+
+function printAgentCheck(lines, mode, check) {
+  const cursors = check.cursors
+    .map((c) => `${c.client || "?"} "${c.name}" in ${c.color}`)
+    .join(", ");
+  lines.push(
+    `  ${pad(`${mode}:`, 10)}${check.pass ? "pass" : "FAIL"}${cursors ? `. ${cursors}` : ""}`,
+  );
+  for (const problem of check.problems) lines.push(`    ${problem}`);
+  if (check.tags.length > 0)
+    lines.push(`    tags seen: ${check.tags.slice(0, 4).join(", ")}`);
+}
+
+function printReport(runs) {
+  const primary = primaryOf(runs);
+  const lines = [];
+  lines.push("");
+  lines.push(
+    `Delight canvas benchmark · ${count(primary.page.nodes)} nodes · ${primary.page.artboards} artboards (the agents phase then added ${count(primary.agentsAdded.nodes)} nodes in ${primary.agentsAdded.artboards} artboards)`,
+  );
+  lines.push(
+    `Viewport ${primary.viewport.width}×${primary.viewport.height} @${primary.viewport.dpr}x · GPU ${primary.gpu ?? "unknown"}`,
+  );
+  lines.push(`Browser ${primary.userAgent}`);
+  const t = primary.timings;
+  lines.push(
+    `Load: generate ${t.generateMs} ms · store ${t.storeMs} ms · first frame ${t.firstFrameMs} ms · settled ${t.settledMs} ms`,
+  );
+  lines.push(`60 fps means: ${primary.verdictBasis}`);
+
+  if (runs.uncapped) printUncapped(lines, runs.uncapped);
+  if (runs.vsync) printVsync(lines, runs.vsync);
+
+  for (const [mode, report] of Object.entries(runs)) {
+    lines.push("");
+    lines.push(
+      `Slow frames (over 25 ms) while measuring, ${mode} run, with causes:`,
+    );
+    printHitches(lines, report);
+  }
+
+  lines.push("");
+  lines.push(
+    "Warm-up before measuring (first use of fonts, shaders and each kind of content; not counted):",
+  );
+  for (const [mode, report] of Object.entries(runs)) {
+    const w = report.warmup;
+    lines.push(
+      `  ${pad(`${mode}:`, 10)}${w.frames} frames in ${count(w.durationMs)} ms, slowest ${w.max} ms, ${w.over33} over 33 ms`,
+    );
+    for (const h of w.hitches) lines.push(hitchLine(h));
+  }
+
+  lines.push("");
+  lines.push(
+    "Agent cursors (two agents, one Codex and one Claude, each with a two-word name under its arrow in its own color):",
+  );
+  for (const [mode, report] of Object.entries(runs))
+    printAgentCheck(lines, mode, report.agentCheck);
+
+  const m = primary.memory;
   lines.push("");
   lines.push(
     `JS heap: ${m.heapMBAfterLoad ?? "?"} MB after load, ${m.heapMBAfterTour ?? "?"} MB after visiting 40 places, ${m.heapMBAfterRelease ?? "?"} MB back at the overview`,
@@ -115,10 +236,12 @@ function printReport(report) {
     `Previews: ${m.previews} cached, ${m.previewMB} MB${m.userAgentMB !== null ? ` · whole page ${m.userAgentMB} MB` : ""}`,
   );
   lines.push("");
-  lines.push(
-    `Result: worst p95 ${report.summary.worstP95} ms · ${report.summary.phasesMeeting60}/${report.summary.phasesMeasured} phases at 60 fps`,
-  );
-  if (!headed && /swiftshader|software|llvmpipe/i.test(report.gpu ?? "")) {
+  for (const [mode, report] of Object.entries(runs)) {
+    lines.push(
+      `Result, ${mode}: ${report.summary.phasesMeeting60}/${report.summary.phasesMeasured} phases at 60 fps · worst p95 ${report.summary.worstP95} ms`,
+    );
+  }
+  if (!headed && /swiftshader|software|llvmpipe/i.test(primary.gpu ?? "")) {
     lines.push(
       "Note: headless Chrome drew with software rendering here. Run with --headed for numbers that match what a person sees.",
     );
@@ -126,42 +249,43 @@ function printReport(report) {
   console.log(lines.join("\n"));
 }
 
-function problems(report) {
-  const out = [];
-  for (const p of report.phases) {
-    if (p.meets60 === false)
-      out.push(`${p.name}: p95 ${p.p95} ms is over one 60 Hz frame`);
+function problems(runs) {
+  const failed = [];
+  const warned = [];
+  for (const [mode, report] of Object.entries(runs)) {
+    for (const p of report.phases) {
+      if (p.meets60 === false) {
+        failed.push(
+          report.uncapped
+            ? `${mode} ${p.name}: p95 ${p.p95} ms is over one 60 Hz frame`
+            : `${mode} ${p.name}: ${percent(p.droppedShare)} of frames dropped, main thread p95 ${p.mainP95} ms`,
+        );
+      }
+      for (const h of p.hitches) {
+        if (h.intervalMs <= STALL_MS) continue;
+        const line = `${mode} ${p.name}: one ${h.intervalMs} ms frame. ${h.cause}`;
+        if (h.mainThread) failed.push(line);
+        else warned.push(line);
+      }
+    }
+    if (!report.agentCheck.pass) {
+      failed.push(
+        `${mode} agent cursors: ${report.agentCheck.problems.join("; ")}`,
+      );
+    }
+    const m = report.memory;
+    if (m.domNodesAfterRelease > m.domNodesAfterLoad * 1.5 + 500) {
+      failed.push(
+        `${mode} offscreen DOM not released: ${m.domNodesAfterRelease} elements at the overview, ${m.domNodesAfterLoad} after load`,
+      );
+    }
   }
-  const m = report.memory;
-  if (m.domNodesAfterRelease > m.domNodesAfterLoad * 1.5 + 500) {
-    out.push(
-      `offscreen DOM not released: ${m.domNodesAfterRelease} elements at the overview, ${m.domNodesAfterLoad} after load`,
-    );
-  }
-  return out;
+  return { failed, warned };
 }
 
-async function main() {
-  let resolveReport;
-  const reported = new Promise((resolve) => {
-    resolveReport = resolve;
-  });
-  const config = createBenchConfig((report) => resolveReport(report));
-
-  if (!skipBuild) {
-    console.log("Building the benchmark page…");
-    await build({ ...config, configFile: false, logLevel: "warn" });
-  }
-  const server = await preview({
-    ...config,
-    configFile: false,
-    logLevel: "warn",
-    preview: { ...config.preview, port, strictPort: false },
-  });
-  const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${port}/`;
-  const url = `${base}?scenario=bench&auto=1&nodes=${nodes}`;
-
-  const chrome = findChrome();
+/** Starts Chrome on the page and waits for its report. */
+async function runOnce(chrome, base, mode, waitForReport) {
+  const url = `${base}?scenario=bench&auto=1&nodes=${nodes}&mode=${mode}`;
   const profile = mkdtempSync(join(tmpdir(), "delight-bench-"));
   const chromeArgs = [
     `--user-data-dir=${profile}`,
@@ -177,12 +301,14 @@ async function main() {
     "--ignore-gpu-blocklist",
     "--window-size=1440,900",
     "--window-position=0,0",
+    ...(mode === "uncapped" ? UNCAPPED_FLAGS : []),
     ...(headed
       ? [`--app=${url}`]
       : ["--headless=new", "--hide-scrollbars", "--mute-audio", url]),
   ];
-  console.log(`Opening ${chrome}${headed ? "" : " (headless)"}`);
-  console.log(url);
+  console.log(
+    `\nRun ${mode}: opening ${chrome}${headed ? "" : " (headless)"}\n${url}`,
+  );
   const browser = spawn(chrome, chromeArgs, {
     stdio: ["ignore", "ignore", "pipe"],
   });
@@ -193,56 +319,106 @@ async function main() {
   const exited = new Promise((resolve) =>
     browser.on("exit", (code) => resolve(code)),
   );
-
-  let report;
+  let timer = null;
   try {
-    report = await Promise.race([
-      reported,
+    return await Promise.race([
+      waitForReport,
       exited.then((code) => {
         throw new Error(
-          `Chrome exited (code ${code}) before the benchmark finished.\n${stderr}`,
+          `Chrome exited (code ${code}) before the ${mode} run finished.\n${stderr}`,
         );
       }),
       new Promise((_, reject) => {
-        // unref: a finished run must not wait for this timer to exit.
-        setTimeout(
-          () => reject(new Error(`No result after ${timeoutMs / 1000} s.`)),
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                `No result from the ${mode} run after ${timeoutMs / 1000} s.`,
+              ),
+            ),
           timeoutMs,
-        ).unref();
+        );
+        timer.unref();
       }),
     ]);
   } finally {
+    clearTimeout(timer);
     browser.kill("SIGTERM");
+    const closed = await Promise.race([
+      exited.then(() => true),
+      sleep(5000).then(() => false),
+    ]);
+    if (!closed) browser.kill("SIGKILL");
+    browser.stderr.destroy();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+async function main() {
+  const modes = modesOf(modeArg);
+  let deliver = () => {};
+  const config = createBenchConfig((report) => deliver(report));
+
+  if (!skipBuild) {
+    console.log("Building the benchmark page…");
+    await build({ ...config, configFile: false, logLevel: "warn" });
+  }
+  const server = await preview({
+    ...config,
+    configFile: false,
+    logLevel: "warn",
+    preview: { ...config.preview, port, strictPort: false },
+  });
+  const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${port}/`;
+  const chrome = findChrome();
+
+  const runs = {};
+  try {
+    for (const mode of modes) {
+      const waitForReport = new Promise((resolve) => {
+        deliver = resolve;
+      });
+      const report = await runOnce(chrome, base, mode, waitForReport);
+      if (report.error) {
+        console.error(`The ${mode} run failed on the page:\n${report.error}`);
+        process.exitCode = 1;
+        return;
+      }
+      runs[mode] = report;
+    }
+  } finally {
     await server.close();
-    setTimeout(() => rmSync(profile, { recursive: true, force: true }), 500);
   }
 
-  if (report.error) {
-    console.error(`The benchmark page failed:\n${report.error}`);
-    process.exitCode = 1;
-    return;
-  }
-  printReport(report);
+  printReport(runs);
   mkdirSync(resultsDir, { recursive: true });
-  const stamp = report.startedAt.replace(/[:.]/g, "-");
+  const stamp = primaryOf(runs).startedAt.replace(/[:.]/g, "-");
   const file = join(resultsDir, `bench-${stamp}.json`);
-  writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
-  writeFileSync(
-    join(resultsDir, "latest.json"),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
+  const json = `${JSON.stringify(runs, null, 2)}\n`;
+  writeFileSync(file, json);
+  writeFileSync(join(resultsDir, "latest.json"), json);
   console.log(`Saved ${file}`);
 
-  const found = problems(report);
-  if (found.length > 0) {
+  const { failed, warned } = problems(runs);
+  if (warned.length > 0) {
     console.log(
-      `\n${strict ? "Failed" : "Below target"}:\n- ${found.join("\n- ")}`,
+      `\nLong frames off the main thread (reported, not failed):\n- ${warned.join("\n- ")}`,
+    );
+  }
+  if (failed.length > 0) {
+    console.log(
+      `\n${strict ? "Failed" : "Below target"}:\n- ${failed.join("\n- ")}`,
     );
     if (strict) process.exitCode = 1;
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+main()
+  .catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    // Nothing should keep the runner alive once the result is printed.
+    process.exit(process.exitCode ?? 0);
+  });

@@ -169,11 +169,9 @@ export function DelightCanvas(props: DelightCanvasProps): ReactNode {
         aria-roledescription="canvas"
         aria-label={props.label ?? "Canvas"}
       >
-        <canvas
-          ref={overviewRef}
-          className="dl-canvas-surface"
-          aria-hidden="true"
-        />
+        {/* Painted surfaces have no fallback content, so assistive tech skips
+            them; the live region below announces selection changes. */}
+        <canvas ref={overviewRef} className="dl-canvas-surface" />
         <div ref={worldRef} className="dl-world">
           {entries.map((entry) => (
             <ArtboardView
@@ -185,11 +183,7 @@ export function DelightCanvas(props: DelightCanvasProps): ReactNode {
           ))}
         </div>
         <div ref={flightRef} className="dl-flight" aria-hidden="true" />
-        <canvas
-          ref={chromeRef}
-          className="dl-canvas-surface"
-          aria-hidden="true"
-        />
+        <canvas ref={chromeRef} className="dl-canvas-surface" />
         <div ref={tagsRef} className="dl-layer" />
         <div ref={cursorsRef} className="dl-layer" aria-hidden="true" />
         <div ref={liveRef} className="dl-visually-hidden" aria-live="polite" />

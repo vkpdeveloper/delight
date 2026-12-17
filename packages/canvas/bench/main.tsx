@@ -28,6 +28,7 @@ import { type BenchReport, runBenchmark } from "./scenario";
  *   ?scenario=bench&auto=1     run the automatic benchmark and report
  *   ?scenario=agents           two fake agents build artboards
  *   &nodes=N &seed=N           page size and seed (bench: 100000 nodes)
+ *   &mode=uncapped             tell the benchmark Chrome runs without vsync
  *   &motion=reduced            force reduced motion
  *   &theme=dark                the dark editor theme
  */
@@ -35,6 +36,7 @@ import { type BenchReport, runBenchmark } from "./scenario";
 const params = new URLSearchParams(location.search);
 const scenario = params.get("scenario") === "agents" ? "agents" : "bench";
 const auto = params.get("auto") === "1";
+const benchMode = params.get("mode") === "uncapped" ? "uncapped" : "vsync";
 const nodes = Number(
   params.get("nodes") ?? (scenario === "agents" ? 400 : 100_000),
 );
@@ -262,6 +264,7 @@ function App() {
       runBenchmark({
         engine,
         page,
+        mode: benchMode,
         timings: { generateMs, storeMs, mountedAt },
         onPhase: setPhase,
         onAgents: setAgents,

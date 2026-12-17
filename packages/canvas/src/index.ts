@@ -24,6 +24,7 @@ export {
   type CanvasEngineOptions,
   type CanvasStats,
   type DetailEntry,
+  type FrameNote,
   type HitResult,
   type MotionPreference,
 } from "./engine";

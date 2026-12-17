@@ -117,20 +117,44 @@ Run these on the Mac Mini, from the repository root:
 ```sh
 bun install
 bunx turbo run lint typecheck test build --filter=@delight/canvas
-bun run --cwd packages/canvas bench            # 100,000-node benchmark in headless Chrome
+bun run --cwd packages/canvas bench            # 100,000-node benchmark, uncapped and vsync runs
 bun run --cwd packages/canvas bench -- --headed  # same, in a visible window (real GPU)
 bun run --cwd packages/canvas bench:dev        # dev server on http://localhost:5199
 ```
 
-The benchmark builds the page, opens it in Chrome and runs pan and zoom at
-overview, detail zoom, pinch, the dense and the long artboard, and two agents
-building at once. It prints frame time p50, p95 and p99, the share of slow
-frames, the most mounted artboards and DOM nodes per phase, and JS heap and
-DOM size before and after a tour, then writes the report to
-`packages/canvas/bench-results/latest.json`. Flags: `--nodes 100000`,
-`--strict` (exit 1 when a phase misses 60 fps or offscreen DOM isn't
-released), `--timeout ms`, `--no-build`. Set `CHROME_PATH` if Chrome isn't in
-`/Applications`.
+The benchmark builds the page and opens it in Chrome twice. The first run
+starts Chrome with vsync and its frame-rate limit off
+(`--disable-gpu-vsync --disable-frame-rate-limit`), so the time between
+frames is what a frame really costs; a phase meets 60 fps when its p95 is
+within 16.7 ms. The second run is paced by the display, as a person sees it:
+it reports the refresh interval, the share of 60 Hz frames dropped and the
+main thread's own time per frame (from the frame's start until style, layout
+and paint are done), and a phase meets 60 fps when at most 2% of frames drop
+and the main thread's p95 is within 16.7 ms. If Chrome ignores the flags, the
+first run is judged like the second and says so.
+
+Each run pans the overview, sweeps zoom from the page to 100%, pans across
+screens at 50%, pinch-zooms, pans the dense and the long artboard, and runs
+two agents building at once. Before measuring, a warm-up visits each kind of
+content once, so first-use costs (fonts and GPU shaders in a fresh profile)
+land there; the warm-up is printed on its own. Every frame over 25 ms is
+listed with its cause: what the engine did in that frame (artboards mounted
+or released, nodes revealed, preview capture, the sharp redraw after a zoom)
+and, from the browser's long-frame reports, whether script or style and
+layout took the time, or whether the main thread was free and the GPU or
+compositor held the frame.
+
+The agents phase also checks the agent cursors: exactly two show, one Codex
+and one Claude, each with a two-word name in a label under its arrow, the
+label in the cursor's color, and the two colors different. The node count in
+the header is taken at load, before the agents add their artboards.
+
+Reports for both runs go to `packages/canvas/bench-results/latest.json`.
+Flags: `--mode uncapped|vsync|both` (default both), `--nodes 100000`,
+`--strict` (exit 1 when a phase misses 60 fps, the cursor check fails,
+offscreen DOM isn't released, or the main thread stalls for more than
+100 ms while measuring), `--timeout ms`, `--no-build`, `--headed`. Set
+`CHROME_PATH` if Chrome isn't in `/Applications`.
 
 On the dev server, `?scenario=agents` opens the fake-agent demo,
 `?scenario=bench` the benchmark page, and `&auto=1` runs the benchmark there.

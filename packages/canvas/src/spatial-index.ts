@@ -118,7 +118,7 @@ export class SpatialIndex {
 
   private cellCoord(v: number): number {
     const c = Math.floor(v / this.cellSize);
-    return c < -OFFSET ? -OFFSET : c > OFFSET - 1 ? OFFSET - 1 : c;
+    return Math.max(-OFFSET, Math.min(OFFSET - 1, c));
   }
 
   private cellKeys(r: Rect): number[] {
