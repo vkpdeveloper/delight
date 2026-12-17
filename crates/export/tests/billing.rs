@@ -226,6 +226,8 @@ fn manifest_names_dependencies_fonts_unverified_behavior_and_open_issues() {
     )
     .unwrap();
     let manifest = &export.output.manifest;
+    assert_eq!(manifest.node_refs, export.report.node_refs);
+    assert!(!manifest.node_refs.is_empty());
     assert_eq!(
         manifest.dependencies,
         [

@@ -146,7 +146,7 @@ fn declarations(
         VariableValue::String(s) => one(css_string(&s.value)),
         VariableValue::Boolean(b) => one(if b.value { "1" } else { "0" }.to_owned()),
         VariableValue::FontFamily(s) => one(font_stack(&s.value)),
-        VariableValue::Shadow(s) => one(css_shadows(&s.value)),
+        VariableValue::Shadow(s) => one(css_shadows(&s.value, library)),
         VariableValue::Typography(t) => {
             let parts = [
                 &t.font_family,
@@ -172,7 +172,7 @@ fn declarations(
                     PropValue::String(s) => s.value.clone(),
                     PropValue::Color(c) => c.value.clone(),
                     PropValue::Bool(b) => b.value.to_string(),
-                    PropValue::Shadows(s) => css_shadows(&s.value),
+                    PropValue::Shadows(s) => css_shadows(&s.value, library),
                 };
                 out.push((format!("{name}-{part}"), css));
             }

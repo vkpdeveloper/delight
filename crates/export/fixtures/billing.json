@@ -290,7 +290,7 @@
         },
         "gap": {
           "kind": "token",
-          "variableId": "var_space6"
+          "variableId": "var_tokspace6"
         }
       },
       "lastEditedBy": "act_ada000001",
@@ -523,7 +523,7 @@
         },
         "fill": {
           "kind": "token",
-          "variableId": "var_primary"
+          "variableId": "var_tokprimary"
         }
       },
       "lastEditedBy": "act_ada000001",
@@ -929,7 +929,7 @@
       "props": {
         "fill": {
           "kind": "token",
-          "variableId": "var_muted"
+          "variableId": "var_tokmuted"
         }
       },
       "lastEditedBy": "act_ada000001",
@@ -1036,7 +1036,7 @@
         "revision": 3
       },
       {
-        "id": "var_slate50",
+        "id": "var_tokslate50",
         "collectionId": "col_prims0001",
         "name": "slate.50",
         "type": "color",
@@ -1148,7 +1148,7 @@
         "revision": 3
       },
       {
-        "id": "var_white",
+        "id": "var_tokwhite",
         "collectionId": "col_prims0001",
         "name": "white",
         "type": "color",
@@ -1188,7 +1188,7 @@
         "values": {
           "mode_light001": {
             "kind": "alias",
-            "variableId": "var_white"
+            "variableId": "var_tokwhite"
           },
           "mode_dark0001": {
             "kind": "alias",
@@ -1212,7 +1212,7 @@
           },
           "mode_dark0001": {
             "kind": "alias",
-            "variableId": "var_slate50"
+            "variableId": "var_tokslate50"
           }
         },
         "cssName": "--foreground",
@@ -1220,7 +1220,7 @@
         "revision": 3
       },
       {
-        "id": "var_card",
+        "id": "var_tokcard0",
         "collectionId": "col_color0001",
         "name": "card",
         "type": "color",
@@ -1228,7 +1228,7 @@
         "values": {
           "mode_light001": {
             "kind": "alias",
-            "variableId": "var_white"
+            "variableId": "var_tokwhite"
           },
           "mode_dark0001": {
             "kind": "alias",
@@ -1252,7 +1252,7 @@
           },
           "mode_dark0001": {
             "kind": "alias",
-            "variableId": "var_slate50"
+            "variableId": "var_tokslate50"
           }
         },
         "cssName": "--card-foreground",
@@ -1260,7 +1260,7 @@
         "revision": 3
       },
       {
-        "id": "var_primary",
+        "id": "var_tokprimary",
         "collectionId": "col_color0001",
         "name": "primary",
         "type": "color",
@@ -1288,7 +1288,7 @@
         "values": {
           "mode_light001": {
             "kind": "alias",
-            "variableId": "var_white"
+            "variableId": "var_tokwhite"
           },
           "mode_dark0001": {
             "kind": "alias",
@@ -1332,7 +1332,7 @@
           },
           "mode_dark0001": {
             "kind": "alias",
-            "variableId": "var_slate50"
+            "variableId": "var_tokslate50"
           }
         },
         "cssName": "--secondary-foreground",
@@ -1340,7 +1340,7 @@
         "revision": 3
       },
       {
-        "id": "var_muted",
+        "id": "var_tokmuted",
         "collectionId": "col_color0001",
         "name": "muted",
         "type": "color",
@@ -1380,7 +1380,7 @@
         "revision": 3
       },
       {
-        "id": "var_accent",
+        "id": "var_tokaccent",
         "collectionId": "col_color0001",
         "name": "accent",
         "type": "color",
@@ -1412,7 +1412,7 @@
           },
           "mode_dark0001": {
             "kind": "alias",
-            "variableId": "var_slate50"
+            "variableId": "var_tokslate50"
           }
         },
         "cssName": "--accent-foreground",
@@ -1420,7 +1420,7 @@
         "revision": 3
       },
       {
-        "id": "var_border",
+        "id": "var_tokborder",
         "collectionId": "col_color0001",
         "name": "border",
         "type": "color",
@@ -1440,7 +1440,7 @@
         "revision": 3
       },
       {
-        "id": "var_input",
+        "id": "var_tokinput",
         "collectionId": "col_color0001",
         "name": "input",
         "type": "color",
@@ -1460,7 +1460,7 @@
         "revision": 3
       },
       {
-        "id": "var_ring",
+        "id": "var_tokring0",
         "collectionId": "col_color0001",
         "name": "ring",
         "type": "color",
@@ -1480,7 +1480,7 @@
         "revision": 3
       },
       {
-        "id": "var_space6",
+        "id": "var_tokspace6",
         "collectionId": "col_prims0001",
         "name": "space.6",
         "type": "dimension",

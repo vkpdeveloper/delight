@@ -136,8 +136,10 @@ pub fn css_number(value: &NumberValue) -> String {
     }
 }
 
-/// A CSS `box-shadow` value for a list of shadows.
-pub fn css_shadows(shadows: &[Shadow]) -> String {
+/// A CSS `box-shadow` value for a list of shadows. A color bound to a token
+/// becomes that token's custom property, so it follows the chosen mode; the
+/// literal color is used when the token isn't in the library.
+pub fn css_shadows(shadows: &[Shadow], library: &Library) -> String {
     if shadows.is_empty() {
         return "none".to_owned();
     }
@@ -145,13 +147,19 @@ pub fn css_shadows(shadows: &[Shadow]) -> String {
         .iter()
         .map(|s| {
             let inset = if s.inset { "inset " } else { "" };
+            let color = s
+                .color_token
+                .as_ref()
+                .and_then(|t| library.variables.iter().find(|v| v.id == t.variable_id))
+                .map(|v| format!("var(--{})", css_var_name(&v.css_name)))
+                .unwrap_or_else(|| s.color.trim().to_owned());
             format!(
                 "{inset}{}px {}px {}px {}px {}",
                 fmt_num(s.x),
                 fmt_num(s.y),
                 fmt_num(s.blur),
                 fmt_num(s.spread),
-                s.color.trim()
+                color
             )
         })
         .collect::<Vec<_>>()
@@ -606,7 +614,7 @@ impl<'a> Emit<'a, '_> {
             }
             Some(PropValue::Shadows(s)) => self.classes.push(format!(
                 "shadow-[{}]",
-                arbitrary(&css_shadows(&s.value).replace(", ", ","))
+                arbitrary(&css_shadows(&s.value, self.library).replace(", ", ","))
             )),
             Some(PropValue::Token(t)) => {
                 let class = self.token_ref("shadow", "", t);
@@ -880,6 +888,34 @@ mod tests {
         assert_eq!(classes(&[("gap", px(18.5))]), ["gap-[18.5px]"]);
         assert_eq!(classes(&[("radius", px(10.0))]), ["rounded-[10px]"]);
         assert_eq!(classes(&[("fontSize", px(15.0))]), ["text-[length:15px]"]);
+    }
+
+    #[test]
+    fn shadow_colors_follow_their_token() {
+        let lib = library();
+        let shadow = |token: Option<&str>| delight_protocol::Shadow {
+            x: 0.0,
+            y: 1.0,
+            blur: 2.0,
+            spread: 0.0,
+            color: "#4f46e5".to_owned(),
+            color_token: token.map(|id| TokenRef {
+                variable_id: VariableId::parse(id).unwrap(),
+            }),
+            inset: false,
+        };
+        assert_eq!(
+            css_shadows(&[shadow(Some("var_test0001"))], &lib),
+            "0px 1px 2px 0px var(--primary)"
+        );
+        assert_eq!(
+            css_shadows(&[shadow(Some("var_test9999"))], &lib),
+            "0px 1px 2px 0px #4f46e5"
+        );
+        assert_eq!(
+            css_shadows(&[shadow(None)], &lib),
+            "0px 1px 2px 0px #4f46e5"
+        );
     }
 
     #[test]

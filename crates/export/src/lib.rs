@@ -27,7 +27,9 @@ pub mod theme;
 pub use classes::{ClassMapper, MapContext, MappedClasses, TailwindClasses};
 
 use components::{InstanceUse, KNOWN_VERSIONS};
-use delight_protocol::mcp::{ExportFile, ExportInput, ExportKind, ExportManifest, ExportOutput};
+use delight_protocol::mcp::{
+    ExportFile, ExportInput, ExportKind, ExportManifest, ExportNodeRef, ExportOutput,
+};
 use delight_protocol::{
     ALLOWED_TAGS, Artboard, Asset, AssetId, AssetKind, AssetLicense, CheckStatus, CheckSummary,
     Checkpoint, CheckpointId, CollectionId, ComponentDefinition, ComponentId, DEFAULT_SLOT,
@@ -151,20 +153,6 @@ impl Default for ExportOptions {
     }
 }
 
-/// Where a design layer ended up in the exported source.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NodeRef {
-    pub node_id: NodeId,
-    pub name: String,
-    pub kind: NodeKind,
-    pub file: String,
-    pub line: u32,
-    pub column: u32,
-    /// The element or component it became, or `#text`.
-    pub element: String,
-}
-
 /// A layer that was left out, and why.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -244,7 +232,7 @@ pub struct ExportReport {
     /// The mode chosen per collection.
     pub modes: BTreeMap<CollectionId, ModeId>,
     /// Source-to-node references for every exported layer.
-    pub node_refs: Vec<NodeRef>,
+    pub node_refs: Vec<ExportNodeRef>,
     pub omitted: Vec<OmittedNode>,
     pub components: Vec<ComponentRef>,
     pub bindings: Vec<BindingRef>,
@@ -1420,12 +1408,12 @@ impl<'a> Exporter<'a> {
             plan.refs.iter().map(|r| r.component_id.clone()).collect();
         let open_issues = self.open_issues(&exported_components, whole_artboard);
 
-        let mut node_refs: Vec<NodeRef> = Vec::new();
+        let mut node_refs: Vec<ExportNodeRef> = Vec::new();
         for location in locations {
             let Some(node) = self.exported.iter().find(|n| n.id == location.node) else {
                 continue;
             };
-            node_refs.push(NodeRef {
+            node_refs.push(ExportNodeRef {
                 node_id: node.id.clone(),
                 name: node.name.clone(),
                 kind: node.kind,
@@ -1455,7 +1443,7 @@ impl<'a> Exporter<'a> {
             artboard_revision: Some(self.artboard.revision),
             entry: entry.clone(),
             modes: self.modes.clone(),
-            node_refs,
+            node_refs: node_refs.clone(),
             omitted: self.omitted.clone(),
             components: plan.refs.clone(),
             bindings: self.bindings.clone(),
@@ -1488,6 +1476,7 @@ impl<'a> Exporter<'a> {
                 missing_fonts,
                 unverified,
                 lossy: self.lossy.clone(),
+                node_refs,
             },
             open_issues,
         };
