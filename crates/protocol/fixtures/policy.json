@@ -11,9 +11,7 @@
       {
         "rule": "no-arbitrary-values",
         "level": "warning",
-        "allow": [
-          "w-full"
-        ]
+        "allow": ["w-full"]
       },
       {
         "rule": "prefer-library-component",
