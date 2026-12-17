@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "./delight/theme.css";
+
+/* The exported folders are gitignored, so name them for Tailwind to scan. */
+@source "./delight";
+@source "./components";

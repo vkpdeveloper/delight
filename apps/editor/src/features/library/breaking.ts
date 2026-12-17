@@ -93,7 +93,7 @@ export function breakingChanges(
     const old = before.properties.find(
       (candidate) => candidate.name === property.name,
     );
-    if (!old || !old.required) {
+    if (!old?.required) {
       changes.push({ kind: "requiredPropertyAdded", property });
     } else if (propertySignature(old) !== propertySignature(property)) {
       changes.push({

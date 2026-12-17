@@ -1,0 +1,2110 @@
+{
+  "project": {
+    "id": "prj_delightbilling01",
+    "name": "Acme Billing",
+    "formatVersion": 1,
+    "generation": 1,
+    "documentRevision": 7,
+    "libraryRevision": 12,
+    "createdAt": "2026-12-17T09:00:00Z",
+    "updatedAt": "2026-12-17T09:00:00Z"
+  },
+  "pages": [
+    {
+      "id": "pg_main0001",
+      "name": "Main",
+      "order": "a0"
+    }
+  ],
+  "artboards": [
+    {
+      "id": "ab_billing01",
+      "pageId": "pg_main0001",
+      "name": "Billing",
+      "order": "a0",
+      "x": 2417,
+      "y": -803,
+      "width": 1280,
+      "height": 900,
+      "revision": 11,
+      "modes": {},
+      "locked": false,
+      "lastEditedBy": "act_ada000001"
+    },
+    {
+      "id": "ab_settings01",
+      "pageId": "pg_main0001",
+      "name": "Settings",
+      "order": "a1",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 900,
+      "revision": 2,
+      "modes": {},
+      "locked": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "n_page0001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "frame",
+      "name": "Page",
+      "visible": true,
+      "props": {
+        "tag": {
+          "kind": "string",
+          "value": "main"
+        },
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "direction": {
+          "kind": "string",
+          "value": "column"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 32,
+          "unit": "px"
+        },
+        "paddingTop": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "paddingRight": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "paddingBottom": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "paddingLeft": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "md:paddingTop": {
+          "kind": "number",
+          "value": 48,
+          "unit": "px"
+        },
+        "md:paddingRight": {
+          "kind": "number",
+          "value": 48,
+          "unit": "px"
+        },
+        "md:paddingBottom": {
+          "kind": "number",
+          "value": 48,
+          "unit": "px"
+        },
+        "md:paddingLeft": {
+          "kind": "number",
+          "value": 48,
+          "unit": "px"
+        },
+        "widthMode": {
+          "kind": "string",
+          "value": "fill"
+        },
+        "maxWidth": {
+          "kind": "number",
+          "value": 1024,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11
+    },
+    {
+      "id": "n_header0001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "frame",
+      "name": "Header",
+      "visible": true,
+      "props": {
+        "tag": {
+          "kind": "string",
+          "value": "header"
+        },
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 16,
+          "unit": "px"
+        },
+        "alignItems": {
+          "kind": "string",
+          "value": "center"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_page0001"
+    },
+    {
+      "id": "n_logo0001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "image",
+      "name": "Logo",
+      "visible": true,
+      "props": {
+        "assetId": {
+          "kind": "string",
+          "value": "ast_logo0001"
+        },
+        "width": {
+          "kind": "number",
+          "value": 40,
+          "unit": "px"
+        },
+        "height": {
+          "kind": "number",
+          "value": 40,
+          "unit": "px"
+        },
+        "alt": {
+          "kind": "string",
+          "value": "Acme"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_header0001"
+    },
+    {
+      "id": "n_headgroup1",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "frame",
+      "name": "Heading group",
+      "visible": true,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "direction": {
+          "kind": "string",
+          "value": "column"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 4,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_header0001"
+    },
+    {
+      "id": "n_title0001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Title",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Billing"
+        },
+        "tag": {
+          "kind": "string",
+          "value": "h1"
+        },
+        "textStyle": {
+          "kind": "token",
+          "variableId": "var_typeheading"
+        },
+        "color": {
+          "kind": "token",
+          "variableId": "var_foreground"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_headgroup1"
+    },
+    {
+      "id": "n_desc00001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "text",
+      "name": "Description",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Manage your plan and payment method."
+        },
+        "color": {
+          "kind": "token",
+          "variableId": "var_mutedforeground"
+        },
+        "fontSize": {
+          "kind": "number",
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_headgroup1"
+    },
+    {
+      "id": "n_cards0001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "frame",
+      "name": "Cards",
+      "visible": true,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "grid"
+        },
+        "gridColumns": {
+          "kind": "number",
+          "value": 1,
+          "unit": "none"
+        },
+        "md:gridColumns": {
+          "kind": "number",
+          "value": 2,
+          "unit": "none"
+        },
+        "gap": {
+          "kind": "token",
+          "variableId": "var_tokspace6"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_page0001"
+    },
+    {
+      "id": "n_plancard01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Plan card",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_cards0001",
+      "instance": {
+        "componentId": "cmp_card0001",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_planhead01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Plan header",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_plancard01",
+      "instance": {
+        "componentId": "cmp_cardheader",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_plantitle1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Plan title",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_planhead01",
+      "instance": {
+        "componentId": "cmp_cardtitle0",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_plantitlet",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Plan name",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Pro plan"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_plantitle1"
+    },
+    {
+      "id": "n_plandesc01",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Plan description",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_planhead01",
+      "instance": {
+        "componentId": "cmp_carddescr0",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_plandesct1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Plan note",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Taxes & fees included."
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_plandesc01"
+    },
+    {
+      "id": "n_plancont01",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Plan content",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_plancard01",
+      "instance": {
+        "componentId": "cmp_cardcontent",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_pricerow01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "frame",
+      "name": "Price row",
+      "visible": true,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "alignItems": {
+          "kind": "string",
+          "value": "center"
+        },
+        "justifyContent": {
+          "kind": "string",
+          "value": "between"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 8,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_plancont01"
+    },
+    {
+      "id": "n_price00001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Price",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "$24 / month"
+        },
+        "fontSize": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "fontWeight": {
+          "kind": "number",
+          "value": 600,
+          "unit": "none"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_pricerow01"
+    },
+    {
+      "id": "n_status0001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "frame",
+      "name": "Status",
+      "visible": true,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "alignItems": {
+          "kind": "string",
+          "value": "center"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 6,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_pricerow01"
+    },
+    {
+      "id": "n_statusdot1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "shape",
+      "name": "Status dot",
+      "visible": true,
+      "props": {
+        "shapeType": {
+          "kind": "string",
+          "value": "ellipse"
+        },
+        "width": {
+          "kind": "number",
+          "value": 8,
+          "unit": "px"
+        },
+        "height": {
+          "kind": "number",
+          "value": 8,
+          "unit": "px"
+        },
+        "fill": {
+          "kind": "token",
+          "variableId": "var_tokprimary"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_status0001"
+    },
+    {
+      "id": "n_badge00001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Status badge",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_status0001",
+      "instance": {
+        "componentId": "cmp_badge0001",
+        "variants": {
+          "variant": "secondary"
+        },
+        "props": {}
+      }
+    },
+    {
+      "id": "n_badgetext1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Status text",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Active"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_badge00001"
+    },
+    {
+      "id": "n_planfoot01",
+      "artboardId": "ab_billing01",
+      "order": "a2",
+      "kind": "instance",
+      "name": "Plan footer",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_plancard01",
+      "instance": {
+        "componentId": "cmp_cardfooter0",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_upgrade001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Upgrade button",
+      "visible": true,
+      "props": {
+        "widthMode": {
+          "kind": "string",
+          "value": "fill"
+        },
+        "md:widthMode": {
+          "kind": "string",
+          "value": "hug"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_planfoot01",
+      "instance": {
+        "componentId": "cmp_button001",
+        "variants": {
+          "size": "lg",
+          "variant": "default"
+        },
+        "props": {
+          "label": "Upgrade plan"
+        }
+      }
+    },
+    {
+      "id": "n_paycard001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Payment card",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_cards0001",
+      "instance": {
+        "componentId": "cmp_card0001",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_payhead001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Payment header",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_paycard001",
+      "instance": {
+        "componentId": "cmp_cardheader",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_paytitle01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Payment title",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_payhead001",
+      "instance": {
+        "componentId": "cmp_cardtitle0",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_paytitlet1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Payment name",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Payment method"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_paytitle01"
+    },
+    {
+      "id": "n_paycont001",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Payment content",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_paycard001",
+      "instance": {
+        "componentId": "cmp_cardcontent",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_form000001",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "frame",
+      "name": "Card form",
+      "visible": true,
+      "props": {
+        "tag": {
+          "kind": "string",
+          "value": "form"
+        },
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "direction": {
+          "kind": "string",
+          "value": "column"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_paycont001"
+    },
+    {
+      "id": "n_fieldname01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "frame",
+      "name": "Name on card field",
+      "visible": true,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "direction": {
+          "kind": "string",
+          "value": "column"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 8,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_form000001"
+    },
+    {
+      "id": "n_labelname01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Name on card label",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_fieldname01",
+      "instance": {
+        "componentId": "cmp_label0001",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_labeltname1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Name on card text",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Name on card"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_labelname01"
+    },
+    {
+      "id": "n_inputname01",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Name on card input",
+      "visible": true,
+      "props": {
+        "ariaLabel": {
+          "kind": "string",
+          "value": "Name on card"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_fieldname01",
+      "instance": {
+        "componentId": "cmp_input0001",
+        "variants": {},
+        "props": {
+          "placeholder": "Ada Lovelace"
+        }
+      }
+    },
+    {
+      "id": "n_fieldnumb01",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "frame",
+      "name": "Card number field",
+      "visible": true,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "direction": {
+          "kind": "string",
+          "value": "column"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 8,
+          "unit": "px"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_form000001"
+    },
+    {
+      "id": "n_labelnumb01",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "instance",
+      "name": "Card number label",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_fieldnumb01",
+      "instance": {
+        "componentId": "cmp_label0001",
+        "variants": {},
+        "props": {}
+      }
+    },
+    {
+      "id": "n_labeltnumb1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Card number text",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Card number"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_labelnumb01"
+    },
+    {
+      "id": "n_inputnumb01",
+      "artboardId": "ab_billing01",
+      "order": "a1",
+      "kind": "instance",
+      "name": "Card number input",
+      "visible": true,
+      "props": {
+        "ariaLabel": {
+          "kind": "string",
+          "value": "Card number"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_fieldnumb01",
+      "instance": {
+        "componentId": "cmp_input0001",
+        "variants": {},
+        "props": {
+          "placeholder": "1234 1234 1234 1234"
+        }
+      }
+    },
+    {
+      "id": "n_save000001",
+      "artboardId": "ab_billing01",
+      "order": "a2",
+      "kind": "instance",
+      "name": "Save button",
+      "visible": true,
+      "props": {},
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_form000001",
+      "instance": {
+        "componentId": "cmp_button001",
+        "variants": {
+          "variant": "outline"
+        },
+        "props": {
+          "label": "Save card",
+          "disabled": false
+        }
+      }
+    },
+    {
+      "id": "n_oldbanner1",
+      "artboardId": "ab_billing01",
+      "order": "a2",
+      "kind": "frame",
+      "name": "Old banner",
+      "visible": false,
+      "props": {
+        "fill": {
+          "kind": "token",
+          "variableId": "var_tokmuted"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_page0001"
+    },
+    {
+      "id": "n_oldbantxt1",
+      "artboardId": "ab_billing01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Old banner text",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Plans change on January 1."
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11,
+      "parentId": "n_oldbanner1"
+    },
+    {
+      "id": "n_settings01",
+      "artboardId": "ab_settings01",
+      "order": "a0",
+      "kind": "text",
+      "name": "Settings title",
+      "visible": true,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Settings"
+        }
+      },
+      "lastEditedBy": "act_ada000001",
+      "lastEditedRevision": 11
+    }
+  ],
+  "library": {
+    "revision": 12,
+    "collections": [
+      {
+        "id": "col_prims0001",
+        "name": "Primitives",
+        "modes": [
+          {
+            "id": "mode_value001",
+            "name": "Value"
+          }
+        ],
+        "defaultModeId": "mode_value001",
+        "order": "a0"
+      },
+      {
+        "id": "col_color0001",
+        "name": "Color",
+        "modes": [
+          {
+            "id": "mode_light001",
+            "name": "Light"
+          },
+          {
+            "id": "mode_dark0001",
+            "name": "Dark"
+          }
+        ],
+        "defaultModeId": "mode_light001",
+        "order": "a1"
+      }
+    ],
+    "variables": [
+      {
+        "id": "var_indigo600",
+        "collectionId": "col_prims0001",
+        "name": "indigo.600",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#4f46e5"
+          }
+        },
+        "cssName": "--indigo-600",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_indigo400",
+        "collectionId": "col_prims0001",
+        "name": "indigo.400",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#818cf8"
+          }
+        },
+        "cssName": "--indigo-400",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokslate50",
+        "collectionId": "col_prims0001",
+        "name": "slate.50",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#f8fafc"
+          }
+        },
+        "cssName": "--slate-50",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate100",
+        "collectionId": "col_prims0001",
+        "name": "slate.100",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#f1f5f9"
+          }
+        },
+        "cssName": "--slate-100",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate200",
+        "collectionId": "col_prims0001",
+        "name": "slate.200",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#e2e8f0"
+          }
+        },
+        "cssName": "--slate-200",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate500",
+        "collectionId": "col_prims0001",
+        "name": "slate.500",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#64748b"
+          }
+        },
+        "cssName": "--slate-500",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate800",
+        "collectionId": "col_prims0001",
+        "name": "slate.800",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#1e293b"
+          }
+        },
+        "cssName": "--slate-800",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate900",
+        "collectionId": "col_prims0001",
+        "name": "slate.900",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#0f172a"
+          }
+        },
+        "cssName": "--slate-900",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate950",
+        "collectionId": "col_prims0001",
+        "name": "slate.950",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#020617"
+          }
+        },
+        "cssName": "--slate-950",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokwhite",
+        "collectionId": "col_prims0001",
+        "name": "white",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#ffffff"
+          }
+        },
+        "cssName": "--white",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_slate400",
+        "collectionId": "col_prims0001",
+        "name": "slate.400",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "color",
+            "value": "#94a3b8"
+          }
+        },
+        "cssName": "--slate-400",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_background",
+        "collectionId": "col_color0001",
+        "name": "background",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_tokwhite"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate950"
+          }
+        },
+        "cssName": "--background",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_foreground",
+        "collectionId": "col_color0001",
+        "name": "foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate950"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_tokslate50"
+          }
+        },
+        "cssName": "--foreground",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokcard0",
+        "collectionId": "col_color0001",
+        "name": "card",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_tokwhite"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate900"
+          }
+        },
+        "cssName": "--card",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_cardforeground",
+        "collectionId": "col_color0001",
+        "name": "card.foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate950"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_tokslate50"
+          }
+        },
+        "cssName": "--card-foreground",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokprimary",
+        "collectionId": "col_color0001",
+        "name": "primary",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_indigo600"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_indigo400"
+          }
+        },
+        "cssName": "--primary",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_primaryforeground",
+        "collectionId": "col_color0001",
+        "name": "primary.foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_tokwhite"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate950"
+          }
+        },
+        "cssName": "--primary-foreground",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_secondary",
+        "collectionId": "col_color0001",
+        "name": "secondary",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate100"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate800"
+          }
+        },
+        "cssName": "--secondary",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_secondaryforeground",
+        "collectionId": "col_color0001",
+        "name": "secondary.foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate900"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_tokslate50"
+          }
+        },
+        "cssName": "--secondary-foreground",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokmuted",
+        "collectionId": "col_color0001",
+        "name": "muted",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate100"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate800"
+          }
+        },
+        "cssName": "--muted",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_mutedforeground",
+        "collectionId": "col_color0001",
+        "name": "muted.foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate500"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate400"
+          }
+        },
+        "cssName": "--muted-foreground",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokaccent",
+        "collectionId": "col_color0001",
+        "name": "accent",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate100"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate800"
+          }
+        },
+        "cssName": "--accent",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_accentforeground",
+        "collectionId": "col_color0001",
+        "name": "accent.foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate900"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_tokslate50"
+          }
+        },
+        "cssName": "--accent-foreground",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokborder",
+        "collectionId": "col_color0001",
+        "name": "border",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate200"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate800"
+          }
+        },
+        "cssName": "--border",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokinput",
+        "collectionId": "col_color0001",
+        "name": "input",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_slate200"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_slate800"
+          }
+        },
+        "cssName": "--input",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokring0",
+        "collectionId": "col_color0001",
+        "name": "ring",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_light001": {
+            "kind": "alias",
+            "variableId": "var_indigo600"
+          },
+          "mode_dark0001": {
+            "kind": "alias",
+            "variableId": "var_indigo400"
+          }
+        },
+        "cssName": "--ring",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_tokspace6",
+        "collectionId": "col_prims0001",
+        "name": "space.6",
+        "type": "dimension",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "dimension",
+            "value": 24,
+            "unit": "px"
+          }
+        },
+        "cssName": "--space-6",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_radius01",
+        "collectionId": "col_prims0001",
+        "name": "radius",
+        "type": "dimension",
+        "tier": "semantic",
+        "values": {
+          "mode_value001": {
+            "kind": "dimension",
+            "value": 10,
+            "unit": "px"
+          }
+        },
+        "cssName": "--radius",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_fontsans",
+        "collectionId": "col_prims0001",
+        "name": "font.sans",
+        "type": "fontFamily",
+        "tier": "primitive",
+        "values": {
+          "mode_value001": {
+            "kind": "fontFamily",
+            "value": "Inter, ui-sans-serif, system-ui, sans-serif"
+          }
+        },
+        "cssName": "--font-sans",
+        "description": "",
+        "revision": 3
+      },
+      {
+        "id": "var_typeheading",
+        "collectionId": "col_prims0001",
+        "name": "type.heading",
+        "type": "typography",
+        "tier": "semantic",
+        "values": {
+          "mode_value001": {
+            "kind": "typography",
+            "fontFamily": {
+              "kind": "token",
+              "variableId": "var_fontsans"
+            },
+            "fontWeight": {
+              "kind": "number",
+              "value": 600,
+              "unit": "none"
+            },
+            "fontSize": {
+              "kind": "number",
+              "value": 24,
+              "unit": "px"
+            },
+            "lineHeight": {
+              "kind": "number",
+              "value": 32,
+              "unit": "px"
+            },
+            "letterSpacing": {
+              "kind": "number",
+              "value": -0.5,
+              "unit": "px"
+            }
+          }
+        },
+        "cssName": "--type-heading",
+        "description": "",
+        "revision": 3
+      }
+    ],
+    "components": [
+      {
+        "id": "cmp_card0001",
+        "name": "Card",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/card",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Card({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card\"\n      className={cn(\n        \"flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nfunction CardHeader({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-header\" className={cn(\"grid gap-1.5 px-6\", className)} {...props} />\n  );\n}\n\nfunction CardTitle({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-title\" className={cn(\"font-semibold leading-none\", className)} {...props} />\n  );\n}\n\nfunction CardDescription({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card-description\"\n      className={cn(\"text-muted-foreground text-sm\", className)}\n      {...props}\n    />\n  );\n}\n\nfunction CardContent({ className, ...props }: React.ComponentProps<\"div\">) {\n  return <div data-slot=\"card-content\" className={cn(\"px-6\", className)} {...props} />;\n}\n\nfunction CardFooter({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-footer\" className={cn(\"flex items-center px-6\", className)} {...props} />\n  );\n}\n\nexport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_cardheader",
+        "name": "CardHeader",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/card",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Card({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card\"\n      className={cn(\n        \"flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nfunction CardHeader({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-header\" className={cn(\"grid gap-1.5 px-6\", className)} {...props} />\n  );\n}\n\nfunction CardTitle({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-title\" className={cn(\"font-semibold leading-none\", className)} {...props} />\n  );\n}\n\nfunction CardDescription({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card-description\"\n      className={cn(\"text-muted-foreground text-sm\", className)}\n      {...props}\n    />\n  );\n}\n\nfunction CardContent({ className, ...props }: React.ComponentProps<\"div\">) {\n  return <div data-slot=\"card-content\" className={cn(\"px-6\", className)} {...props} />;\n}\n\nfunction CardFooter({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-footer\" className={cn(\"flex items-center px-6\", className)} {...props} />\n  );\n}\n\nexport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_cardtitle0",
+        "name": "CardTitle",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/card",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Card({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card\"\n      className={cn(\n        \"flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nfunction CardHeader({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-header\" className={cn(\"grid gap-1.5 px-6\", className)} {...props} />\n  );\n}\n\nfunction CardTitle({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-title\" className={cn(\"font-semibold leading-none\", className)} {...props} />\n  );\n}\n\nfunction CardDescription({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card-description\"\n      className={cn(\"text-muted-foreground text-sm\", className)}\n      {...props}\n    />\n  );\n}\n\nfunction CardContent({ className, ...props }: React.ComponentProps<\"div\">) {\n  return <div data-slot=\"card-content\" className={cn(\"px-6\", className)} {...props} />;\n}\n\nfunction CardFooter({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-footer\" className={cn(\"flex items-center px-6\", className)} {...props} />\n  );\n}\n\nexport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_carddescr0",
+        "name": "CardDescription",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/card",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Card({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card\"\n      className={cn(\n        \"flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nfunction CardHeader({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-header\" className={cn(\"grid gap-1.5 px-6\", className)} {...props} />\n  );\n}\n\nfunction CardTitle({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-title\" className={cn(\"font-semibold leading-none\", className)} {...props} />\n  );\n}\n\nfunction CardDescription({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card-description\"\n      className={cn(\"text-muted-foreground text-sm\", className)}\n      {...props}\n    />\n  );\n}\n\nfunction CardContent({ className, ...props }: React.ComponentProps<\"div\">) {\n  return <div data-slot=\"card-content\" className={cn(\"px-6\", className)} {...props} />;\n}\n\nfunction CardFooter({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-footer\" className={cn(\"flex items-center px-6\", className)} {...props} />\n  );\n}\n\nexport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_cardcontent",
+        "name": "CardContent",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/card",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Card({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card\"\n      className={cn(\n        \"flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nfunction CardHeader({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-header\" className={cn(\"grid gap-1.5 px-6\", className)} {...props} />\n  );\n}\n\nfunction CardTitle({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-title\" className={cn(\"font-semibold leading-none\", className)} {...props} />\n  );\n}\n\nfunction CardDescription({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card-description\"\n      className={cn(\"text-muted-foreground text-sm\", className)}\n      {...props}\n    />\n  );\n}\n\nfunction CardContent({ className, ...props }: React.ComponentProps<\"div\">) {\n  return <div data-slot=\"card-content\" className={cn(\"px-6\", className)} {...props} />;\n}\n\nfunction CardFooter({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-footer\" className={cn(\"flex items-center px-6\", className)} {...props} />\n  );\n}\n\nexport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_cardfooter0",
+        "name": "CardFooter",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/card",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Card({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card\"\n      className={cn(\n        \"flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nfunction CardHeader({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-header\" className={cn(\"grid gap-1.5 px-6\", className)} {...props} />\n  );\n}\n\nfunction CardTitle({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-title\" className={cn(\"font-semibold leading-none\", className)} {...props} />\n  );\n}\n\nfunction CardDescription({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div\n      data-slot=\"card-description\"\n      className={cn(\"text-muted-foreground text-sm\", className)}\n      {...props}\n    />\n  );\n}\n\nfunction CardContent({ className, ...props }: React.ComponentProps<\"div\">) {\n  return <div data-slot=\"card-content\" className={cn(\"px-6\", className)} {...props} />;\n}\n\nfunction CardFooter({ className, ...props }: React.ComponentProps<\"div\">) {\n  return (\n    <div data-slot=\"card-footer\" className={cn(\"flex items-center px-6\", className)} {...props} />\n  );\n}\n\nexport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_button001",
+        "name": "Button",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/button",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0,
+          "foundation": "base-ui"
+        },
+        "properties": [
+          {
+            "name": "label",
+            "type": "string",
+            "required": false,
+            "options": [],
+            "description": "Visible text."
+          },
+          {
+            "name": "disabled",
+            "type": "boolean",
+            "defaultValue": false,
+            "required": false,
+            "options": [],
+            "description": ""
+          }
+        ],
+        "variants": [
+          {
+            "name": "variant",
+            "options": [
+              {
+                "name": "default",
+                "classes": ""
+              },
+              {
+                "name": "outline",
+                "classes": ""
+              },
+              {
+                "name": "ghost",
+                "classes": ""
+              }
+            ],
+            "defaultOption": "default"
+          },
+          {
+            "name": "size",
+            "options": [
+              {
+                "name": "default",
+                "classes": ""
+              },
+              {
+                "name": "sm",
+                "classes": ""
+              },
+              {
+                "name": "lg",
+                "classes": ""
+              }
+            ],
+            "defaultOption": "default"
+          }
+        ],
+        "slots": [],
+        "states": [
+          "rest",
+          "hover",
+          "focus-visible",
+          "pressed",
+          "disabled",
+          "loading"
+        ],
+        "baseClasses": "",
+        "tsx": "import { Button as ButtonPrimitive } from \"@base-ui/react/button\";\nimport { cva, type VariantProps } from \"class-variance-authority\";\nimport type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nconst buttonVariants = cva(\n  \"inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50\",\n  {\n    variants: {\n      variant: {\n        default: \"bg-primary text-primary-foreground hover:bg-primary/90\",\n        outline: \"border border-input bg-background hover:bg-accent hover:text-accent-foreground\",\n        ghost: \"hover:bg-accent hover:text-accent-foreground\",\n      },\n      size: {\n        default: \"h-9 px-4 py-2\",\n        sm: \"h-8 px-3\",\n        lg: \"h-10 px-6\",\n      },\n    },\n    defaultVariants: { variant: \"default\", size: \"default\" },\n  },\n);\n\ntype ButtonProps = Omit<React.ComponentProps<typeof ButtonPrimitive>, \"className\"> &\n  VariantProps<typeof buttonVariants> & {\n    className?: string;\n    label?: string;\n  };\n\nfunction Button({ className, variant, size, label, children, ...props }: ButtonProps) {\n  return (\n    <ButtonPrimitive\n      data-slot=\"button\"\n      className={cn(buttonVariants({ variant, size }), className)}\n      {...props}\n    >\n      {children ?? label}\n    </ButtonPrimitive>\n  );\n}\n\nexport { Button, buttonVariants };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_badge0001",
+        "name": "Badge",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/badge",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [
+          {
+            "name": "variant",
+            "options": [
+              {
+                "name": "default",
+                "classes": ""
+              },
+              {
+                "name": "secondary",
+                "classes": ""
+              },
+              {
+                "name": "outline",
+                "classes": ""
+              }
+            ],
+            "defaultOption": "default"
+          }
+        ],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import { cva, type VariantProps } from \"class-variance-authority\";\nimport type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nconst badgeVariants = cva(\n  \"inline-flex w-fit shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 font-medium text-xs\",\n  {\n    variants: {\n      variant: {\n        default: \"border-transparent bg-primary text-primary-foreground\",\n        secondary: \"border-transparent bg-secondary text-secondary-foreground\",\n        outline: \"text-foreground\",\n      },\n    },\n    defaultVariants: { variant: \"default\" },\n  },\n);\n\nfunction Badge({\n  className,\n  variant,\n  ...props\n}: React.ComponentProps<\"span\"> & VariantProps<typeof badgeVariants>) {\n  return <span data-slot=\"badge\" className={cn(badgeVariants({ variant }), className)} {...props} />;\n}\n\nexport { Badge, badgeVariants };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_input0001",
+        "name": "Input",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/input",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0,
+          "foundation": "base-ui"
+        },
+        "properties": [
+          {
+            "name": "placeholder",
+            "type": "string",
+            "required": false,
+            "options": [],
+            "description": ""
+          }
+        ],
+        "variants": [],
+        "slots": [],
+        "states": [
+          "rest",
+          "focus-visible",
+          "disabled"
+        ],
+        "baseClasses": "",
+        "tsx": "import { Input as InputPrimitive } from \"@base-ui/react/input\";\nimport type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\ntype InputProps = Omit<React.ComponentProps<typeof InputPrimitive>, \"className\"> & {\n  className?: string;\n};\n\nfunction Input({ className, type, ...props }: InputProps) {\n  return (\n    <InputPrimitive\n      type={type}\n      data-slot=\"input\"\n      className={cn(\n        \"h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50\",\n        className,\n      )}\n      {...props}\n    />\n  );\n}\n\nexport { Input };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_label0001",
+        "name": "Label",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/label",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [],
+        "baseClasses": "",
+        "tsx": "import type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Label({ className, ...props }: React.ComponentProps<\"label\">) {\n  return (\n    // biome-ignore lint/a11y/noLabelWithoutControl: callers pass htmlFor or wrap the control.\n    <label\n      data-slot=\"label\"\n      className={cn(\"flex select-none items-center gap-2 font-medium text-sm leading-none\", className)}\n      {...props}\n    />\n  );\n}\n\nexport { Label };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      },
+      {
+        "id": "cmp_dialog001",
+        "name": "Dialog",
+        "description": "",
+        "source": {
+          "registryItem": "@shadcn/dialog",
+          "pinnedVersion": "2026.11.0",
+          "localRevision": 0,
+          "foundation": "base-ui"
+        },
+        "properties": [],
+        "variants": [],
+        "slots": [],
+        "states": [
+          "open",
+          "closed"
+        ],
+        "baseClasses": "",
+        "tsx": "import { Dialog as DialogPrimitive } from \"@base-ui/react/dialog\";\nimport type * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nfunction Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {\n  return <DialogPrimitive.Root data-slot=\"dialog\" {...props} />;\n}\n\nfunction DialogContent({\n  className,\n  ...props\n}: Omit<React.ComponentProps<typeof DialogPrimitive.Popup>, \"className\"> & { className?: string }) {\n  return (\n    <DialogPrimitive.Portal>\n      <DialogPrimitive.Backdrop className=\"fixed inset-0 bg-black/50\" />\n      <DialogPrimitive.Popup\n        className={cn(\"fixed top-1/2 left-1/2 grid w-full max-w-lg -translate-1/2 gap-4 rounded-lg border bg-background p-6\", className)}\n        {...props}\n      />\n    </DialogPrimitive.Portal>\n  );\n}\n\nexport { Dialog, DialogContent };\n",
+        "overrideRules": {
+          "allowed": [
+            "width",
+            "widthMode",
+            "md:widthMode",
+            "maxWidth"
+          ],
+          "reserved": [
+            "fill",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 4
+      }
+    ],
+    "assets": [
+      {
+        "id": "ast_logo0001",
+        "name": "acme-logo.svg",
+        "kind": "image",
+        "mime": "image/svg+xml",
+        "sha256": "5b56416425a40973e047c2270ad34adb5e9dd1b3cd8ab18f56a3ddea23bb4717",
+        "bytes": 220,
+        "width": 40,
+        "height": 40,
+        "license": "redistributable"
+      },
+      {
+        "id": "ast_inter0001",
+        "name": "Inter-Variable.woff2",
+        "kind": "font",
+        "mime": "font/woff2",
+        "sha256": "1e9c1801c2b636e65eb2d2b36ce1798bc9a7d8e9e107f4f37f568e306a30cc9e",
+        "bytes": 352240,
+        "license": "restricted",
+        "fallbackFamily": "system-ui"
+      }
+    ]
+  },
+  "issues": [
+    {
+      "id": "iss_upgradecontrast",
+      "projectId": "prj_delightbilling01",
+      "source": "render",
+      "rule": "contrast",
+      "severity": "warning",
+      "status": "open",
+      "message": "The upgrade button label is close to the minimum contrast in Dark mode.",
+      "pageId": "pg_main0001",
+      "artboardId": "ab_billing01",
+      "nodeId": "n_upgrade001",
+      "revision": 11,
+      "reportedBy": "act_ada000001",
+      "suggestions": [],
+      "createdAt": "2026-12-17T09:00:00Z"
+    },
+    {
+      "id": "iss_titlefixed",
+      "projectId": "prj_delightbilling01",
+      "source": "delight",
+      "rule": "no-raw-colors",
+      "severity": "warning",
+      "status": "resolved",
+      "message": "The title used a raw color.",
+      "pageId": "pg_main0001",
+      "artboardId": "ab_billing01",
+      "nodeId": "n_title0001",
+      "revision": 9,
+      "reportedBy": "act_ada000001",
+      "suggestions": [],
+      "createdAt": "2026-12-17T09:00:00Z"
+    },
+    {
+      "id": "iss_settingsname",
+      "projectId": "prj_delightbilling01",
+      "source": "delight",
+      "rule": "accessible-name",
+      "severity": "blocking",
+      "status": "open",
+      "message": "The settings title has no heading level.",
+      "pageId": "pg_main0001",
+      "artboardId": "ab_settings01",
+      "nodeId": "n_settings01",
+      "revision": 2,
+      "reportedBy": "act_ada000001",
+      "suggestions": [],
+      "createdAt": "2026-12-17T09:00:00Z"
+    }
+  ],
+  "checkpoint": {
+    "id": "cp_billingok01",
+    "name": "Billing approved",
+    "note": "",
+    "author": {
+      "id": "act_ada000001",
+      "kind": "person",
+      "displayName": "Ada Lovelace",
+      "color": "#4f46e5"
+    },
+    "createdAt": "2026-12-17T09:00:00Z",
+    "generation": 1,
+    "documentRevision": 7,
+    "libraryRevision": 12,
+    "changedArtboards": [
+      "ab_billing01"
+    ],
+    "automatic": false,
+    "bytes": 4096
+  },
+  "checks": {
+    "structure": {
+      "status": "passed"
+    },
+    "shadcn": {
+      "status": "unavailable",
+      "reason": "lint_runner_missing"
+    },
+    "visual": {
+      "status": "pending"
+    }
+  },
+  "assetText": {
+    "ast_logo0001": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" fill=\"none\">\n  <rect width=\"40\" height=\"40\" rx=\"10\" fill=\"#4f46e5\"/>\n  <path d=\"M12 28 20 12l8 16h-5l-3-6.5-3 6.5z\" fill=\"#fff\"/>\n</svg>\n"
+  }
+}
