@@ -1,0 +1,8 @@
+{
+  "type": "ProtocolError",
+  "value": {
+    "code": "agent_identity_required",
+    "message": "`write` can change the project, so call `context` first and declare your model and reasoning effort in `agent`.",
+    "nextAction": "Call `context` with `agent: { model, reasoningEffort }`, then retry this call."
+  }
+}

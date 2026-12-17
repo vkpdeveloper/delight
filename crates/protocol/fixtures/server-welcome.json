@@ -1,0 +1,21 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "welcome",
+    "protocolVersion": 1,
+    "sessionId": "ws_0193f2a4c1d27e90",
+    "actor": {
+      "id": "act_0193f2a4c1d27702",
+      "kind": "person",
+      "displayName": "Maya Chen",
+      "color": "#0090ff"
+    },
+    "serverTime": "2026-12-17T08:30:12Z",
+    "limits": {
+      "maxMessageBytes": 1048576,
+      "maxOpsPerBatch": 500,
+      "maxQueuedPatches": 256,
+      "presenceTtlMs": 30000
+    }
+  }
+}

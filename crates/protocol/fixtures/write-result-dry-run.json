@@ -1,0 +1,51 @@
+{
+  "type": "WriteResult",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "operationId": "op_0193f2a4c1d2e002",
+    "actorId": "act_0193f2a4c1d27703",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "artboards": {},
+    "created": [],
+    "checks": {
+      "structure": {
+        "status": "passed"
+      },
+      "shadcn": {
+        "status": "skipped",
+        "reason": "dry_run"
+      },
+      "visual": {
+        "status": "unavailable",
+        "reason": "render_unavailable"
+      }
+    },
+    "replayed": false,
+    "link": "/p/prj_0193f2a4c1d27000",
+    "dryRun": {
+      "affectedDefinitions": [
+        "cmp_0193f2a4c1d27504"
+      ],
+      "affectedVariables": [
+        "var_0193f2a4c1d27413"
+      ],
+      "affectedArtboards": [
+        "ab_0193f2a4c1d27201",
+        "ab_0193f2a4c1d27202"
+      ],
+      "affectedInstances": 37,
+      "likelyConflicts": [
+        {
+          "nodeId": "n_0193f2a4c1d27620",
+          "property": "md:widthMode",
+          "reason": "Maya Chen changed this property 2 minutes ago."
+        },
+        {
+          "reason": "Amber Fox is writing on Billing settings / Desktop."
+        }
+      ]
+    }
+  }
+}

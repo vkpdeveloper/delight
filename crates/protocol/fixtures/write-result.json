@@ -1,0 +1,46 @@
+{
+  "type": "WriteResult",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "operationId": "op_0193f2a4c1d2e001",
+    "actorId": "act_0193f2a4c1d27701",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "artboards": {
+      "ab_0193f2a4c1d27201": 13
+    },
+    "created": [
+      {
+        "kind": "node",
+        "id": "n_0193f2a4c1d27680"
+      },
+      {
+        "kind": "node",
+        "id": "n_0193f2a4c1d27681"
+      },
+      {
+        "kind": "node",
+        "id": "n_0193f2a4c1d27682"
+      },
+      {
+        "kind": "node",
+        "id": "n_0193f2a4c1d27683"
+      }
+    ],
+    "checks": {
+      "structure": {
+        "status": "passed"
+      },
+      "shadcn": {
+        "status": "failed",
+        "issueCount": 2
+      },
+      "visual": {
+        "status": "pending"
+      }
+    },
+    "replayed": false,
+    "link": "/p/prj_0193f2a4c1d27000?page=pg_0193f2a4c1d27101&artboard=ab_0193f2a4c1d27201&node=n_0193f2a4c1d27680"
+  }
+}

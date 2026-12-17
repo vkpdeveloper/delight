@@ -1,0 +1,8 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "presenceRemoved",
+    "projectId": "prj_0193f2a4c1d27000",
+    "actorId": "act_0193f2a4c1d27703"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "subscribed",
+    "requestId": "req-4",
+    "subscriptionId": "sub_0193f2a4c1d27c02",
+    "seq": 0,
+    "generation": 3,
+    "snapshot": {
+      "kind": "outline",
+      "project": {
+        "id": "prj_0193f2a4c1d27000",
+        "name": "Acme Billing",
+        "formatVersion": 1,
+        "generation": 3,
+        "documentRevision": 42,
+        "libraryRevision": 17,
+        "createdAt": "2026-12-10T09:00:00Z",
+        "updatedAt": "2026-12-17T08:30:12Z"
+      },
+      "pages": [
+        {
+          "id": "pg_0193f2a4c1d27101",
+          "name": "Settings",
+          "order": "a0"
+        },
+        {
+          "id": "pg_0193f2a4c1d27102",
+          "name": "Components",
+          "order": "a1"
+        }
+      ],
+      "artboards": [
+        {
+          "id": "ab_0193f2a4c1d27201",
+          "pageId": "pg_0193f2a4c1d27101",
+          "name": "Billing settings / Desktop",
+          "order": "a0",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 960,
+          "revision": 13,
+          "modes": {
+            "col_0193f2a4c1d27301": "mode_0193f2a4c1d27311"
+          },
+          "locked": false,
+          "lastEditedBy": "act_0193f2a4c1d27701"
+        },
+        {
+          "id": "ab_0193f2a4c1d27202",
+          "pageId": "pg_0193f2a4c1d27101",
+          "name": "Billing settings / Mobile",
+          "order": "a1",
+          "x": 1400,
+          "y": 0,
+          "width": 375,
+          "height": 812,
+          "revision": 9,
+          "modes": {
+            "col_0193f2a4c1d27301": "mode_0193f2a4c1d27312",
+            "col_0193f2a4c1d27303": "mode_0193f2a4c1d27332"
+          },
+          "locked": false
+        },
+        {
+          "id": "ab_0193f2a4c1d27203",
+          "pageId": "pg_0193f2a4c1d27102",
+          "name": "Button",
+          "order": "a0",
+          "x": 0,
+          "y": 0,
+          "width": 960,
+          "height": 640,
+          "revision": 4,
+          "modes": {},
+          "locked": true,
+          "lastEditedBy": "act_0193f2a4c1d27702"
+        }
+      ]
+    }
+  }
+}
