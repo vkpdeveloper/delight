@@ -510,6 +510,8 @@ fn presence_vanishes_on_disconnect_and_after_the_timeout() {
     // An agent that stops working expires after the timeout.
     let codex = amber_falcon();
     project.write_node(&hub, &codex, &artboard_id, None, "Adding a table");
+    // The watcher keeps reading, so it is never a stalled reader.
+    drain(&watcher, &mut viewer);
     let ttl = u64::from(hub.limits().presence_ttl_ms);
     clock.advance(ttl - 1);
     hub.tick();
