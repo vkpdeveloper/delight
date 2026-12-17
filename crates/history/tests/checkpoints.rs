@@ -775,7 +775,7 @@ fn compare_lists_changed_artboards_and_definitions() {
             .iter()
             .all(|change| change.change == ArtboardChangeKind::Changed)
     );
-    assert_eq!(comparison.components, [fixture.button.clone()]);
+    assert_eq!(comparison.components, std::slice::from_ref(&fixture.button));
     let mut expected = vec![fixture.font_body.clone(), fixture.primary.clone()];
     expected.sort();
     assert_eq!(comparison.variables, expected);
