@@ -166,7 +166,21 @@
             "allow": []
           }
         ]
-      }
+      },
+      "exceptions": [
+        {
+          "id": "exc_0193f2a4c1d27b01",
+          "rule": "no-arbitrary-values",
+          "scope": {
+            "artboardId": "ab_0193f2a4c1d27201",
+            "nodeId": "n_0193f2a4c1d27610"
+          },
+          "reason": "Marketing asked for a fixed 37px gap on this screen only.",
+          "actorId": "act_0193f2a4c1d27701",
+          "revision": 17,
+          "createdAt": "2026-12-17T08:31:05Z"
+        }
+      ]
     }
   }
 }

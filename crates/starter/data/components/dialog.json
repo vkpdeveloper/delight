@@ -1,0 +1,234 @@
+{
+  "family": "Dialog",
+  "registryItem": "@shadcn/dialog",
+  "foundation": "base-ui",
+  "dependencies": [
+    "@base-ui/react",
+    "class-variance-authority",
+    "lucide-react",
+    "react"
+  ],
+  "registryDependencies": ["utils", "button"],
+  "parts": [
+    {
+      "name": "Dialog",
+      "description": "A window over the page that holds the user's attention until it closes.",
+      "properties": [
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Whether the dialog starts open."
+        },
+        {
+          "name": "modal",
+          "type": "boolean",
+          "defaultValue": true,
+          "required": false,
+          "options": [],
+          "description": "Whether the page behind the dialog is blocked while it is open."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterDialogTrigger",
+            "cmp_starterDialogContent"
+          ]
+        }
+      ],
+      "states": ["rest", "open"]
+    },
+    {
+      "name": "DialogTrigger",
+      "description": "The button that opens the dialog.",
+      "properties": [
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Open dialog",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "defaultValue": "outline",
+          "required": false,
+          "options": [
+            "default",
+            "secondary",
+            "outline",
+            "ghost",
+            "destructive",
+            "link"
+          ],
+          "description": "Button variant the control renders with."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "defaultValue": "default",
+          "required": false,
+          "options": ["default", "sm", "lg", "icon"],
+          "description": "Button size the control renders with."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest", "hover", "focus-visible", "pressed", "disabled"]
+    },
+    {
+      "name": "DialogContent",
+      "description": "The dialog's window, with its backdrop.",
+      "properties": [
+        {
+          "name": "showCloseButton",
+          "type": "boolean",
+          "defaultValue": true,
+          "required": false,
+          "options": [],
+          "description": "Shows a close button in the top right corner."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest", "open"],
+      "baseClasses": "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none sm:max-w-lg transition-[transform,scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+      "container": true
+    },
+    {
+      "name": "DialogHeader",
+      "description": "The top of the dialog, with its title and description.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterDialogTitle",
+            "cmp_starterDialogDescription"
+          ]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "flex flex-col gap-2 text-center sm:text-left",
+      "container": true
+    },
+    {
+      "name": "DialogFooter",
+      "description": "The bottom of the dialog, usually with actions.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+      "container": true
+    },
+    {
+      "name": "DialogTitle",
+      "description": "The dialog's heading, read out when it opens.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "text-lg leading-none font-semibold"
+    },
+    {
+      "name": "DialogDescription",
+      "description": "A short explanation under the dialog's title.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "text-sm text-muted-foreground"
+    },
+    {
+      "name": "DialogClose",
+      "description": "A button that closes the dialog.",
+      "properties": [
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Cancel",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "defaultValue": "outline",
+          "required": false,
+          "options": [
+            "default",
+            "secondary",
+            "outline",
+            "ghost",
+            "destructive",
+            "link"
+          ],
+          "description": "Button variant the control renders with."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "defaultValue": "default",
+          "required": false,
+          "options": ["default", "sm", "lg", "icon"],
+          "description": "Button size the control renders with."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest", "hover", "focus-visible", "pressed", "disabled"]
+    }
+  ]
+}
