@@ -54,6 +54,8 @@ pub(crate) fn applies(subscription: &Subscription, change: &CommitChange) -> boo
                 | C::AssetUpserted(_)
                 | C::AssetRemoved(_)
                 | C::PolicyUpdated(_)
+                | C::ExceptionUpserted(_)
+                | C::ExceptionRemoved(_)
         ),
         Subscription::Artboard(scope) => {
             matches!(
@@ -126,6 +128,7 @@ enum Family {
     Asset,
     Issue,
     Policy,
+    Exception,
 }
 
 fn record_key(change: &Change) -> (Family, &str) {
@@ -148,6 +151,8 @@ fn record_key(change: &Change) -> (Family, &str) {
         Change::IssueUpserted(changed) => (Family::Issue, changed.issue.id.as_str()),
         Change::IssueRemoved(removed) => (Family::Issue, removed.id.as_str()),
         Change::PolicyUpdated(_) => (Family::Policy, ""),
+        Change::ExceptionUpserted(changed) => (Family::Exception, changed.exception.id.as_str()),
+        Change::ExceptionRemoved(removed) => (Family::Exception, removed.id.as_str()),
     }
 }
 
