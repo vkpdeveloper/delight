@@ -36,7 +36,7 @@ import {
   VariableSchema,
 } from "./library";
 import { ArtboardSchema, NodeSchema, PageSchema, ProjectSchema } from "./model";
-import { PolicySchema } from "./policy";
+import { PolicyExceptionSchema, PolicySchema } from "./policy";
 import { WriteRequestSchema, WriteResultSchema } from "./write";
 
 /** Version of this protocol. Bumped on any incompatible change. */
@@ -139,6 +139,11 @@ export type OutlineSnapshot = z.infer<typeof OutlineSnapshotSchema>;
 export const LibrarySnapshotSchema = z.object({
   library: LibrarySchema,
   policy: PolicySchema,
+  /**
+   * Every recorded rule exception. Patches on this subscription keep it
+   * current with `exceptionUpserted` and `exceptionRemoved`.
+   */
+  exceptions: z.array(PolicyExceptionSchema).default([]),
 });
 export type LibrarySnapshot = z.infer<typeof LibrarySnapshotSchema>;
 
@@ -225,6 +230,15 @@ export const PolicyChangedSchema = z.object({
 });
 export type PolicyChanged = z.infer<typeof PolicyChangedSchema>;
 
+/**
+ * A recorded rule exception, created or changed by `recordException`.
+ * Exceptions are library-scoped, so these travel on library subscriptions.
+ */
+export const ExceptionChangedSchema = z.object({
+  exception: PolicyExceptionSchema,
+});
+export type ExceptionChanged = z.infer<typeof ExceptionChangedSchema>;
+
 /** One change in a patch: a whole-record upsert or a removal by ID. */
 export const ChangeSchema = z.discriminatedUnion("type", [
   ProjectChangedSchema.extend({ type: z.literal("projectUpdated") }),
@@ -245,6 +259,9 @@ export const ChangeSchema = z.discriminatedUnion("type", [
   IssueChangedSchema.extend({ type: z.literal("issueUpserted") }),
   RemovedSchema.extend({ type: z.literal("issueRemoved") }),
   PolicyChangedSchema.extend({ type: z.literal("policyUpdated") }),
+  ExceptionChangedSchema.extend({ type: z.literal("exceptionUpserted") }),
+  /** Removed by `removeException`. `id` is the exception ID. */
+  RemovedSchema.extend({ type: z.literal("exceptionRemoved") }),
 ]);
 export type Change = z.infer<typeof ChangeSchema>;
 

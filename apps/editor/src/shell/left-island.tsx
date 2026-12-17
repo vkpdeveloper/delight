@@ -53,7 +53,7 @@ export function LeftIsland({
           />
         ) : null}
       </header>
-      <LeftPanel idPrefix="island" />
+      <LeftPanel place="island" />
       <footer className="flex h-8 shrink-0 items-center gap-3 border-t px-3 text-2xs text-muted-foreground tabular-nums">
         <span>{data.project.componentCount} components</span>
         <span>{data.project.tokenCount} tokens</span>

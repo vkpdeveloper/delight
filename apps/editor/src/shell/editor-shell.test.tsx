@@ -8,14 +8,16 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { standInData } from "@/data/stand-in";
+import type { CanvasSlotProps } from "@/shell/canvas-contract";
 import { EditorProvider } from "@/shell/context";
 import { EditorShell } from "@/shell/editor-shell";
+import type { PanelSlotProps, ShellSlots } from "@/shell/slots";
 import { setReducedMotion, setViewport } from "@/test/media";
 
-function renderShell() {
+function renderShell(slots?: ShellSlots) {
   return render(
     <EditorProvider data={standInData}>
-      <EditorShell />
+      <EditorShell slots={slots} />
     </EditorProvider>,
   );
 }
@@ -220,5 +222,72 @@ describe("EditorShell with agent motion", () => {
     expect(
       screen.getAllByRole("button", { name: /^Codex, / }).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+function FixtureCanvas({ pageId, tool }: CanvasSlotProps) {
+  return (
+    <p>
+      Fixture canvas for {pageId} with {tool}
+    </p>
+  );
+}
+
+function FixtureLayers({ place }: PanelSlotProps) {
+  return <p>Fixture layers in {place}</p>;
+}
+
+function FixturePresence() {
+  return <p>Fixture presence</p>;
+}
+
+const FIXTURE_SLOTS: ShellSlots = {
+  canvas: FixtureCanvas,
+  layers: FixtureLayers,
+  presence: FixturePresence,
+};
+
+describe("EditorShell slots", () => {
+  beforeEach(() => {
+    setReducedMotion(true);
+  });
+
+  it("mounts features in their slots and keeps stand-ins in the rest", () => {
+    renderShell(FIXTURE_SLOTS);
+    const pageId = standInData.pages[0]?.id ?? "";
+
+    expect(
+      screen.getByText(`Fixture canvas for ${pageId} with select`),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("application", { name: "Canvas, Settings" }),
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByText("Fixture layers in island")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Find a layer")).toBeNull();
+
+    expect(screen.getByText("Fixture presence")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("list", { name: "Who is here" }),
+    ).not.toBeInTheDocument();
+
+    // The inspector slot is empty, so its stand-in still shows.
+    expect(
+      screen.getByRole("tab", { name: "Design", selected: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("passes the shell's state into the canvas slot", () => {
+    renderShell(FIXTURE_SLOTS);
+    press("KeyH");
+    expect(
+      screen.getByText(/^Fixture canvas for .* with pan$/),
+    ).toBeInTheDocument();
+  });
+
+  it("renders a panel slot in the phone's bottom sheet", () => {
+    setViewport(390);
+    renderShell(FIXTURE_SLOTS);
+    expect(screen.getByText("Fixture layers in sheet")).toBeInTheDocument();
   });
 });
