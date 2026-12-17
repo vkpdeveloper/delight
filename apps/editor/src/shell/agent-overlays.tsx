@@ -1,4 +1,9 @@
-import type { CSSProperties, ReactNode } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import type { AgentColorSlot, Collaborator } from "@/data/model";
 import { cn } from "@/lib/utils";
 import {
@@ -15,15 +20,67 @@ import {
  */
 const unscale = "scale-(--unzoom)";
 
+/** Vertical step between stacked tags: a 24px tag and a 4px gap. */
+const TAG_PITCH = 28;
+
+/**
+ * Lifts agent tags that would overlap on screen at this zoom, so each
+ * stays readable and big enough to hit. Tags keep a fixed screen size
+ * while artboards shrink, so two neighbouring artboards' tags collide
+ * when zoomed out. It reads only data attributes, never layout, so it is
+ * cheap to run on every frame of a glide.
+ */
+export function layoutAgentTags(world: HTMLElement, zoom: number): void {
+  const tags = Array.from(
+    world.querySelectorAll<HTMLElement>("[data-agent-tag]"),
+  )
+    .map((element) => ({
+      element,
+      right: Number(element.dataset.anchorX) * zoom,
+      bottom: Number(element.dataset.anchorY) * zoom,
+      width: Number(element.dataset.width) || 0,
+    }))
+    .sort((a, b) => a.right - b.right);
+
+  const placed: { left: number; right: number; bottom: number }[] = [];
+  for (const tag of tags) {
+    const left = tag.right - tag.width;
+    const clashes = (level: number) =>
+      placed.some(
+        (other) =>
+          left < other.right + 4 &&
+          tag.right > other.left - 4 &&
+          Math.abs(tag.bottom - level * TAG_PITCH - other.bottom) < TAG_PITCH,
+      );
+    let level = 0;
+    while (level < tags.length && clashes(level)) level += 1;
+    placed.push({
+      left,
+      right: tag.right,
+      bottom: tag.bottom - level * TAG_PITCH,
+    });
+    const lift = String(level);
+    if (tag.element.style.getPropertyValue("--tag-lift") !== lift) {
+      tag.element.style.setProperty("--tag-lift", lift);
+    }
+  }
+}
+
 /** "Codex · Writing" with three soft dots, on an artboard's top-right corner. */
 export function AgentTag({
   agent,
   onClick,
   changes,
+  anchor,
 }: {
   agent: Collaborator;
   onClick?: () => void;
   changes?: number;
+  /**
+   * The tag's top-right corner in world units. With it, the canvas can
+   * lift tags that would overlap at the current zoom (see layoutAgentTags).
+   */
+  anchor?: { x: number; y: number };
 }) {
   const slot = agent.colorSlot ?? 1;
   const working =
@@ -35,9 +92,23 @@ export function AgentTag({
       ? `Done, ${changes} changes`
       : STATE_WORD[agent.state];
 
+  const tagRef = useRef<HTMLDivElement>(null);
+  const label = `${agent.name} · ${state}`;
+  // The tag's width in screen pixels, read once per label so the canvas
+  // can stack tags without measuring layout while it moves.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the width changes with the label
+  useLayoutEffect(() => {
+    const tag = tagRef.current;
+    if (tag) tag.dataset.width = String(tag.offsetWidth);
+  }, [label]);
+
   return (
     <div
+      ref={tagRef}
       data-agent-overlay=""
+      data-agent-tag={anchor ? "" : undefined}
+      data-anchor-x={anchor?.x}
+      data-anchor-y={anchor?.y}
       className={cn(
         "pointer-events-none absolute right-0 bottom-full origin-bottom-right pb-1",
         unscale,
@@ -49,7 +120,8 @@ export function AgentTag({
         onClick={onClick}
         onPointerDown={(event) => event.stopPropagation()}
         aria-label={`${agent.name}, ${state}. Follow`}
-        className="group/tag pointer-events-auto flex h-6 items-center rounded-full outline-none"
+        style={{ translate: `0 calc(var(--tag-lift, 0) * -${TAG_PITCH}px)` }}
+        className="group/tag pointer-events-auto flex h-6 items-center rounded-full outline-none transition-[translate] duration-200 ease-delight"
       >
         <span
           className={cn(
@@ -57,7 +129,7 @@ export function AgentTag({
             AGENT_BG[slot],
           )}
         >
-          {agent.name} · {state}
+          {label}
           {working ? <WorkingDots /> : null}
         </span>
       </button>

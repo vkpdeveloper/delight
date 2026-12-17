@@ -3,7 +3,7 @@ import type { ArtboardSummary, Collaborator, ShellData } from "@/data/model";
 import { findNode } from "@/data/stand-in";
 import { cn } from "@/lib/utils";
 import { AGENT_BORDER, isWorking } from "@/shell/agent-identity";
-import { AgentCursor, AgentTag } from "@/shell/agent-overlays";
+import { AgentCursor, AgentTag, layoutAgentTags } from "@/shell/agent-overlays";
 import {
   type CanvasController,
   type CanvasInsets,
@@ -109,6 +109,7 @@ function createViewport(options: {
     world.style.transform = `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`;
     root.style.setProperty("--zoom", String(view.zoom));
     root.style.setProperty("--unzoom", String(1 / view.zoom));
+    layoutAgentTags(world, view.zoom);
     if (Math.abs(view.zoom - reportedZoom) > 1e-4) {
       reportedZoom = view.zoom;
       options.onZoom(Math.round(view.zoom * 10000) / 10000);
@@ -241,6 +242,13 @@ export function StandInCanvas(props: StandInCanvasProps) {
     }),
   );
   useEffect(() => () => viewport.dispose(), [viewport]);
+
+  // Agent tags come, go and change width as agents work, so they are
+  // restacked after every render as well as whenever the zoom changes.
+  useLayoutEffect(() => {
+    const world = worldRef.current;
+    if (world) layoutAgentTags(world, viewport.get().zoom);
+  });
 
   // The writing agent places invoice rows one at a time, so its work is
   // visible as it lands. With agent animation off it is all there at once.
@@ -871,6 +879,7 @@ export function StandInCanvas(props: StandInCanvasProps) {
                     <AgentPresence
                       key={agent.id}
                       agent={agent}
+                      artboard={artboard}
                       stacked={index}
                       onClick={() => propsRef.current.onAgentClick?.(agent.id)}
                     />
@@ -902,10 +911,12 @@ export function StandInCanvas(props: StandInCanvasProps) {
 /** A working agent's quiet outline around its artboard, and its tag. */
 function AgentPresence({
   agent,
+  artboard,
   stacked,
   onClick,
 }: {
   agent: Collaborator;
+  artboard: ArtboardSummary;
   stacked: number;
   onClick: () => void;
 }) {
@@ -923,7 +934,11 @@ function AgentPresence({
           style={{ borderWidth: "calc(1.5px * var(--unzoom))" }}
         />
       ) : null}
-      <AgentTag agent={agent} onClick={onClick} />
+      <AgentTag
+        agent={agent}
+        onClick={onClick}
+        anchor={{ x: artboard.x + artboard.width, y: artboard.y }}
+      />
     </>
   );
 }
