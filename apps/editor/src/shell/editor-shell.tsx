@@ -13,7 +13,7 @@ import {
   SHEET_PEEK,
   sheetVisibleHeight,
 } from "@/shell/bottom-sheet";
-import type { CanvasInsets } from "@/shell/canvas-contract";
+import type { CanvasInsets, CanvasSlotProps } from "@/shell/canvas-contract";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { EditorState } from "@/shell/editor-store";
 import { type ShellLayout, useShellLayout } from "@/shell/layout";
@@ -26,6 +26,7 @@ import {
 } from "@/shell/overlays";
 import { PaneBar } from "@/shell/pane-bar";
 import { RightIsland } from "@/shell/right-island";
+import { type ShellSlots, ShellSlotsProvider, useSlot } from "@/shell/slots";
 import { StandInCanvas } from "@/shell/stand-in-canvas";
 import { ToolDock } from "@/shell/tool-dock";
 
@@ -131,6 +132,14 @@ function useCanvasInsets(layout: ShellLayout): CanvasInsets {
   );
 }
 
+export interface EditorShellProps {
+  /**
+   * Features to mount in the shell's slots: the canvas, the panels and the
+   * presence list. A slot left out shows the shell's stand-in.
+   */
+  slots?: ShellSlots;
+}
+
 /**
  * The editor: a full-bleed canvas with floating chrome around it. In a
  * normal window the islands sit at the sides; in a narrow agent pane they
@@ -138,7 +147,15 @@ function useCanvasInsets(layout: ShellLayout): CanvasInsets {
  * The canvas element never changes between layouts, so zoom, selection
  * and Follow all survive a resize of the host pane.
  */
-export function EditorShell() {
+export function EditorShell({ slots }: EditorShellProps) {
+  return (
+    <ShellSlotsProvider slots={slots}>
+      <ShellFrame />
+    </ShellSlotsProvider>
+  );
+}
+
+function ShellFrame() {
   const layout = useShellLayout();
   const insets = useCanvasInsets(layout);
   const { height } = useWindowSize();
@@ -198,6 +215,7 @@ export function EditorShell() {
 
 /** The canvas slot. The stand-in fills it until the canvas engine lands. */
 function CanvasSlot({ insets }: { insets: CanvasInsets }) {
+  const Canvas = useSlot("canvas");
   const { data, actions, canvas } = useEditor();
   const pageId = useEditorState((s) => s.pageId);
   const tool = useEditorState((s) => s.tool);
@@ -207,24 +225,29 @@ function CanvasSlot({ insets }: { insets: CanvasInsets }) {
   const following = useEditorState((s) => s.following);
   const agentMotion = useEditorState((s) => s.agentMotion);
 
+  const props: CanvasSlotProps = {
+    pageId,
+    tool,
+    mode,
+    presenting,
+    insets,
+    selection,
+    followActorId: following,
+    agentMotion,
+    onSelectionChange: actions.select,
+    onZoomChange: actions.setZoom,
+    onUserNavigate: actions.userNavigated,
+    onToolChange: actions.setTool,
+    onReady: (controller) => {
+      canvas.current = controller;
+    },
+  };
+
+  if (Canvas) return <Canvas {...props} />;
   return (
     <StandInCanvas
+      {...props}
       data={data}
-      pageId={pageId}
-      tool={tool}
-      mode={mode}
-      presenting={presenting}
-      insets={insets}
-      selection={selection}
-      followActorId={following}
-      agentMotion={agentMotion}
-      onSelectionChange={actions.select}
-      onZoomChange={actions.setZoom}
-      onUserNavigate={actions.userNavigated}
-      onToolChange={actions.setTool}
-      onReady={(controller) => {
-        canvas.current = controller;
-      }}
       onAgentClick={(agentId) => actions.follow(agentId)}
     />
   );
