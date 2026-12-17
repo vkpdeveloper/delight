@@ -1106,17 +1106,16 @@ pub fn check_agent_identity(
     if declared.is_some() || !call_mutates(tool, arguments) {
         return Ok(());
     }
-    let mut error = ProtocolError::new(
+    Err(ProtocolError::new(
         ErrorCode::AgentIdentityRequired,
         format!(
             "`{tool}` can change the project, so call `context` first and declare your model \
              and reasoning effort in `agent`."
         ),
-    );
-    error.next_action = Some(
-        "Call `context` with `agent: { model, reasoningEffort }`, then retry this call.".into(),
-    );
-    Err(error)
+    )
+    .with_next_action(
+        "Call `context` with `agent: { model, reasoningEffort }`, then retry this call.",
+    ))
 }
 
 #[cfg(test)]
