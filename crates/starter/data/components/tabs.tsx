@@ -29,7 +29,12 @@ type TabsTriggerProps = TabsPrimitive.Tab.Props & {
   label?: string;
 };
 
-function TabsTrigger({ className, label = "Account", children, ...props }: TabsTriggerProps) {
+function TabsTrigger({
+  className,
+  label = "Account",
+  children,
+  ...props
+}: TabsTriggerProps) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"

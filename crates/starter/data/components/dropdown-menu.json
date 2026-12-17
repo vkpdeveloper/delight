@@ -8,10 +8,7 @@
     "lucide-react",
     "react"
   ],
-  "registryDependencies": [
-    "utils",
-    "button"
-  ],
+  "registryDependencies": ["utils", "button"],
   "parts": [
     {
       "name": "DropdownMenu",
@@ -44,10 +41,7 @@
           ]
         }
       ],
-      "states": [
-        "rest",
-        "open"
-      ]
+      "states": ["rest", "open"]
     },
     {
       "name": "DropdownMenuTrigger",
@@ -81,12 +75,7 @@
           "type": "enum",
           "defaultValue": "default",
           "required": false,
-          "options": [
-            "default",
-            "sm",
-            "lg",
-            "icon"
-          ],
+          "options": ["default", "sm", "lg", "icon"],
           "description": "Button size the control renders with."
         },
         {
@@ -105,13 +94,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest",
-        "hover",
-        "focus-visible",
-        "pressed",
-        "disabled"
-      ]
+      "states": ["rest", "hover", "focus-visible", "pressed", "disabled"]
     },
     {
       "name": "DropdownMenuContent",
@@ -122,12 +105,7 @@
           "type": "enum",
           "defaultValue": "bottom",
           "required": false,
-          "options": [
-            "top",
-            "right",
-            "bottom",
-            "left"
-          ],
+          "options": ["top", "right", "bottom", "left"],
           "description": "Side of the trigger the menu opens on."
         },
         {
@@ -135,11 +113,7 @@
           "type": "enum",
           "defaultValue": "start",
           "required": false,
-          "options": [
-            "start",
-            "center",
-            "end"
-          ],
+          "options": ["start", "center", "end"],
           "description": "How the menu lines up with the trigger."
         },
         {
@@ -163,10 +137,7 @@
           ]
         }
       ],
-      "states": [
-        "rest",
-        "open"
-      ],
+      "states": ["rest", "open"],
       "baseClasses": "z-50 max-h-(--available-height) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none transition-[transform,scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
     },
     {
@@ -184,9 +155,7 @@
           ]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "scroll-my-1"
     },
     {
@@ -199,9 +168,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "px-2 py-1.5 text-sm font-medium"
     },
     {
@@ -248,11 +215,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest",
-        "highlighted",
-        "disabled"
-      ],
+      "states": ["rest", "highlighted", "disabled"],
       "baseClasses": "relative flex cursor-default items-center gap-2 rounded-sm text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 px-2 py-1.5 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
     },
     {
@@ -291,20 +254,13 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest",
-        "highlighted",
-        "checked",
-        "disabled"
-      ],
+      "states": ["rest", "highlighted", "checked", "disabled"],
       "baseClasses": "relative flex cursor-default items-center gap-2 rounded-sm text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 py-1.5 pr-2 pl-8 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
     },
     {
       "name": "DropdownMenuSeparator",
       "description": "A line between actions.",
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "-mx-1 my-1 h-px bg-border"
     },
     {
@@ -317,9 +273,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "ml-auto text-xs tracking-widest text-muted-foreground"
     }
   ]

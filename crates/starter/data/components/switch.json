@@ -2,13 +2,8 @@
   "family": "Switch",
   "registryItem": "@shadcn/switch",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react",
-    "class-variance-authority"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react", "class-variance-authority"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Switch",
@@ -55,13 +50,7 @@
           "defaultOption": "default"
         }
       ],
-      "states": [
-        "rest",
-        "hover",
-        "focus-visible",
-        "checked",
-        "disabled"
-      ],
+      "states": ["rest", "hover", "focus-visible", "checked", "disabled"],
       "baseClasses": "peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
     }
   ]

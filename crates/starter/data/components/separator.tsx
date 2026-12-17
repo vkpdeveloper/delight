@@ -18,7 +18,8 @@ function Separator({
   className,
   orientation,
   ...props
-}: Omit<SeparatorPrimitive.Props, "orientation"> & VariantProps<typeof separatorVariants>) {
+}: Omit<SeparatorPrimitive.Props, "orientation"> &
+  VariantProps<typeof separatorVariants>) {
   return (
     <SeparatorPrimitive
       data-slot="separator"

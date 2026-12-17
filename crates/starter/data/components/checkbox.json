@@ -2,13 +2,8 @@
   "family": "Checkbox",
   "registryItem": "@shadcn/checkbox",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react",
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react", "lucide-react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Checkbox",

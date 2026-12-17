@@ -7,9 +7,7 @@
     "class-variance-authority",
     "lucide-react"
   ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Select",
@@ -50,11 +48,7 @@
           ]
         }
       ],
-      "states": [
-        "rest",
-        "open",
-        "disabled"
-      ]
+      "states": ["rest", "open", "disabled"]
     },
     {
       "name": "SelectTrigger",
@@ -89,9 +83,7 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterSelectValue"
-          ]
+          "allowedComponents": ["cmp_starterSelectValue"]
         }
       ],
       "states": [
@@ -117,9 +109,7 @@
           "description": ""
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "flex-1 text-left"
     },
     {
@@ -146,10 +136,7 @@
           ]
         }
       ],
-      "states": [
-        "rest",
-        "open"
-      ],
+      "states": ["rest", "open"],
       "baseClasses": "relative z-50 max-h-(--available-height) min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md transition-[transform,scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
     },
     {
@@ -166,9 +153,7 @@
           ]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "scroll-my-1"
     },
     {
@@ -181,9 +166,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "px-2 py-1.5 text-xs text-muted-foreground"
     },
     {
@@ -222,20 +205,13 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest",
-        "highlighted",
-        "selected",
-        "disabled"
-      ],
+      "states": ["rest", "highlighted", "selected", "disabled"],
       "baseClasses": "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
     },
     {
       "name": "SelectSeparator",
       "description": "A line between options.",
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "pointer-events-none -mx-1 my-1 h-px bg-border"
     }
   ]

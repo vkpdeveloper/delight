@@ -1,12 +1,8 @@
 {
   "family": "Textarea",
   "registryItem": "@shadcn/textarea",
-  "dependencies": [
-    "react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Textarea",
@@ -61,13 +57,7 @@
           "description": "Marks the field as invalid for assistive technology and styling."
         }
       ],
-      "states": [
-        "rest",
-        "hover",
-        "focus-visible",
-        "disabled",
-        "invalid"
-      ],
+      "states": ["rest", "hover", "focus-visible", "disabled", "invalid"],
       "baseClasses": "flex field-sizing-content min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
     }
   ]

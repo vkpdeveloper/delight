@@ -28,7 +28,13 @@ type SelectTriggerProps = SelectPrimitive.Trigger.Props &
     invalid?: boolean;
   };
 
-function SelectTrigger({ className, size, invalid = false, children, ...props }: SelectTriggerProps) {
+function SelectTrigger({
+  className,
+  size,
+  invalid = false,
+  children,
+  ...props
+}: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -50,7 +56,11 @@ type SelectValueProps = Omit<SelectPrimitive.Value.Props, "children"> & {
   placeholder?: string;
 };
 
-function SelectValue({ className, placeholder = "Select an option", ...props }: SelectValueProps) {
+function SelectValue({
+  className,
+  placeholder = "Select an option",
+  ...props
+}: SelectValueProps) {
   return (
     <SelectPrimitive.Value
       data-slot="select-value"
@@ -67,7 +77,12 @@ type SelectContentProps = SelectPrimitive.Popup.Props & {
   sideOffset?: number;
 };
 
-function SelectContent({ className, sideOffset = 4, children, ...props }: SelectContentProps) {
+function SelectContent({
+  className,
+  sideOffset = 4,
+  children,
+  ...props
+}: SelectContentProps) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
@@ -100,7 +115,10 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   );
 }
 
-function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) {
+function SelectLabel({
+  className,
+  ...props
+}: SelectPrimitive.GroupLabel.Props) {
   return (
     <SelectPrimitive.GroupLabel
       data-slot="select-label"
@@ -115,7 +133,12 @@ type SelectItemProps = SelectPrimitive.Item.Props & {
   label?: string;
 };
 
-function SelectItem({ className, label = "Option", children, ...props }: SelectItemProps) {
+function SelectItem({
+  className,
+  label = "Option",
+  children,
+  ...props
+}: SelectItemProps) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
@@ -135,7 +158,10 @@ function SelectItem({ className, label = "Option", children, ...props }: SelectI
   );
 }
 
-function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
+function SelectSeparator({
+  className,
+  ...props
+}: SelectPrimitive.Separator.Props) {
   return (
     <SelectPrimitive.Separator
       data-slot="select-separator"

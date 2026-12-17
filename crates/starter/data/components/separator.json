@@ -2,13 +2,8 @@
   "family": "Separator",
   "registryItem": "@shadcn/separator",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react",
-    "class-variance-authority"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react", "class-variance-authority"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Separator",
@@ -29,9 +24,7 @@
           "defaultOption": "horizontal"
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "shrink-0 bg-border"
     }
   ]

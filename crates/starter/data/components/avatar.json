@@ -2,13 +2,8 @@
   "family": "Avatar",
   "registryItem": "@shadcn/avatar",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react",
-    "class-variance-authority"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react", "class-variance-authority"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Avatar",
@@ -57,9 +52,7 @@
           ]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "relative flex shrink-0 overflow-hidden"
     },
     {
@@ -83,12 +76,7 @@
           "description": "Text read out in place of the picture."
         }
       ],
-      "states": [
-        "rest",
-        "loading",
-        "loaded",
-        "error"
-      ],
+      "states": ["rest", "loading", "loaded", "error"],
       "baseClasses": "aspect-square size-full object-cover"
     },
     {
@@ -101,9 +89,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "flex size-full items-center justify-center bg-muted text-xs text-muted-foreground"
     }
   ]

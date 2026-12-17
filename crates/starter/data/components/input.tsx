@@ -6,7 +6,12 @@ type InputProps = InputPrimitive.Props & {
   invalid?: boolean;
 };
 
-function Input({ className, type = "text", invalid = false, ...props }: InputProps) {
+function Input({
+  className,
+  type = "text",
+  invalid = false,
+  ...props
+}: InputProps) {
   return (
     <InputPrimitive
       type={type}

@@ -1,12 +1,8 @@
 {
   "family": "Table",
   "registryItem": "@shadcn/table",
-  "dependencies": [
-    "react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Table",
@@ -23,9 +19,7 @@
           ]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "w-full caption-bottom text-sm"
     },
     {
@@ -35,14 +29,10 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterTableRow"
-          ]
+          "allowedComponents": ["cmp_starterTableRow"]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "[&_tr]:border-b"
     },
     {
@@ -52,14 +42,10 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterTableRow"
-          ]
+          "allowedComponents": ["cmp_starterTableRow"]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "[&_tr:last-child]:border-0"
     },
     {
@@ -69,14 +55,10 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterTableRow"
-          ]
+          "allowedComponents": ["cmp_starterTableRow"]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0"
     },
     {
@@ -96,17 +78,10 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterTableHead",
-            "cmp_starterTableCell"
-          ]
+          "allowedComponents": ["cmp_starterTableHead", "cmp_starterTableCell"]
         }
       ],
-      "states": [
-        "rest",
-        "hover",
-        "selected"
-      ],
+      "states": ["rest", "hover", "selected"],
       "baseClasses": "border-b transition-colors hover:bg-muted/50 aria-selected:bg-muted"
     },
     {
@@ -119,9 +94,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
       "container": true
     },
@@ -135,9 +108,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
       "container": true
     },
@@ -151,9 +122,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "mt-4 text-sm text-muted-foreground"
     }
   ]

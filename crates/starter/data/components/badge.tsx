@@ -9,7 +9,8 @@ const badgeVariants = cva(
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
-        destructive: "border-transparent bg-destructive text-destructive-foreground focus-visible:ring-destructive/20",
+        destructive:
+          "border-transparent bg-destructive text-destructive-foreground focus-visible:ring-destructive/20",
         outline: "text-foreground",
       },
     },
@@ -25,7 +26,13 @@ type BadgeProps = React.ComponentProps<"span"> &
     label?: string;
   };
 
-function Badge({ className, variant, label = "Badge", children, ...props }: BadgeProps) {
+function Badge({
+  className,
+  variant,
+  label = "Badge",
+  children,
+  ...props
+}: BadgeProps) {
   return (
     <span
       data-slot="badge"

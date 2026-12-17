@@ -2,12 +2,8 @@
   "family": "Tabs",
   "registryItem": "@shadcn/tabs",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Tabs",
@@ -26,15 +22,10 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterTabsList",
-            "cmp_starterTabsContent"
-          ]
+          "allowedComponents": ["cmp_starterTabsList", "cmp_starterTabsContent"]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "flex flex-col gap-2",
       "container": true
     },
@@ -45,14 +36,10 @@
         {
           "name": "children",
           "required": false,
-          "allowedComponents": [
-            "cmp_starterTabsTrigger"
-          ]
+          "allowedComponents": ["cmp_starterTabsTrigger"]
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "inline-flex h-9 w-fit items-center justify-center rounded-lg bg-muted p-[3px] text-muted-foreground"
     },
     {
@@ -91,13 +78,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest",
-        "hover",
-        "focus-visible",
-        "selected",
-        "disabled"
-      ],
+      "states": ["rest", "hover", "focus-visible", "selected", "disabled"],
       "baseClasses": "inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground transition-[color,box-shadow] data-disabled:pointer-events-none data-disabled:opacity-50 aria-selected:bg-background aria-selected:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
     },
     {
@@ -120,9 +101,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "flex-1 outline-none",
       "container": true
     }

@@ -1,13 +1,8 @@
 {
   "family": "Badge",
   "registryItem": "@shadcn/badge",
-  "dependencies": [
-    "class-variance-authority",
-    "react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["class-variance-authority", "react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Badge",
@@ -53,9 +48,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest"
-      ],
+      "states": ["rest"],
       "baseClasses": "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] [&>svg]:pointer-events-none [&>svg]:size-3 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
     }
   ]

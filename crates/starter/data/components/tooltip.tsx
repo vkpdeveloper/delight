@@ -43,10 +43,19 @@ function TooltipTrigger({
 type TooltipContentProps = TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "side" | "sideOffset">;
 
-function TooltipContent({ className, side = "top", sideOffset = 4, ...props }: TooltipContentProps) {
+function TooltipContent({
+  className,
+  side = "top",
+  sideOffset = 4,
+  ...props
+}: TooltipContentProps) {
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Positioner className="z-50" side={side} sideOffset={sideOffset}>
+      <TooltipPrimitive.Positioner
+        className="z-50"
+        side={side}
+        sideOffset={sideOffset}
+      >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(

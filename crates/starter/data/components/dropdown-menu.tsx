@@ -74,7 +74,10 @@ function DropdownMenuGroup({ className, ...props }: MenuPrimitive.Group.Props) {
   );
 }
 
-function DropdownMenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Props) {
+function DropdownMenuLabel({
+  className,
+  ...props
+}: MenuPrimitive.GroupLabel.Props) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
@@ -90,7 +93,8 @@ const dropdownMenuItemVariants = cva(
     variants: {
       variant: {
         default: "text-popover-foreground",
-        destructive: "text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive",
+        destructive:
+          "text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive",
       },
     },
     defaultVariants: {
@@ -105,7 +109,13 @@ type DropdownMenuItemProps = MenuPrimitive.Item.Props &
     label?: string;
   };
 
-function DropdownMenuItem({ className, variant, label = "Menu item", children, ...props }: DropdownMenuItemProps) {
+function DropdownMenuItem({
+  className,
+  variant,
+  label = "Menu item",
+  children,
+  ...props
+}: DropdownMenuItemProps) {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
@@ -148,7 +158,10 @@ function DropdownMenuCheckboxItem({
   );
 }
 
-function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
+function DropdownMenuSeparator({
+  className,
+  ...props
+}: MenuPrimitive.Separator.Props) {
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
@@ -158,11 +171,17 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
   );
 }
 
-function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
+function DropdownMenuShortcut({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="dropdown-menu-shortcut"
-      className={cn("ml-auto text-xs tracking-widest text-muted-foreground", className)}
+      className={cn(
+        "ml-auto text-xs tracking-widest text-muted-foreground",
+        className,
+      )}
       {...props}
     />
   );

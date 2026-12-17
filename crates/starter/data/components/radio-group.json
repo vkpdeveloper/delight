@@ -2,13 +2,8 @@
   "family": "Radio Group",
   "registryItem": "@shadcn/radio-group",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react",
-    "lucide-react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react", "lucide-react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "RadioGroup",
@@ -46,10 +41,7 @@
           "allowedComponents": []
         }
       ],
-      "states": [
-        "rest",
-        "disabled"
-      ],
+      "states": ["rest", "disabled"],
       "baseClasses": "grid gap-3"
     },
     {
@@ -73,13 +65,7 @@
           "description": ""
         }
       ],
-      "states": [
-        "rest",
-        "hover",
-        "focus-visible",
-        "checked",
-        "disabled"
-      ],
+      "states": ["rest", "hover", "focus-visible", "checked", "disabled"],
       "baseClasses": "relative aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
     }
   ]

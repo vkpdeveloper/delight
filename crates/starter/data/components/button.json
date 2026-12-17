@@ -2,14 +2,8 @@
   "family": "Button",
   "registryItem": "@shadcn/button",
   "foundation": "base-ui",
-  "dependencies": [
-    "@base-ui/react",
-    "class-variance-authority",
-    "react"
-  ],
-  "registryDependencies": [
-    "utils"
-  ],
+  "dependencies": ["@base-ui/react", "class-variance-authority", "react"],
+  "registryDependencies": ["utils"],
   "parts": [
     {
       "name": "Button",
@@ -44,11 +38,7 @@
           "type": "enum",
           "defaultValue": "button",
           "required": false,
-          "options": [
-            "button",
-            "submit",
-            "reset"
-          ],
+          "options": ["button", "submit", "reset"],
           "description": "Native button type."
         }
       ],
