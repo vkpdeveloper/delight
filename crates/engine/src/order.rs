@@ -40,10 +40,10 @@ fn digit(index: usize) -> char {
 /// A key strictly between two fractional parts (`b` absent means no upper
 /// bound).
 fn midpoint(a: &str, b: Option<&str>) -> Result<String, OrderKeyError> {
-    if let Some(b) = b {
-        if a >= b {
-            return Err(err(format!("`{a}` is not below `{b}`")));
-        }
+    if let Some(b) = b
+        && a >= b
+    {
+        return Err(err(format!("`{a}` is not below `{b}`")));
     }
     if a.ends_with('0') || b.is_some_and(|b| b.ends_with('0')) {
         return Err(err("fractional parts must not end in 0"));
@@ -205,10 +205,10 @@ pub fn key_between(a: Option<&str>, b: Option<&str>) -> Result<String, OrderKeyE
     if let Some(b) = b {
         validate(b)?;
     }
-    if let (Some(a), Some(b)) = (a, b) {
-        if a >= b {
-            return Err(err(format!("`{a}` is not below `{b}`")));
-        }
+    if let (Some(a), Some(b)) = (a, b)
+        && a >= b
+    {
+        return Err(err(format!("`{a}` is not below `{b}`")));
     }
     match (a, b) {
         (None, None) => Ok("a0".to_owned()),
