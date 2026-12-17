@@ -65,8 +65,11 @@ describe("pages model", () => {
       name: "Page 4",
       position: { kind: "after", siblingId: "pg_home0001" },
     });
-    expect(createPageOp("pg_new00001", "Page 4").position).toEqual({
-      kind: "end",
+    expect(createPageOp("pg_new00001", "Page 4")).toEqual({
+      op: "createPage",
+      id: "pg_new00001",
+      name: "Page 4",
+      position: { kind: "end" },
     });
     expect(movePageOp(fixturePages, "pg_checkout1", -1)).toEqual({
       op: "movePage",
