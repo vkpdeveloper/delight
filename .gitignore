@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+.turbo/
+coverage/
+*.delight
+*.delight-wal
+*.delight-shm
+.env*
+.DS_Store

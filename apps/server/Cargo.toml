@@ -1,0 +1,16 @@
+[package]
+name = "delight-server"
+version = "0.1.0"
+edition.workspace = true
+
+[[bin]]
+name = "delight"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+rust-embed = { version = "8", features = ["mime-guess"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

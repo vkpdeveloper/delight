@@ -1,0 +1,13 @@
+{
+  "name": "@delight/server",
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release -p delight-server",
+    "dev": "cargo run -p delight-server",
+    "test": "cargo test --workspace",
+    "lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings"
+  },
+  "devDependencies": {
+    "@delight/editor": "workspace:*"
+  }
+}
