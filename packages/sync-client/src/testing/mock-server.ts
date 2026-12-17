@@ -115,8 +115,7 @@ interface Commit {
 }
 
 type Outcome =
-  | { ok: true; commit: Commit }
-  | { ok: false; error: ProtocolError };
+  { ok: true; commit: Commit } | { ok: false; error: ProtocolError };
 
 /** A message the server received, with the connection it came on. */
 export interface ReceivedMessage {

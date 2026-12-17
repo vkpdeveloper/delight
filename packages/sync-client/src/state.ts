@@ -37,11 +37,7 @@ import type {
 
 /** Where the connection to the runtime stands. */
 export type ConnectionStatus =
-  | "idle"
-  | "connecting"
-  | "connected"
-  | "reconnecting"
-  | "closed";
+  "idle" | "connecting" | "connected" | "reconnecting" | "closed";
 
 /** Where one subscription stands. */
 export type SubscriptionStatus =
