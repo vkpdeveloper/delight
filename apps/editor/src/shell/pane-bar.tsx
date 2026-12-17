@@ -8,10 +8,10 @@ import { SHORTCUTS } from "@/shell/commands";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { ShellLayout } from "@/shell/layout";
 import { MainMenu, PageMenu } from "@/shell/main-menu";
-import { Presence } from "@/shell/presence";
 import { HeaderActions } from "@/shell/right-island";
 import { SaveState } from "@/shell/save-state";
 import { formatShortcut } from "@/shell/shortcuts";
+import { PresenceSlot } from "@/shell/slot-content";
 
 const pill =
   "pointer-events-auto flex h-10 min-w-0 items-center gap-1 rounded-xl bg-island px-1.5 shadow-island ring-1 ring-border";
@@ -60,7 +60,7 @@ export function PaneBar({ layout }: { layout: Exclude<ShellLayout, "full"> }) {
       </div>
 
       <div className={cn(pill, "shrink-0")}>
-        <Presence className="mr-1" />
+        <PresenceSlot className="mr-1" />
         {issueCount > 0 ? (
           <Tip label="Issues" shortcut={formatShortcut(SHORTCUTS.issues)}>
             <Button

@@ -1,0 +1,129 @@
+{
+  "family": "Table",
+  "registryItem": "@shadcn/table",
+  "dependencies": ["react"],
+  "registryDependencies": ["utils"],
+  "parts": [
+    {
+      "name": "Table",
+      "description": "Rows and columns of data.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterTableCaption",
+            "cmp_starterTableHeader",
+            "cmp_starterTableBody",
+            "cmp_starterTableFooter"
+          ]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "w-full caption-bottom text-sm"
+    },
+    {
+      "name": "TableHeader",
+      "description": "The rows that name the columns.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": ["cmp_starterTableRow"]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "[&_tr]:border-b"
+    },
+    {
+      "name": "TableBody",
+      "description": "The rows of data.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": ["cmp_starterTableRow"]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "[&_tr:last-child]:border-0"
+    },
+    {
+      "name": "TableFooter",
+      "description": "Rows under the data, such as totals.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": ["cmp_starterTableRow"]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0"
+    },
+    {
+      "name": "TableRow",
+      "description": "One row.",
+      "properties": [
+        {
+          "name": "selected",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Marks the row as selected."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": ["cmp_starterTableHead", "cmp_starterTableCell"]
+        }
+      ],
+      "states": ["rest", "hover", "selected"],
+      "baseClasses": "border-b transition-colors hover:bg-muted/50 aria-selected:bg-muted"
+    },
+    {
+      "name": "TableHead",
+      "description": "A cell that names a column.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+      "container": true
+    },
+    {
+      "name": "TableCell",
+      "description": "A cell of data.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+      "container": true
+    },
+    {
+      "name": "TableCaption",
+      "description": "A line that says what the table shows.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "mt-4 text-sm text-muted-foreground"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[package]
+name = "delight-history"
+version = "0.1.0"
+edition.workspace = true
+description = "Checkpoints, compare, restore, recover and the attributed activity log for Delight"
+
+[dependencies]
+delight-protocol = { path = "../protocol" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
