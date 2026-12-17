@@ -219,22 +219,18 @@ impl Store {
             None => {
                 let depth = i64::from(depth.max(1));
                 let mut stmt = self.conn.prepare_cached(SUBTREE_FROM_ARTBOARD)?;
-                let rows = stmt
-                    .query_map(rusqlite::params![artboard_id.as_str(), depth], |row| {
-                        Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()?;
-                rows
+                stmt.query_map(rusqlite::params![artboard_id.as_str(), depth], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?
             }
             Some(root) => {
                 let mut stmt = self.conn.prepare_cached(SUBTREE_FROM_NODE)?;
-                let rows = stmt
-                    .query_map(
-                        rusqlite::params![artboard_id.as_str(), i64::from(depth), root.as_str()],
-                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-                    )?
-                    .collect::<rusqlite::Result<Vec<_>>>()?;
-                rows
+                stmt.query_map(
+                    rusqlite::params![artboard_id.as_str(), i64::from(depth), root.as_str()],
+                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                )?
+                .collect::<rusqlite::Result<Vec<_>>>()?
             }
         };
         if let Some(root) = root
