@@ -1,0 +1,12 @@
+{
+  "type": "ProtocolError",
+  "value": {
+    "code": "invalid_tsx",
+    "message": "Expressions are not allowed in className; use one static string.",
+    "opIndex": 1,
+    "path": "ops[1].tsx",
+    "line": 3,
+    "column": 18,
+    "nextAction": "Replace the expression with a static class string and retry."
+  }
+}

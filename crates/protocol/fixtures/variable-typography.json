@@ -1,0 +1,42 @@
+{
+  "type": "Variable",
+  "value": {
+    "id": "var_0193f2a4c1d27422",
+    "collectionId": "col_0193f2a4c1d27302",
+    "name": "text.sm",
+    "type": "typography",
+    "tier": "semantic",
+    "values": {
+      "mode_0193f2a4c1d27321": {
+        "kind": "typography",
+        "fontFamily": {
+          "kind": "token",
+          "variableId": "var_0193f2a4c1d27424"
+        },
+        "fontWeight": {
+          "kind": "number",
+          "value": 400,
+          "unit": "none"
+        },
+        "fontSize": {
+          "kind": "number",
+          "value": 0.875,
+          "unit": "rem"
+        },
+        "lineHeight": {
+          "kind": "number",
+          "value": 1.25,
+          "unit": "rem"
+        },
+        "letterSpacing": {
+          "kind": "number",
+          "value": 0,
+          "unit": "em"
+        }
+      }
+    },
+    "cssName": "--text-sm",
+    "description": "Small body text.",
+    "revision": 1
+  }
+}

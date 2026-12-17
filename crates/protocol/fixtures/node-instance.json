@@ -1,0 +1,36 @@
+{
+  "type": "Node",
+  "value": {
+    "id": "n_0193f2a4c1d27620",
+    "artboardId": "ab_0193f2a4c1d27201",
+    "parentId": "n_0193f2a4c1d27610",
+    "order": "a2",
+    "kind": "instance",
+    "name": "Upgrade button",
+    "visible": true,
+    "locked": false,
+    "props": {
+      "widthMode": {
+        "kind": "string",
+        "value": "fill"
+      },
+      "md:widthMode": {
+        "kind": "string",
+        "value": "hug"
+      }
+    },
+    "instance": {
+      "componentId": "cmp_0193f2a4c1d27502",
+      "variants": {
+        "size": "lg",
+        "variant": "default"
+      },
+      "props": {
+        "disabled": false,
+        "label": "Upgrade plan"
+      }
+    },
+    "lastEditedBy": "act_0193f2a4c1d27701",
+    "lastEditedRevision": 13
+  }
+}

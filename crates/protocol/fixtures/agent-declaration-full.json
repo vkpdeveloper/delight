@@ -1,0 +1,9 @@
+{
+  "type": "AgentDeclaration",
+  "value": {
+    "model": "gpt-6.3-astra",
+    "reasoningEffort": "high",
+    "displayName": "Amber Fox",
+    "clientKind": "codex"
+  }
+}

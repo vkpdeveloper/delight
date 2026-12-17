@@ -1,0 +1,15 @@
+{
+  "type": "LintInput",
+  "value": {
+    "action": "list",
+    "projectId": "prj_0193f2a4c1d27000",
+    "filter": {
+      "artboardId": "ab_0193f2a4c1d27201",
+      "rule": "no-raw-colors",
+      "severity": "warning",
+      "status": "open",
+      "actorId": "act_0193f2a4c1d27703"
+    },
+    "cursor": "issues:20"
+  }
+}

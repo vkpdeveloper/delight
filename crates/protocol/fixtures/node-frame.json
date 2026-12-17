@@ -1,0 +1,100 @@
+{
+  "type": "Node",
+  "value": {
+    "id": "n_0193f2a4c1d27610",
+    "artboardId": "ab_0193f2a4c1d27201",
+    "parentId": "n_0193f2a4c1d27601",
+    "order": "a1",
+    "kind": "frame",
+    "name": "Plan summary",
+    "visible": true,
+    "locked": false,
+    "props": {
+      "layout": {
+        "kind": "string",
+        "value": "flex"
+      },
+      "direction": {
+        "kind": "string",
+        "value": "column"
+      },
+      "md:direction": {
+        "kind": "string",
+        "value": "row"
+      },
+      "gap": {
+        "kind": "token",
+        "variableId": "var_0193f2a4c1d27425"
+      },
+      "md:gap": {
+        "kind": "number",
+        "value": 24,
+        "unit": "px"
+      },
+      "paddingTop": {
+        "kind": "number",
+        "value": 1.5,
+        "unit": "rem"
+      },
+      "paddingBottom": {
+        "kind": "number",
+        "value": 1.5,
+        "unit": "rem"
+      },
+      "alignItems": {
+        "kind": "string",
+        "value": "start"
+      },
+      "md:alignItems": {
+        "kind": "string",
+        "value": "center"
+      },
+      "fill": {
+        "kind": "token",
+        "variableId": "var_0193f2a4c1d27411"
+      },
+      "stroke": {
+        "kind": "token",
+        "variableId": "var_0193f2a4c1d27414"
+      },
+      "strokeWidth": {
+        "kind": "number",
+        "value": 1,
+        "unit": "px"
+      },
+      "radius": {
+        "kind": "token",
+        "variableId": "var_0193f2a4c1d27421"
+      },
+      "widthMode": {
+        "kind": "string",
+        "value": "fill"
+      },
+      "clip": {
+        "kind": "bool",
+        "value": true
+      },
+      "opacity": {
+        "kind": "number",
+        "value": 1,
+        "unit": "none"
+      },
+      "shadow": {
+        "kind": "shadows",
+        "value": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": 0,
+            "color": "#0000000d",
+            "inset": false
+          }
+        ]
+      }
+    },
+    "slot": "children",
+    "lastEditedBy": "act_0193f2a4c1d27701",
+    "lastEditedRevision": 13
+  }
+}

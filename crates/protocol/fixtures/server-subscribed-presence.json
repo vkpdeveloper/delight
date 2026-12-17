@@ -1,0 +1,97 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "subscribed",
+    "requestId": "req-3",
+    "subscriptionId": "sub_0193f2a4c1d27c04",
+    "seq": 0,
+    "generation": 3,
+    "snapshot": {
+      "kind": "presence",
+      "presence": [
+        {
+          "actor": {
+            "id": "act_0193f2a4c1d27701",
+            "kind": "agent",
+            "displayName": "Amber Fox",
+            "color": "#e5484d",
+            "agent": {
+              "sessionId": "ses_0193f2a4c1d27801",
+              "client": {
+                "name": "codex-mcp-client",
+                "version": "0.98.0"
+              },
+              "clientKind": "codex",
+              "model": "gpt-6.3-astra",
+              "reasoningEffort": "high"
+            }
+          },
+          "pageId": "pg_0193f2a4c1d27101",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "cursor": {
+            "kind": "node",
+            "artboardId": "ab_0193f2a4c1d27201",
+            "nodeId": "n_0193f2a4c1d27680"
+          },
+          "selection": [],
+          "activity": "writing",
+          "label": "Adding payment method card",
+          "updatedAt": "2026-12-17T08:31:05Z"
+        },
+        {
+          "actor": {
+            "id": "act_0193f2a4c1d27703",
+            "kind": "agent",
+            "displayName": "Jade Heron",
+            "color": "#46a758",
+            "agent": {
+              "sessionId": "ses_0193f2a4c1d27802",
+              "client": {
+                "name": "claude-code",
+                "version": "2.3.1"
+              },
+              "clientKind": "claudeCode",
+              "model": "claude-sonnet-4-5",
+              "reasoningEffort": "medium"
+            }
+          },
+          "pageId": "pg_0193f2a4c1d27101",
+          "artboardId": "ab_0193f2a4c1d27202",
+          "cursor": {
+            "kind": "node",
+            "artboardId": "ab_0193f2a4c1d27202",
+            "nodeId": "n_0193f2a4c1d27633"
+          },
+          "selection": [
+            "n_0193f2a4c1d27633"
+          ],
+          "activity": "inspecting",
+          "label": "Checking contrast in Dark",
+          "updatedAt": "2026-12-17T08:31:05Z"
+        },
+        {
+          "actor": {
+            "id": "act_0193f2a4c1d27702",
+            "kind": "person",
+            "displayName": "Maya Chen",
+            "color": "#0090ff"
+          },
+          "pageId": "pg_0193f2a4c1d27101",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "cursor": {
+            "kind": "point",
+            "artboardId": "ab_0193f2a4c1d27201",
+            "x": 412.5,
+            "y": 188
+          },
+          "selection": [
+            "n_0193f2a4c1d27620"
+          ],
+          "activity": "idle",
+          "following": "act_0193f2a4c1d27701",
+          "updatedAt": "2026-12-17T08:30:12Z"
+        }
+      ]
+    }
+  }
+}

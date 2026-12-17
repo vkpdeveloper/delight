@@ -1,0 +1,8 @@
+{
+  "type": "ClientMessage",
+  "value": {
+    "type": "hello",
+    "protocolVersion": 1,
+    "clientId": "tab-7f3c2a91"
+  }
+}

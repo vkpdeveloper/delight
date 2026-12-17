@@ -1,0 +1,24 @@
+{
+  "type": "Checkpoint",
+  "value": {
+    "id": "cp_0193f2a4c1d27901",
+    "name": "Billing v2 review",
+    "note": "Payment method card added; contrast fixed in Dark.",
+    "author": {
+      "id": "act_0193f2a4c1d27702",
+      "kind": "person",
+      "displayName": "Maya Chen",
+      "color": "#0090ff"
+    },
+    "createdAt": "2026-12-17T08:31:05Z",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "changedArtboards": [
+      "ab_0193f2a4c1d27201",
+      "ab_0193f2a4c1d27202"
+    ],
+    "automatic": false,
+    "bytes": 48213
+  }
+}

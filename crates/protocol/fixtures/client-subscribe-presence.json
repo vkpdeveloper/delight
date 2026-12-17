@@ -1,0 +1,11 @@
+{
+  "type": "ClientMessage",
+  "value": {
+    "type": "subscribe",
+    "requestId": "req-3",
+    "subscription": {
+      "kind": "presence",
+      "projectId": "prj_0193f2a4c1d27000"
+    }
+  }
+}

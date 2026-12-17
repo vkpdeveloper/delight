@@ -1,0 +1,408 @@
+{
+  "type": "Library",
+  "value": {
+    "revision": 17,
+    "collections": [
+      {
+        "id": "col_0193f2a4c1d27301",
+        "name": "Color",
+        "modes": [
+          {
+            "id": "mode_0193f2a4c1d27311",
+            "name": "Light"
+          },
+          {
+            "id": "mode_0193f2a4c1d27312",
+            "name": "Dark"
+          }
+        ],
+        "defaultModeId": "mode_0193f2a4c1d27311",
+        "order": "a0"
+      },
+      {
+        "id": "col_0193f2a4c1d27302",
+        "name": "Primitives",
+        "modes": [
+          {
+            "id": "mode_0193f2a4c1d27321",
+            "name": "Value"
+          }
+        ],
+        "defaultModeId": "mode_0193f2a4c1d27321",
+        "order": "a1"
+      },
+      {
+        "id": "col_0193f2a4c1d27303",
+        "name": "Shape",
+        "modes": [
+          {
+            "id": "mode_0193f2a4c1d27331",
+            "name": "Default"
+          },
+          {
+            "id": "mode_0193f2a4c1d27332",
+            "name": "Compact"
+          }
+        ],
+        "defaultModeId": "mode_0193f2a4c1d27331",
+        "order": "a2"
+      }
+    ],
+    "variables": [
+      {
+        "id": "var_0193f2a4c1d27401",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "zinc.950",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "color",
+            "value": "oklch(0.141 0.005 285.823)"
+          }
+        },
+        "cssName": "--zinc-950",
+        "description": "",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27402",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "zinc.50",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "color",
+            "value": "oklch(0.985 0 0)"
+          }
+        },
+        "cssName": "--zinc-50",
+        "description": "",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27403",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "white",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "color",
+            "value": "#ffffff"
+          }
+        },
+        "cssName": "--white",
+        "description": "",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27404",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "zinc.900",
+        "type": "color",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "color",
+            "value": "oklch(0.21 0.006 285.885)"
+          }
+        },
+        "cssName": "--zinc-900",
+        "description": "",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27411",
+        "collectionId": "col_0193f2a4c1d27301",
+        "name": "background",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27311": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27403"
+          },
+          "mode_0193f2a4c1d27312": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27401"
+          }
+        },
+        "cssName": "--background",
+        "description": "Page and card surfaces.",
+        "revision": 2
+      },
+      {
+        "id": "var_0193f2a4c1d27412",
+        "collectionId": "col_0193f2a4c1d27301",
+        "name": "foreground",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27311": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27401"
+          },
+          "mode_0193f2a4c1d27312": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27402"
+          }
+        },
+        "cssName": "--foreground",
+        "description": "Body text.",
+        "revision": 2
+      },
+      {
+        "id": "var_0193f2a4c1d27413",
+        "collectionId": "col_0193f2a4c1d27301",
+        "name": "primary",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27311": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27404"
+          },
+          "mode_0193f2a4c1d27312": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27402"
+          }
+        },
+        "cssName": "--primary",
+        "description": "Main actions and focus.",
+        "revision": 4
+      },
+      {
+        "id": "var_0193f2a4c1d27414",
+        "collectionId": "col_0193f2a4c1d27301",
+        "name": "border",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27311": {
+            "kind": "color",
+            "value": "oklch(0.92 0.004 286.32)"
+          },
+          "mode_0193f2a4c1d27312": {
+            "kind": "color",
+            "value": "oklch(1 0 0 / 10%)"
+          }
+        },
+        "cssName": "--border",
+        "description": "Hairlines and input outlines.",
+        "revision": 3
+      },
+      {
+        "id": "var_0193f2a4c1d27421",
+        "collectionId": "col_0193f2a4c1d27303",
+        "name": "radius",
+        "type": "dimension",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27331": {
+            "kind": "dimension",
+            "value": 0.625,
+            "unit": "rem"
+          },
+          "mode_0193f2a4c1d27332": {
+            "kind": "dimension",
+            "value": 0.375,
+            "unit": "rem"
+          }
+        },
+        "cssName": "--radius",
+        "description": "Base corner radius.",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27424",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "font.sans",
+        "type": "fontFamily",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "fontFamily",
+            "value": "Geist"
+          }
+        },
+        "cssName": "--font-sans",
+        "description": "",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27422",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "text.sm",
+        "type": "typography",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "typography",
+            "fontFamily": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27424"
+            },
+            "fontWeight": {
+              "kind": "number",
+              "value": 400,
+              "unit": "none"
+            },
+            "fontSize": {
+              "kind": "number",
+              "value": 0.875,
+              "unit": "rem"
+            },
+            "lineHeight": {
+              "kind": "number",
+              "value": 1.25,
+              "unit": "rem"
+            },
+            "letterSpacing": {
+              "kind": "number",
+              "value": 0,
+              "unit": "em"
+            }
+          }
+        },
+        "cssName": "--text-sm",
+        "description": "Small body text.",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27423",
+        "collectionId": "col_0193f2a4c1d27302",
+        "name": "shadow.sm",
+        "type": "shadow",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27321": {
+            "kind": "shadow",
+            "value": [
+              {
+                "x": 0,
+                "y": 1,
+                "blur": 3,
+                "spread": 0,
+                "color": "#0000001a",
+                "inset": false
+              },
+              {
+                "x": 0,
+                "y": 1,
+                "blur": 2,
+                "spread": -1,
+                "color": "#0000001a",
+                "inset": false
+              }
+            ]
+          }
+        },
+        "cssName": "--shadow-sm",
+        "description": "",
+        "revision": 1
+      },
+      {
+        "id": "var_0193f2a4c1d27425",
+        "collectionId": "col_0193f2a4c1d27303",
+        "name": "spacing.6",
+        "type": "dimension",
+        "tier": "primitive",
+        "values": {
+          "mode_0193f2a4c1d27331": {
+            "kind": "dimension",
+            "value": 24,
+            "unit": "px"
+          },
+          "mode_0193f2a4c1d27332": {
+            "kind": "dimension",
+            "value": 16,
+            "unit": "px"
+          }
+        },
+        "cssName": "--spacing-6",
+        "description": "",
+        "revision": 1
+      }
+    ],
+    "components": [
+      {
+        "id": "cmp_0193f2a4c1d27504",
+        "name": "Badge",
+        "description": "Displays a badge or a component that looks like a badge.",
+        "source": {
+          "registryItem": "@shadcn/badge",
+          "pinnedVersion": "3.5.0",
+          "localRevision": 0
+        },
+        "properties": [],
+        "variants": [
+          {
+            "name": "variant",
+            "options": [
+              {
+                "name": "default",
+                "classes": "border-transparent bg-primary text-primary-foreground"
+              },
+              {
+                "name": "secondary",
+                "classes": "border-transparent bg-secondary text-secondary-foreground"
+              },
+              {
+                "name": "outline",
+                "classes": "text-foreground"
+              }
+            ],
+            "defaultOption": "default"
+          }
+        ],
+        "slots": [
+          {
+            "name": "children",
+            "required": true,
+            "allowedComponents": []
+          }
+        ],
+        "states": [
+          "rest"
+        ],
+        "baseClasses": "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
+        "tsx": "import { cva, type VariantProps } from \"class-variance-authority\";\nimport { cn } from \"@/lib/utils\";\n\nconst badgeVariants = cva(\"inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium\", {\n  variants: {\n    variant: {\n      default: \"border-transparent bg-primary text-primary-foreground\",\n      secondary: \"border-transparent bg-secondary text-secondary-foreground\",\n      outline: \"text-foreground\",\n    },\n  },\n  defaultVariants: { variant: \"default\" },\n});\n\nexport function Badge({ className, variant, ...props }: React.ComponentProps<\"span\"> & VariantProps<typeof badgeVariants>) {\n  return <span data-slot=\"badge\" className={cn(badgeVariants({ variant }), className)} {...props} />;\n}\n",
+        "overrideRules": {
+          "allowed": [],
+          "reserved": [
+            "fill",
+            "color",
+            "radius"
+          ]
+        },
+        "protected": false,
+        "revision": 1
+      }
+    ],
+    "assets": [
+      {
+        "id": "ast_0193f2a4c1d27d01",
+        "name": "acme-logo.png",
+        "kind": "image",
+        "mime": "image/png",
+        "sha256": "3f8a2c9d1e4b7a6c5d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c",
+        "bytes": 18432,
+        "width": 256,
+        "height": 64,
+        "license": "redistributable"
+      },
+      {
+        "id": "ast_0193f2a4c1d27d02",
+        "name": "Geist-Variable.woff2",
+        "kind": "font",
+        "mime": "font/woff2",
+        "sha256": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "bytes": 68120,
+        "license": "restricted",
+        "fallbackFamily": "ui-sans-serif"
+      }
+    ]
+  }
+}

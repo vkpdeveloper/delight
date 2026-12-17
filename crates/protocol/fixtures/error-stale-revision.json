@@ -1,0 +1,19 @@
+{
+  "type": "ProtocolError",
+  "value": {
+    "code": "stale_revision",
+    "message": "Billing settings / Desktop is at revision 14, but the batch expected 12.",
+    "opIndex": 0,
+    "path": "expect.artboards.ab_0193f2a4c1d27201",
+    "snippet": "<CardContent data-id=\"n_0193f2a4c1d27610\" className=\"flex flex-col gap-6 md:flex-row\">…</CardContent>",
+    "nextAction": "Read the artboard again and retry the batch against revision 14.",
+    "current": {
+      "generation": 3,
+      "documentRevision": 42,
+      "libraryRevision": 17,
+      "artboards": {
+        "ab_0193f2a4c1d27201": 14
+      }
+    }
+  }
+}
