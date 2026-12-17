@@ -246,13 +246,14 @@ fn a_viewer_that_stops_reading_for_ten_seconds_resyncs_to_a_fresh_read() {
         .read(&artboard(&project_id, &artboard_id))
         .expect("fresh read");
     assert_eq!(fresh.snapshot, read.snapshot);
+    let fresh_seq = fresh.seq;
 
     // Patches continue from the fresh snapshot without a gap.
     project.write_node(&hub, &agent, &artboard_id, None, "Adding rows");
     hub.tick();
     drain(&connection, &mut viewer);
     let last = patches_for(&viewer, &sub);
-    assert_eq!(last.last().map(|patch| patch.seq), Some(fresh.seq + 1));
+    assert_eq!(last.last().map(|patch| patch.seq), Some(fresh_seq + 1));
     assert_views_match(&project, &viewer);
 }
 
