@@ -13,7 +13,6 @@ import {
   amberFalcon,
   applyPatches,
   bigPage,
-  cobaltHeron,
   fixtureActors,
   renderFixtureActor,
   smallArtboards,

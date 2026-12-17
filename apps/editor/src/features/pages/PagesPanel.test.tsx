@@ -7,7 +7,6 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   fixtureArtboards,
@@ -243,21 +242,17 @@ describe("PagesPanel", () => {
       name: index === 5 ? "Pricing" : `Section ${index}`,
       order: `a${index}`,
     }));
-    function Harness() {
-      const [pages] = useState(many);
-      return (
-        <PagesPanel
-          pages={pages}
-          artboards={[]}
-          presence={[]}
-          currentPageId="pg_many0000"
-          onOpenPage={() => {}}
-          onWrite={() => {}}
-          renderActor={renderFixtureActor}
-        />
-      );
-    }
-    render(<Harness />);
+    render(
+      <PagesPanel
+        pages={many}
+        artboards={[]}
+        presence={[]}
+        currentPageId="pg_many0000"
+        onOpenPage={() => {}}
+        onWrite={() => {}}
+        renderActor={renderFixtureActor}
+      />,
+    );
     const find = screen.getByRole("searchbox", { name: "Find pages" });
     fireEvent.change(find, { target: { value: "pric" } });
     expect(pageButton("Pricing")).toBeTruthy();
