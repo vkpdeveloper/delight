@@ -8,17 +8,19 @@
 //! sides in step. `properties.json` is the serialized property registry.
 
 use delight_protocol::mcp::{
-    ContextInput, ContextOutput, InspectOutput, LintInput, ReadOutput, TOOL_NAMES, tools,
+    ContextInput, ContextOutput, InspectOutput, LintInput, ReadOutput, TOOL_NAMES,
+    check_agent_identity, tools,
 };
 use delight_protocol::sync::{Change, ClientMessage, PresenceState, ServerMessage, Snapshot};
 use delight_protocol::{
-    ALLOWED_TAGS, Actor, AgentDeclaration, Artboard, Asset, Checkpoint, ComponentDefinition,
-    DesignLink, HistoryEntry, Issue, Library, Node, Op, PROPERTIES, Policy, Project, PropValue,
-    ProtocolError, Variable, VariableCollection, WriteRequest, WriteResult,
+    ALLOWED_TAGS, Actor, AgentDeclaration, AgentInfo, AgentSessionId, Artboard, Asset, Checkpoint,
+    ClientInfo, ClientKind, ComponentDefinition, DesignLink, HistoryEntry, Issue, Library, Node,
+    Op, PROPERTIES, Policy, Project, PropValue, ProtocolError, Variable, VariableCollection,
+    WriteRequest, WriteResult,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -234,7 +236,7 @@ fn property_registry_matches_fixture() {
 }
 
 fn allows(list: &[&str], value: &str) -> bool {
-    list.iter().any(|item| *item == value)
+    list.contains(&value)
 }
 
 /// Checks a node's properties against the registry: valid keys (with
@@ -484,4 +486,64 @@ fn lists_the_fifteen_tools_with_object_schemas() {
     }
     let listed = serde_json::to_value(&tools).expect("tool list serializes");
     assert_eq!(listed.as_array().map(Vec::len), Some(15));
+}
+
+#[test]
+fn mutating_calls_need_an_agent_declaration_first() {
+    let expected = fixture_value("error-agent-identity-required.json");
+    let write = json!({ "projectId": "prj_0193f2a4c1d27b3e", "ops": [] });
+    let error = check_agent_identity("write", &write, None).expect_err("write without identity");
+    assert_eq!(
+        normalize(serde_json::to_value(error).unwrap()),
+        normalize(expected)
+    );
+
+    let refused = [
+        (
+            "canvas",
+            json!({ "ops": [{ "op": "deletePage", "pageId": "pg_0193f2a4c1d27b3e" }] }),
+        ),
+        ("tokens", json!({ "action": "apply" })),
+        ("components", json!({ "action": "apply" })),
+        ("assets", json!({ "action": "upload" })),
+        ("lint", json!({ "action": "applyFix" })),
+        ("history", json!({ "action": "undo" })),
+        ("checkpoint", json!({ "action": "restore" })),
+    ];
+    for (tool, arguments) in &refused {
+        assert!(
+            check_agent_identity(tool, arguments, None).is_err(),
+            "{tool} {arguments} must need an agent declaration"
+        );
+    }
+
+    let allowed = [
+        ("context", json!({})),
+        ("project", json!({ "action": "create" })),
+        ("read", json!({})),
+        ("canvas", json!({ "ops": [] })),
+        ("tokens", json!({ "action": "list" })),
+        ("lint", json!({ "action": "run" })),
+        ("history", json!({ "action": "list" })),
+        ("checkpoint", json!({ "action": "compare" })),
+        ("export", json!({ "kind": "react" })),
+    ];
+    for (tool, arguments) in &allowed {
+        assert!(
+            check_agent_identity(tool, arguments, None).is_ok(),
+            "{tool} {arguments} must not need an agent declaration"
+        );
+    }
+
+    let agent = AgentInfo {
+        session_id: AgentSessionId::generate(),
+        client: ClientInfo {
+            name: "codex-mcp-client".into(),
+            version: "1.0.0".into(),
+        },
+        client_kind: ClientKind::Codex,
+        model: "gpt-6.3-astra".into(),
+        reasoning_effort: "high".into(),
+    };
+    assert!(check_agent_identity("write", &write, Some(&agent)).is_ok());
 }

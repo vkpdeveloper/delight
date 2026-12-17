@@ -14,7 +14,8 @@
 //! `agent_identity_required`. Large results are paged with `cursor` /
 //! `nextCursor`; definitions expand only on request.
 
-use crate::actor::{Actor, AgentDeclaration};
+use crate::actor::{Actor, AgentDeclaration, AgentInfo};
+use crate::error::{ErrorCode, ProtocolError};
 use crate::history::{Checkpoint, Comparison, HistoryEntry, RecoverMode, RestorePlan, VersionRef};
 use crate::ids::{
     ActorId, ArtboardId, AssetId, CheckpointId, CollectionId, ComponentId, Generation, IssueId,
@@ -1071,6 +1072,51 @@ pub fn tools() -> Vec<ToolDescriptor> {
              the current state or a checkpoint, with open issues and a setup manifest.",
         ),
     ]
+}
+
+/// Whether a tool call can change the project. `arguments` is the call's raw
+/// input. Reads, renders, exports, the canvas outline and project management
+/// do not count; `project` works on files before any `context` call.
+pub fn call_mutates(tool: &str, arguments: &serde_json::Value) -> bool {
+    let action = arguments.get("action").and_then(serde_json::Value::as_str);
+    match tool {
+        "write" => true,
+        "canvas" => arguments
+            .get("ops")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|ops| !ops.is_empty()),
+        "tokens" | "components" => action == Some("apply"),
+        "assets" => matches!(action, Some("upload" | "apply")),
+        "lint" => matches!(action, Some("applyFix" | "recordException")),
+        "history" => matches!(action, Some("undo" | "redo")),
+        "checkpoint" => matches!(action, Some("create" | "restore" | "recover" | "delete")),
+        _ => false,
+    }
+}
+
+/// Checks a tool call against the agent identity its session declared in
+/// `context`. A call that can change the project fails with
+/// `agent_identity_required` until the agent has declared itself, so every
+/// write is attributed to a model and reasoning effort.
+pub fn check_agent_identity(
+    tool: &str,
+    arguments: &serde_json::Value,
+    declared: Option<&AgentInfo>,
+) -> Result<(), ProtocolError> {
+    if declared.is_some() || !call_mutates(tool, arguments) {
+        return Ok(());
+    }
+    let mut error = ProtocolError::new(
+        ErrorCode::AgentIdentityRequired,
+        format!(
+            "`{tool}` can change the project, so call `context` first and declare your model \
+             and reasoning effort in `agent`."
+        ),
+    );
+    error.next_action = Some(
+        "Call `context` with `agent: { model, reasoningEffort }`, then retry this call.".into(),
+    );
+    Err(error)
 }
 
 #[cfg(test)]

@@ -13,7 +13,8 @@
 // tool's zod schemas are in TOOL_SCHEMAS.
 
 import { z } from "zod";
-import { ActorSchema, AgentDeclarationSchema } from "./actor";
+import { ActorSchema, AgentDeclarationSchema, type AgentInfo } from "./actor";
+import type { ProtocolError } from "./error";
 import {
   CheckpointSchema,
   ComparisonSchema,
@@ -780,3 +781,79 @@ export const TOOL_SCHEMAS = {
     output: ExportOutputSchema,
   },
 } as const satisfies Record<ToolName, ToolSchemas>;
+
+function readAction(args: unknown): string | undefined {
+  if (typeof args !== "object" || args === null || !("action" in args)) {
+    return undefined;
+  }
+  return typeof args.action === "string" ? args.action : undefined;
+}
+
+function hasOps(args: unknown): boolean {
+  if (typeof args !== "object" || args === null || !("ops" in args)) {
+    return false;
+  }
+  return Array.isArray(args.ops) && args.ops.length > 0;
+}
+
+/**
+ * Whether a tool call can change the project. `args` is the call's raw input.
+ * Reads, renders, exports, the canvas outline and project management do not
+ * count; `project` works on files before any `context` call.
+ */
+export function callMutates(tool: string, args: unknown): boolean {
+  const action = readAction(args);
+  switch (tool) {
+    case "write":
+      return true;
+    case "canvas":
+      return hasOps(args);
+    case "tokens":
+    case "components":
+      return action === "apply";
+    case "assets":
+      return action === "upload" || action === "apply";
+    case "lint":
+      return action === "applyFix" || action === "recordException";
+    case "history":
+      return action === "undo" || action === "redo";
+    case "checkpoint":
+      return (
+        action === "create" ||
+        action === "restore" ||
+        action === "recover" ||
+        action === "delete"
+      );
+    default:
+      return false;
+  }
+}
+
+const IDENTITY_NEXT_ACTION =
+  "Call `context` with `agent: { model, reasoningEffort }`, then retry this call.";
+
+/**
+ * Checks a tool call against the agent identity its session declared in
+ * `context`. A call that can change the project fails with
+ * `agent_identity_required` until the agent has declared itself, so every
+ * write is attributed to a model and reasoning effort. Returns the error, or
+ * `undefined` when the call may go ahead.
+ */
+export function checkAgentIdentity(
+  tool: string,
+  args: unknown,
+  declared: AgentInfo | undefined,
+): ProtocolError | undefined {
+  if (declared !== undefined || !callMutates(tool, args)) {
+    return undefined;
+  }
+  const message = [
+    `\`${tool}\` can change the project, so call \`context\` first and`,
+    "declare your model and reasoning effort in `agent`.",
+  ].join(" ");
+  return {
+    code: "agent_identity_required",
+    message,
+    nextAction: IDENTITY_NEXT_ACTION,
+  };
+}

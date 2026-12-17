@@ -90,3 +90,53 @@ describe("golden fixtures", () => {
     });
   }
 });
+
+describe("agent identity", () => {
+  it("refuses a mutating call before the agent declares itself", () => {
+    const fixture = readFixture("error-agent-identity-required.json");
+    expect(isTypedFixture(fixture)).toBe(true);
+    const expected = isTypedFixture(fixture) ? fixture.value : undefined;
+    const write = { projectId: "prj_0193f2a4c1d27b3e", ops: [] };
+    const error = protocol.checkAgentIdentity("write", write, undefined);
+    expect(error).toEqual(expected);
+  });
+
+  it("only checks calls that can change the project", () => {
+    const deletePage = { op: "deletePage", pageId: "pg_0193f2a4c1d27b3e" };
+    const refused: [string, unknown][] = [
+      ["canvas", { ops: [deletePage] }],
+      ["tokens", { action: "apply" }],
+      ["components", { action: "apply" }],
+      ["assets", { action: "upload" }],
+      ["lint", { action: "applyFix" }],
+      ["history", { action: "undo" }],
+      ["checkpoint", { action: "restore" }],
+    ];
+    for (const [tool, args] of refused) {
+      expect(protocol.callMutates(tool, args)).toBe(true);
+    }
+    const allowed: [string, unknown][] = [
+      ["context", {}],
+      ["project", { action: "create" }],
+      ["read", {}],
+      ["canvas", { ops: [] }],
+      ["tokens", { action: "list" }],
+      ["lint", { action: "run" }],
+      ["history", { action: "list" }],
+      ["checkpoint", { action: "compare" }],
+      ["export", { kind: "react" }],
+    ];
+    for (const [tool, args] of allowed) {
+      const error = protocol.checkAgentIdentity(tool, args, undefined);
+      expect(error).toBeUndefined();
+    }
+    const agent: protocol.AgentInfo = {
+      sessionId: "ses_0193f2a4c1d27b3e",
+      client: { name: "codex-mcp-client", version: "1.0.0" },
+      clientKind: "codex",
+      model: "gpt-6.3-astra",
+      reasoningEffort: "high",
+    };
+    expect(protocol.checkAgentIdentity("write", {}, agent)).toBeUndefined();
+  });
+});
