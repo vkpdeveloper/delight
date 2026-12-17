@@ -1522,7 +1522,7 @@ export class CanvasEngine {
       const reveal = this.reveals.get(id);
       if (reveal && !reveal.complete) continue;
       this.readyAt.set(id, t);
-      delete el.dataset.pending;
+      el.removeAttribute("data-pending");
       this.overviewDirty = true;
       this.chromeDirty = true;
       this.layoutVersion++;

@@ -257,7 +257,9 @@ export function rasterize(
   const height = Math.max(1, Math.ceil(size.height * scale));
   const surface = createSurface(width, height);
   if (!surface) return null;
-  const ctx = surface.getContext("2d") as
+  // Both canvas kinds take "2d"; call it through one type so TypeScript
+  // doesn't have to pick between the two sets of overloads.
+  const ctx = (surface as HTMLCanvasElement).getContext("2d") as
     | CanvasRenderingContext2D
     | OffscreenCanvasRenderingContext2D
     | null;

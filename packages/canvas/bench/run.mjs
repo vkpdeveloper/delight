@@ -203,12 +203,13 @@ async function main() {
           `Chrome exited (code ${code}) before the benchmark finished.\n${stderr}`,
         );
       }),
-      new Promise((_, reject) =>
+      new Promise((_, reject) => {
+        // unref: a finished run must not wait for this timer to exit.
         setTimeout(
           () => reject(new Error(`No result after ${timeoutMs / 1000} s.`)),
           timeoutMs,
-        ),
-      ),
+        ).unref();
+      }),
     ]);
   } finally {
     browser.kill("SIGTERM");
