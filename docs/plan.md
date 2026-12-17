@@ -172,7 +172,7 @@ Wave 1 is 20 PRs that start together once W0-1 merges; each builds one part agai
 | W1-07 | Sync hub and presence | `crates/sync/**` | W0-1 |
 | W1-08 | Sync client | `packages/sync-client/**` | W0-1 |
 | W1-09 | Editor shell and Light/Dark themes (in progress) | editor entry files, `apps/editor/src/shell/**`, theme files | W0-1 |
-| W1-10 | Canvas engine (in progress) | `apps/editor/src/canvas/**` | W0-1 |
+| W1-10 | Canvas engine (in progress) | `packages/canvas/**` (`@delight/canvas`) | W0-1 |
 | W1-11 | Motion foundation | `apps/editor/src/motion/**` | W0-1 |
 | W1-12 | Library, tokens and assets UI | `apps/editor/src/features/library/**`, `features/tokens/**`, `features/assets/**` | W0-1 |
 | W1-13 | Inspector | `apps/editor/src/features/inspector/**` | W0-1 |
@@ -337,11 +337,11 @@ Already in progress in thread `cmsg_013yVNtNYPFa658rhTtinXWh8tfCWjhW6snZTTkHPDfA
 Already in progress in thread `cmsg_013yVNtNYPFa658rhTtinXWhWW5apAEasPhMVa24dZS74R`; included as it stands.
 
 - **Goal:** the infinite canvas that shows artboards and lets people select and edit them.
-- **Owns:** `apps/editor/src/canvas/**`.
+- **Owns:** `packages/canvas/**`, the `@delight/canvas` package. The editor imports it; W2-02 mounts it in the shell. It adds `packages/*` to the root `workspaces`, the same line W0-1 adds, so the two merge without a conflict.
 - **Contracts:** `model` (`Page`, `Artboard`, `Node`, `Point`, `Rect`), `ids`; edits leave the canvas as callbacks that W2-02 turns into `write` ops.
 - **Scope:** zoom at pointer, space-drag pan, fit page, fit selection, actual size; artboard names just outside bounds; click, deep select, marquee, multi-select, keyboard traversal, align, distribute, snap, duplicate, nudge; selection outlines, handles and guides; virtualization (detailed artboards near the viewport, cached previews at distance, simple bounds when extremely zoomed out, selected content first, release offscreen DOM and decoded images); one huge artboard must not make the canvas unusable.
 - **Acceptance tests (spec):** 60 fps pan and zoom on the reference desktop; selection stays visible at narrow pane width.
-- **Mac Mini commands:** **S**, then `bunx turbo run lint typecheck test build --filter=@delight/editor`.
+- **Mac Mini commands:** **S**, then `bunx turbo run lint typecheck test build --filter=@delight/canvas` and `bun run --cwd packages/canvas bench`.
 
 ### W1-11 Motion foundation
 
@@ -511,7 +511,7 @@ Wave 2 is 12 PRs; each starts when the Wave 1 PRs it lists have merged, and W2-0
 | W2-08 | Single binary, container and start screen | `apps/server/src/cli/**`, `apps/server/build.rs`, `packaging/**`, `apps/editor/src/features/start/**`, additive lines in `apps/server/src/main.rs` | W2-01, W2-02 |
 | W2-09 | Design system and token export | `crates/export/src/design_system/**`, one additive line in `crates/export/src/lib.rs` | W1-19, W1-20 |
 | W2-10 | Agent browser pane and phone layouts | `apps/editor/src/shell/**`, `e2e/layouts/**` | W1-09, W2-02 |
-| W2-11 | Agents at work: motion on the canvas | `apps/editor/src/canvas/**`, `apps/editor/src/features/presence/**`, `apps/editor/src/features/agent-activity/**`, `e2e/agents-at-work/**` | W1-10, W1-11, W1-16, W2-01, W2-02 |
+| W2-11 | Agents at work: motion on the canvas | `packages/canvas/**`, `apps/editor/src/features/presence/**`, `apps/editor/src/features/agent-activity/**`, `e2e/agents-at-work/**` | W1-10, W1-11, W1-16, W2-01, W2-02 |
 | W2-12 | Attribution view | `apps/editor/src/features/attribution/**`, `e2e/attribution/**`, `apps/server/src/app/attribution.rs` | W1-18, W2-01, W2-02 |
 
 Rules for every Wave 2 PR:
@@ -633,20 +633,20 @@ sleep 2 && curl -sf http://127.0.0.1:7410/health
 ### W2-11 Agents at work: motion on the canvas
 
 - **Goal:** people see agents working: the agent's cursor travels to its work, elements arrive and move smoothly, and nothing jumps.
-- **Owns:** `apps/editor/src/canvas/**`, `apps/editor/src/features/presence/**`, `apps/editor/src/features/agent-activity/**`, `e2e/agents-at-work/**`.
+- **Owns:** `packages/canvas/**`, `apps/editor/src/features/presence/**`, `apps/editor/src/features/agent-activity/**`, `e2e/agents-at-work/**`.
 - **Contracts:** `sync` (`presenceUpserted`, `presenceRemoved`, `patch` with `cursor` and `actorId`, `PresenceState`, `CursorTarget`, `Activity`), `actor` (`Actor`, `AgentInfo`, `ClientKind`).
 - **Scope:** the sync rule from cross-cutting requirement 1 made visible: the runtime sends the agent's `presenceUpserted` (node cursor, `activity: "writing"`, label) before the write's `patch`, so the cursor starts gliding on `presenceUpserted` and the change animates when the cursor lands or 80 ms after the patch arrives, whichever comes first, using W1-11's `sequenceAgentWrite`; the cursor shows the `ActorBadge` under it (two-word name, client mark, color, label line), with client, model and reasoning effort on hover; inserted nodes arrive, moved nodes glide, deleted nodes fade; a multi-op batch arrives as coherent steps rather than flicker; the artboard shows the agent's activity ("Amber Falcon · Codex · writing"); follow mode keeps its work in view and ends on any manual pan, zoom or selection; the person's viewport otherwise stays where they left it; several agents at once stay smooth, and two agents working in one artboard keep their labels apart and stay distinguishable by name, client mark and color; reduced motion swaps travel for fades.
 - **Acceptance tests:** with `agent-sim` running 6 agents building Billing, the frame probe on the Mac Mini shows a median of at least 58 fps and under 1% dropped frames; each cursor shows its two-word name; the viewport is unchanged when not following; commit-to-paint p95 stays under 100 ms with animation on.
   - A Codex agent (`codex-mcp-client`) and a Claude Code agent (`claude-code`) edit the same artboard at once: each cursor shows its own name, client mark (Codex or Claude Code) and color, and hovering each shows its model and reasoning effort.
   - The frame trace for one agent write shows the cursor moving on `presenceUpserted` before the first frame that shows the change, and that frame comes no later than 80 ms after the patch arrived.
-- **Mac Mini commands:** **S**, then **RUN**, `bunx playwright test e2e/agents-at-work` (headed, on the Mac Mini's display, so frame times are real).
+- **Mac Mini commands:** **S**, then `bunx turbo run lint typecheck test --filter=@delight/canvas --filter=@delight/editor`, then **RUN**, `bunx playwright test e2e/agents-at-work` (headed, on the Mac Mini's display, so frame times are real).
 
 ### W2-12 Attribution view
 
 - **Goal:** answer, for any change or node, which agent made it, with which client, model and reasoning effort.
 - **Owns:** `apps/editor/src/features/attribution/**`, `e2e/attribution/**`, plus `apps/server/src/app/attribution.rs`.
 - **Contracts:** `history` (`HistoryEntry` with `actor` as it was), `mcp` (`HistoryInput.actorId`, `HistoryOutput`), `model` (`lastEditedBy`, `lastEditedRevision`), `actor` (`Actor`, `AgentInfo`, `ClientInfo`, `ClientKind`).
-- **Scope:** an activity feed of changes, each with the `ActorBadge` (two-word name, client mark, color) and the client name and version, model, reasoning effort, time, artboard and a one-line summary; a per-node popover with its change history; filters for the feed by agent and by client kind (the Issues panel's own agent filter is W2-03's); a highlight in the agent's color of everything it touched, drawn as an overlay from this folder using the node boxes W2-02 passes down, so nothing in `apps/editor/src/canvas/**` (owned by W2-11) changes; checkpoints appear in the feed with their authors shown the same way; the same data over MCP `history`.
+- **Scope:** an activity feed of changes, each with the `ActorBadge` (two-word name, client mark, color) and the client name and version, model, reasoning effort, time, artboard and a one-line summary; a per-node popover with its change history; filters for the feed by agent and by client kind (the Issues panel's own agent filter is W2-03's); a highlight in the agent's color of everything it touched, drawn as an overlay from this folder using the node boxes W2-02 passes down, so nothing in `packages/canvas/**` (owned by W2-11) changes; checkpoints appear in the feed with their authors shown the same way; the same data over MCP `history`.
 - **Acceptance tests:** two `agent-sim` agents from different clients (`codex-mcp-client` with `gpt-6.3-astra` high, `claude-code` with `claude-sonnet-4-5` medium) edit Billing; the feed shows each with its own name, client mark, client name and version, model and effort; selecting a node shows the right agent, model and effort; filtering by one agent, or by client kind Codex, shows only its changes; the attribution survives a server restart; MCP `history` with `actorId` returns the same entries.
 - **Mac Mini commands:** **S**, then **RUN**, `bunx playwright test e2e/attribution`.
 

@@ -1,125 +1,426 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Delight editor chrome tokens.
+ *
+ * These style the editor itself (islands, menus, the canvas background) in
+ * its two themes, Light and Dark. They never style a project's artboards:
+ * artboards render inside their own scope with the project's own tokens, so
+ * switching the editor theme never changes a project token, an artboard or
+ * an export.
+ */
 
-@theme inline {
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* shadcn names */
+  --background: #f1f0ec;
+  --foreground: #1c1b19;
+  --card: #ffffff;
+  --card-foreground: #1c1b19;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b19;
+  --primary: #5452d1;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #1c1b19;
+  --muted: #edece8;
+  --muted-foreground: #6b6862;
+  --accent: #f0efeb;
+  --accent-foreground: #1c1b19;
+  --destructive: #dc2626;
+  --border: #e6e4df;
+  --input: #f6f5f2;
+  --ring: #5452d1;
+
+  /* editor-only roles */
+  --canvas: #f1f0ec;
+  --island: #ffffff;
+  --raised: #ffffff;
+  --field: #f6f5f2;
+  --segment: #edece8;
+  --text-faint: #8a877f;
+  --iris: #5452d1;
+  --iris-soft: #eeeefc;
+  --agent-1: #0f766e;
+  --agent-2: #b45309;
+  --agent-3: #be123c;
+  --agent-4: #0369a1;
+  --agent-5: #15803d;
+  --agent-6: #a21caf;
+  --agent-foreground: #ffffff;
+
+  /* elevation, doubled in dark where the hairline does most of the work */
+  --elevation-island:
+    0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06);
+  --elevation-popover:
+    0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12);
+  --elevation-raised: 0 1px 2px rgb(28 27 25 / 0.08);
+
+  --radius: 6px;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #161615;
+  --foreground: #edece8;
+  --card: #1f1f1d;
+  --card-foreground: #edece8;
+  --popover: #262624;
+  --popover-foreground: #edece8;
+  --primary: #8f8cf7;
+  --primary-foreground: #17162b;
+  --secondary: #262624;
+  --secondary-foreground: #edece8;
+  --muted: #2a2a27;
+  --muted-foreground: #a3a19b;
+  --accent: #2c2c29;
+  --accent-foreground: #edece8;
+  --destructive: #f87171;
+  --border: #34332f;
+  --input: #2a2a27;
+  --ring: #8f8cf7;
+
+  --canvas: #161615;
+  --island: #1f1f1d;
+  --raised: #262624;
+  --field: #2a2a27;
+  --segment: #2a2a27;
+  --text-faint: #77756f;
+  --iris: #8f8cf7;
+  --iris-soft: #26254a;
+  --agent-1: #2dd4bf;
+  --agent-2: #fbbf24;
+  --agent-3: #fb7185;
+  --agent-4: #38bdf8;
+  --agent-5: #4ade80;
+  --agent-6: #e879f9;
+  --agent-foreground: #161615;
+
+  --elevation-island: 0 1px 2px rgb(0 0 0 / 0.16), 0 4px 16px rgb(0 0 0 / 0.24);
+  --elevation-popover:
+    0 2px 4px rgb(0 0 0 / 0.24), 0 12px 32px rgb(0 0 0 / 0.48);
+  --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.32);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-canvas: var(--canvas);
+  --color-island: var(--island);
+  --color-raised: var(--raised);
+  --color-field: var(--field);
+  --color-segment: var(--segment);
+  --color-faint: var(--text-faint);
+  --color-iris: var(--iris);
+  --color-iris-soft: var(--iris-soft);
+  --color-agent-1: var(--agent-1);
+  --color-agent-2: var(--agent-2);
+  --color-agent-3: var(--agent-3);
+  --color-agent-4: var(--agent-4);
+  --color-agent-5: var(--agent-5);
+  --color-agent-6: var(--agent-6);
+  --color-agent-foreground: var(--agent-foreground);
+
+  --radius-sm: 4px;
+  --radius-md: var(--radius);
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-2xs: 11px;
+  --text-2xs--line-height: 14px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
+
+  --spacing: 4px;
+
+  --shadow-island: var(--elevation-island);
+  --shadow-popover: var(--elevation-popover);
+  --shadow-raised: var(--elevation-raised);
+
+  --ease-delight: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/*
+ * Motion. Kept out of the inline theme so the utilities read these
+ * variables at run time: reduced motion and the editor's "Agent animation"
+ * preference switch them off by setting them to none.
+ */
+@theme {
+  --animate-agent-in: agent-in 200ms ease-out both;
+  --animate-agent-dots: agent-dots 1.4s ease-in-out infinite;
+  --animate-agent-outline: agent-outline 1400ms ease-out both;
+  --animate-agent-content: agent-content 200ms ease-out both;
+  --animate-hint: hint 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes agent-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes agent-dots {
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /* Dashed at the final bounds, solid once the content is in, then gone. */
+  @keyframes agent-outline {
+    0% {
+      opacity: 0;
+      border-style: dashed;
+    }
+    1% {
+      opacity: 1;
+      border-style: dashed;
+    }
+    30% {
+      opacity: 1;
+      border-style: solid;
+    }
+    70% {
+      opacity: 1;
+      border-style: solid;
+    }
+    100% {
+      opacity: 0;
+      border-style: solid;
+    }
+  }
+
+  @keyframes agent-content {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes hint {
+    0% {
+      opacity: 0;
+      translate: 0 4px;
+    }
+    12%,
+    80% {
+      opacity: 1;
+      translate: 0 0;
+    }
+    100% {
+      opacity: 0;
+      translate: 0 0;
+    }
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground;
+
+  html,
+  body,
+  #root {
+    height: 100%;
   }
+
   html {
     @apply font-sans;
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-canvas text-sm text-foreground;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* One visible focus ring everywhere: 2px iris with a 2px offset. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--iris-soft);
+  }
+
+  button,
+  [role="button"] {
+    cursor: default;
+  }
+}
+
+/*
+ * Reduced motion: honoured from the system setting and from the editor's own
+ * preference. Fades become instant and the working dots hold still.
+ * These rules sit outside any cascade layer, so they win over Tailwind's
+ * utilities (which live in a layer) without needing !important.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-agent-in: none;
+    --animate-agent-dots: none;
+    --animate-agent-outline: none;
+    --animate-agent-content: none;
+    --animate-hint: none;
+  }
+
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+  }
+}
+
+html[data-motion="reduced"],
+html[data-agent-motion="off"] {
+  --animate-agent-in: none;
+  --animate-agent-dots: none;
+  --animate-agent-outline: none;
+  --animate-agent-content: none;
+}
+
+html[data-motion="reduced"] {
+  --animate-hint: none;
+}
+
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] ::before,
+html[data-motion="reduced"] ::after {
+  transition-duration: 0.01ms;
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  scroll-behavior: auto;
+}
+
+/* Thin, quiet scrollbars inside panels. */
+@utility scrollbar-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/*
+ * The canvas. The world layer moves with one transform; --zoom and
+ * --unzoom let overlays keep their screen size at any zoom.
+ */
+.delight-canvas {
+  --zoom: 1;
+  --unzoom: 1;
+}
+
+.delight-canvas [data-world][data-moving] {
+  will-change: transform;
+}
+
+.delight-canvas[data-mode="edit"]
+  [data-node-id][data-hovered]:not([data-selected]) {
+  outline: calc(1px * var(--unzoom)) solid var(--iris);
+  outline-offset: 0;
+}
+
+.delight-canvas[data-mode="edit"] [data-node-id][data-selected] {
+  outline: calc(1.5px * var(--unzoom)) solid var(--iris);
+  outline-offset: 0;
+}
+
+.delight-canvas[data-mode="edit"] [data-selected] ~ [data-artboard-label] {
+  color: var(--iris);
+}
+
+/*
+ * Artboards render a project's own tokens, never the editor's, so the
+ * editor theme can't change them. These stand in for the project's tokens
+ * until the document model supplies real ones.
+ */
+.delight-artboard {
+  color-scheme: light;
+  --ab-surface: #ffffff;
+  --ab-text: #18181b;
+  --ab-muted: #71717a;
+  --ab-border: #e4e4e7;
+  --ab-subtle: #f4f4f5;
+  --ab-primary: #2563eb;
+  --ab-primary-text: #ffffff;
+  --ab-success: #15803d;
+  --ab-warning: #b45309;
+  background: var(--ab-surface);
+  color: var(--ab-text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+html[data-agent-motion="off"] [data-agent-overlay] {
+  transition: none;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* The editor theme cross-fades when the browser supports it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
 }
