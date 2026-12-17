@@ -4,14 +4,13 @@ import {
   Tabs,
   TabsPanel,
 } from "@/components/ui/tabs";
-import { AssetsPanel } from "@/panels/assets-panel";
-import { LayersPanel } from "@/panels/layers-panel";
-import { LibraryPanel } from "@/panels/library-panel";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { LeftTab } from "@/shell/editor-store";
+import { AssetsSlot, LayersSlot, LibrarySlot } from "@/shell/slot-content";
+import type { SlotPlace } from "@/shell/slots";
 
 /** Layers, Library and Assets behind one segmented control. */
-export function LeftPanel({ idPrefix }: { idPrefix: string }) {
+export function LeftPanel({ place }: { place: SlotPlace }) {
   const { actions } = useEditor();
   const tab = useEditorState((s) => s.leftTab);
 
@@ -27,13 +26,13 @@ export function LeftPanel({ idPrefix }: { idPrefix: string }) {
         <SegmentedTab value="assets">Assets</SegmentedTab>
       </SegmentedList>
       <TabsPanel value="layers" keepMounted>
-        <LayersPanel idPrefix={idPrefix} />
+        <LayersSlot place={place} />
       </TabsPanel>
       <TabsPanel value="library">
-        <LibraryPanel />
+        <LibrarySlot place={place} />
       </TabsPanel>
       <TabsPanel value="assets">
-        <AssetsPanel />
+        <AssetsSlot place={place} />
       </TabsPanel>
     </Tabs>
   );

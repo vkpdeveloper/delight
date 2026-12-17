@@ -15,9 +15,7 @@
       "x": 412.5,
       "y": 188
     },
-    "selection": [
-      "n_0193f2a4c1d27620"
-    ],
+    "selection": ["n_0193f2a4c1d27620"],
     "activity": "idle",
     "following": "act_0193f2a4c1d27701",
     "updatedAt": "2026-12-17T08:30:12Z"

@@ -4,10 +4,7 @@
     "projectId": "prj_0193f2a4c1d27000",
     "pageId": "pg_0193f2a4c1d27101",
     "artboardId": "ab_0193f2a4c1d27201",
-    "nodeIds": [
-      "n_0193f2a4c1d27620",
-      "n_0193f2a4c1d27610"
-    ],
+    "nodeIds": ["n_0193f2a4c1d27620", "n_0193f2a4c1d27610"],
     "checkpointId": "cp_0193f2a4c1d27901"
   }
 }
