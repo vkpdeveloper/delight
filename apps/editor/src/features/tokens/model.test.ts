@@ -16,8 +16,10 @@ import {
   parseColor,
   parseDimension,
   planRename,
+  referencesOf,
   referencesTo,
   resolve,
+  shadowFallbackColor,
   validateName,
   validateValue,
 } from "./model";
@@ -119,6 +121,44 @@ describe("validateValue", () => {
     });
     expect(problem?.code).toBe("type_mismatch");
     expect(problem?.path).toBe("type.body.fontSize → action.primary");
+  });
+
+  it("checks color tokens inside shadows", () => {
+    const raised = get("var_shadowraised");
+    const value = raised.values.mode_foundation;
+    if (value?.kind !== "shadow") {
+      throw new Error("fixture shadow.raised is a shadow");
+    }
+    const [layer] = value.value;
+    if (!layer) {
+      throw new Error("fixture shadow.raised has a layer");
+    }
+    const wrongType = validateValue(index, raised, "mode_foundation", {
+      kind: "shadow",
+      value: [{ ...layer, colorToken: { variableId: "var_space2" } }],
+    });
+    expect(wrongType?.code).toBe("type_mismatch");
+    expect(wrongType?.path).toBe("shadow.raised.shadows[0].color → space.2");
+
+    const bound = {
+      kind: "shadow" as const,
+      value: [
+        {
+          ...layer,
+          color: "#4f46e5",
+          colorToken: { variableId: "var_actionprimary" },
+        },
+      ],
+    };
+    expect(
+      validateValue(index, raised, "mode_foundation", bound),
+    ).toBeUndefined();
+    expect(referencesOf(bound)).toEqual(["var_actionprimary"]);
+  });
+
+  it("keeps a token-colored shadow's fallback at the default mode value", () => {
+    expect(shadowFallbackColor(index, "var_actionprimary")).toBe("#4f46e5");
+    expect(shadowFallbackColor(index, "var_space2")).toBeUndefined();
   });
 
   it("accepts a plain new color", () => {

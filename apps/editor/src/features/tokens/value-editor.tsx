@@ -32,6 +32,7 @@ import {
   parseDimension,
   parseNumber,
   resolve,
+  shadowFallbackColor,
   TYPOGRAPHY_FIELDS,
   tierLabel,
   variablesOfTypes,
@@ -334,6 +335,7 @@ function LiteralEditor({
     case "shadow":
       return (
         <ShadowEditor
+          index={index}
           initial={value.value}
           onChange={(next) =>
             onChange(
@@ -586,6 +588,8 @@ interface ShadowDraft {
   blur: string;
   spread: string;
   color: string;
+  /** The bound color token, or empty for a literal color. */
+  colorToken: string;
   inset: boolean;
 }
 
@@ -599,17 +603,20 @@ const toDraft = (shadow: Shadow): ShadowDraft => {
     blur: String(shadow.blur),
     spread: String(shadow.spread),
     color: shadow.color,
+    colorToken: shadow.colorToken?.variableId ?? "",
     inset: shadow.inset,
   };
 };
 
-function fromDrafts(drafts: readonly ShadowDraft[]): Parsed<Shadow[]> {
+function fromDrafts(
+  index: LibraryIndex,
+  drafts: readonly ShadowDraft[],
+): Parsed<Shadow[]> {
   const shadows: Shadow[] = [];
   for (const draft of drafts) {
     const numbers = [draft.x, draft.y, draft.blur, draft.spread].map(
       parseNumber,
     );
-    const color = parseColor(draft.color);
     const [x, y, blur, spread] = numbers;
     if (!(x?.ok && y?.ok && blur?.ok && spread?.ok)) {
       return {
@@ -617,35 +624,57 @@ function fromDrafts(drafts: readonly ShadowDraft[]): Parsed<Shadow[]> {
         error: "Each shadow needs numbers for x, y, blur and spread.",
       };
     }
-    if (!color.ok) {
-      return color;
-    }
-    shadows.push({
+    const base = {
       x: x.value,
       y: y.value,
       blur: blur.value,
       spread: spread.value,
-      color: color.value,
       inset: draft.inset,
-    });
+    };
+    if (draft.colorToken) {
+      const fallback = shadowFallbackColor(index, draft.colorToken);
+      if (fallback === undefined) {
+        return {
+          ok: false,
+          error: "The shadow's color token has no color value.",
+        };
+      }
+      shadows.push({
+        ...base,
+        color: fallback,
+        colorToken: { variableId: draft.colorToken },
+      });
+      continue;
+    }
+    const color = parseColor(draft.color);
+    if (!color.ok) {
+      return color;
+    }
+    shadows.push({ ...base, color: color.value });
   }
   return { ok: true, value: shadows };
 }
 
 /** Structured fields for each shadow layer. */
 function ShadowEditor({
+  index,
   initial,
   onChange,
 }: {
+  index: LibraryIndex;
   initial: Shadow[];
   onChange: (next: Parsed<Shadow[]>) => void;
 }) {
   const [drafts, setDrafts] = useState(() => initial.map(toDraft));
+  const colorTokens = useMemo(
+    () => variablesOfTypes(index, ["color"]),
+    [index],
+  );
   const update = (next: ShadowDraft[]) => {
     setDrafts(next);
-    onChange(fromDrafts(next));
+    onChange(fromDrafts(index, next));
   };
-  const parsed = fromDrafts(drafts);
+  const parsed = fromDrafts(index, drafts);
   return (
     <div className="flex flex-col gap-3">
       {drafts.map((draft, position) => (
@@ -676,19 +705,56 @@ function ShadowEditor({
               }
             />
           ))}
-          <TextField
-            label="Color"
-            mono
+          <SelectField
+            label="Color source"
             className="col-span-2"
-            value={draft.color}
-            onChange={(event) =>
+            value={draft.colorToken}
+            options={[
+              { value: "", label: "Value" },
+              ...colorTokens.map((token) => ({
+                value: token.id,
+                label: token.name,
+              })),
+            ]}
+            onChange={(event) => {
+              const colorToken = event.target.value;
               update(
                 drafts.map((d) =>
-                  d.key === draft.key ? { ...d, color: event.target.value } : d,
+                  d.key === draft.key
+                    ? {
+                        ...d,
+                        colorToken,
+                        color: colorToken
+                          ? (shadowFallbackColor(index, colorToken) ?? d.color)
+                          : d.color,
+                      }
+                    : d,
                 ),
-              )
-            }
+              );
+            }}
           />
+          {draft.colorToken ? (
+            <p className="col-span-2 self-end pb-1.5 font-mono text-xs text-muted-foreground">
+              Falls back to{" "}
+              {shadowFallbackColor(index, draft.colorToken) ?? draft.color}
+            </p>
+          ) : (
+            <TextField
+              label="Color"
+              mono
+              className="col-span-2"
+              value={draft.color}
+              onChange={(event) =>
+                update(
+                  drafts.map((d) =>
+                    d.key === draft.key
+                      ? { ...d, color: event.target.value }
+                      : d,
+                  ),
+                )
+              }
+            />
+          )}
           <label className="col-span-1 flex items-center gap-1.5 self-end pb-1.5 text-xs">
             <input
               type="checkbox"
