@@ -1,12 +1,13 @@
 //! The `@shadcn/lint` adapter. A fake ESLint stands in for the real one so
 //! the mapping, timeouts and crashes are tested without the toolchain; the
-//! last test runs the real pinned toolchain when one is installed.
+//! last test runs the real pinned toolchain that `bun install` sets up.
 
 mod common;
 
 use common::{ARTBOARD, BUTTON, artboard, context, library};
 use delight_lint::shadcn::{
     LINT_RUNNER_FAILED, LINT_RUNNER_MISSING, LINT_RUNNER_TIMEOUT, SHADCN_LINT_VERSION,
+    bundled_toolchain,
 };
 use delight_lint::{RunnerConfig, ShadcnLint};
 use delight_protocol::{
@@ -230,14 +231,19 @@ fn crashes_and_hangs_are_unavailable() {
     }
 }
 
-/// Runs the real pinned toolchain. Install it with the commands in the
-/// crate README, then run
-/// `DELIGHT_LINT_TOOLCHAIN=~/.delight/lint-toolchain cargo test -p delight-lint -- --ignored`.
+/// Runs the real pinned toolchain, which the repository's `bun install`
+/// puts in `crates/lint/toolchain`.
 #[test]
-#[ignore = "needs the pinned @shadcn/lint toolchain"]
 fn the_real_shadcn_lint_finds_a_restyle() {
-    let config = RunnerConfig::from_env().expect("bun or node on PATH");
-    config.verify().expect("the pinned toolchain is installed");
+    let Some(runtime) = runtime() else {
+        eprintln!("skipped: neither bun nor node is on PATH");
+        return;
+    };
+    let config =
+        RunnerConfig::new(runtime, bundled_toolchain()).with_timeout(Duration::from_secs(120));
+    if let Err(error) = config.verify() {
+        panic!("{error}. Run `bun install` at the repository root first.");
+    }
     let library = library();
     let ctx = context(&library);
     let board = artboard(ARTBOARD, 5);

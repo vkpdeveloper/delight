@@ -4,7 +4,8 @@
   "packageManager": "bun@1.4.4",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "crates/lint/toolchain"
   ],
   "scripts": {
     "dev": "turbo run dev",

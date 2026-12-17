@@ -34,22 +34,17 @@ use std::time::{Duration, Instant};
 /// The `@shadcn/lint` version the adapter trusts.
 pub const SHADCN_LINT_VERSION: &str = "0.2.5";
 
-/// The toolchain's `package.json`. Installing it (`bun install` or `npm
-/// install` in the toolchain directory) sets up a trusted runner.
-pub const TOOLCHAIN_PACKAGE_JSON: &str = r#"{
-  "name": "delight-lint-toolchain",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@shadcn/lint": "0.2.5",
-    "@tailwindcss/node": "4.3.5",
-    "@typescript-eslint/parser": "8.76.0",
-    "eslint": "10.17.0",
-    "tailwindcss": "4.3.5",
-    "typescript": "6.0.3"
-  }
+/// The toolchain's `package.json`, with the exact pinned versions. The
+/// repository installs it as the `crates/lint/toolchain` workspace, so a
+/// plain `bun install` sets up a trusted runner for tests; elsewhere,
+/// installing it in any directory does the same.
+pub const TOOLCHAIN_PACKAGE_JSON: &str = include_str!("../toolchain/package.json");
+
+/// The toolchain directory inside this repository, installed by the
+/// repository's `bun install`.
+pub fn bundled_toolchain() -> PathBuf {
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/toolchain"))
 }
-"#;
 
 /// No trusted runner is configured.
 pub const LINT_RUNNER_MISSING: &str = "lint_runner_missing";
@@ -108,8 +103,18 @@ impl RunnerConfig {
         self
     }
 
-    fn eslint(&self) -> PathBuf {
-        self.toolchain.join("node_modules/eslint/bin/eslint.js")
+    /// A file inside an installed package, looked up the way Node resolves
+    /// packages: in the toolchain's `node_modules`, then its parents'
+    /// (a workspace install may hoist packages to the repository root).
+    fn module_file(&self, relative: &str) -> Option<PathBuf> {
+        self.toolchain
+            .ancestors()
+            .map(|dir| dir.join("node_modules").join(relative))
+            .find(|candidate| candidate.is_file())
+    }
+
+    fn eslint(&self) -> Option<PathBuf> {
+        self.module_file("eslint/bin/eslint.js")
     }
 
     /// Checks that this runner can be trusted: the runtime exists and the
@@ -123,14 +128,15 @@ impl RunnerConfig {
             ));
         }
         let manifest = self
-            .toolchain
-            .join("node_modules/@shadcn/lint/package.json");
-        let text = std::fs::read_to_string(&manifest).map_err(|_| {
-            format!(
-                "@shadcn/lint is not installed in {}",
-                self.toolchain.display()
-            )
-        })?;
+            .module_file("@shadcn/lint/package.json")
+            .ok_or_else(|| {
+                format!(
+                    "@shadcn/lint is not installed in {}",
+                    self.toolchain.display()
+                )
+            })?;
+        let text = std::fs::read_to_string(&manifest)
+            .map_err(|error| format!("@shadcn/lint's package.json could not be read: {error}"))?;
         let version = serde_json::from_str::<Value>(&text)
             .ok()
             .and_then(|value| value.get("version")?.as_str().map(str::to_owned))
@@ -140,7 +146,7 @@ impl RunnerConfig {
                 "@shadcn/lint {version} is installed, and Delight trusts {SHADCN_LINT_VERSION}"
             ));
         }
-        if !self.eslint().is_file() {
+        if self.eslint().is_none() {
             return Err(format!(
                 "ESLint is not installed in {}",
                 self.toolchain.display()
@@ -438,6 +444,12 @@ fn execute(
 ) -> Result<Output, RunError> {
     let failed =
         |what: &str, error: std::io::Error| (LINT_RUNNER_FAILED, format!("{what}: {error}"));
+    let eslint = runner.eslint().ok_or_else(|| {
+        (
+            LINT_RUNNER_FAILED,
+            String::from("ESLint is no longer installed in the toolchain"),
+        )
+    })?;
     let runs = runner.toolchain.join("runs");
     std::fs::create_dir_all(&runs).map_err(|e| failed("could not prepare the run directory", e))?;
     let dir = tempfile::Builder::new()
@@ -448,7 +460,7 @@ fn execute(
         .map_err(|e| failed("could not write the lint project", e))?;
 
     let mut child = Command::new(&runner.runtime)
-        .arg(runner.eslint())
+        .arg(eslint)
         .args([
             "--format",
             "json",
@@ -740,7 +752,7 @@ mod tests {
         assert!(config.verify().is_ok());
         let pinned: Value = serde_json::from_str(TOOLCHAIN_PACKAGE_JSON).expect("json");
         assert_eq!(
-            pinned["dependencies"]["@shadcn/lint"].as_str(),
+            pinned["devDependencies"]["@shadcn/lint"].as_str(),
             Some(SHADCN_LINT_VERSION)
         );
     }

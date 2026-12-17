@@ -35,26 +35,20 @@ The runner is found from the environment:
 - `DELIGHT_LINT_TOOLCHAIN`: the toolchain directory. Defaults to
   `~/.delight/lint-toolchain`.
 
-To set up the toolchain, write `shadcn::TOOLCHAIN_PACKAGE_JSON` (the exact
-pinned versions) to `package.json` in that directory and install it:
-
-```sh
-mkdir -p ~/.delight/lint-toolchain
-cd ~/.delight/lint-toolchain
-# Save the contents of TOOLCHAIN_PACKAGE_JSON from src/shadcn.rs as package.json, then:
-bun install
-```
+The pinned versions live in `toolchain/package.json`, which is a workspace
+of this repository, so a plain `bun install` at the repository root installs
+the toolchain in `crates/lint/toolchain`. `shadcn::bundled_toolchain()` points
+at it. On another machine, copy that `package.json` into the directory named
+by `DELIGHT_LINT_TOOLCHAIN` and run `bun install` there.
 
 ## Tests
 
 ```sh
+bun install
 cargo test -p delight-lint
 ```
 
 The adapter tests use a stand-in ESLint run by Bun or Node when either is on
-`PATH`. The test against the real toolchain is ignored by default; once the
-toolchain is installed, run it with:
-
-```sh
-cargo test -p delight-lint -- --ignored
-```
+`PATH`. One test runs the real pinned `@shadcn/lint` from
+`crates/lint/toolchain`; it fails with a clear message if `bun install` has
+not been run.
