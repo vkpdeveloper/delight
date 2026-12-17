@@ -27,12 +27,12 @@ export interface Setup {
   events: SyncEvent[];
 }
 
-export function setup(
-  options: {
-    server?: MockSyncServerOptions;
-    client?: Partial<SyncClientOptions>;
-  } = {},
-): Setup {
+export interface SetupOptions {
+  server?: MockSyncServerOptions;
+  client?: Partial<SyncClientOptions>;
+}
+
+export function setup(options: SetupOptions = {}): Setup {
   const server = new MockSyncServer(options.server);
   server.addArtboard(ARTBOARD);
   server.addNode(ARTBOARD, {
@@ -79,9 +79,7 @@ export async function waitFor(
 }
 
 /** Connects and waits until the artboard subscription is live. */
-export async function connectAndWatch(
-  client: SyncClient,
-): Promise<() => void> {
+export async function connectAndWatch(client: SyncClient): Promise<() => void> {
   client.connect();
   const release = client.watch({ kind: "artboard", artboardId: ARTBOARD });
   await waitFor(

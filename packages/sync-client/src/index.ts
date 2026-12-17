@@ -8,8 +8,8 @@
 //   const release = client.watch({ kind: "artboard", artboardId });
 //   const state = useSyncExternalStore(client.subscribe, client.getSnapshot);
 
-export { backoffDelay, type BackoffOptions, DEFAULT_BACKOFF } from "./backoff";
-export { subscriptionKey, SyncClient } from "./client";
+export { type BackoffOptions, backoffDelay, DEFAULT_BACKOFF } from "./backoff";
+export { SyncClient, subscriptionKey } from "./client";
 export type { NodeEdit } from "./mutation";
 export {
   type SyncSocket,
@@ -19,19 +19,19 @@ export {
   webSocketFactory,
 } from "./socket";
 export {
-  changedFields,
   type ConnectionStatus,
+  changedFields,
   type Draft,
   type FieldConflict,
-  fieldKey,
   type FieldValue,
+  fieldKey,
   initialState,
   type LibraryState,
   NODE_FIELDS,
   type NodeField,
   type PendingWrite,
-  readField,
   type RemoteValue,
+  readField,
   type SubscriptionState,
   type SubscriptionStatus,
   type SyncState,

@@ -5,15 +5,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { AMBER_FALCON, JONAS } from "../src/testing";
 import {
-  accepted,
   ARTBOARD,
   ARTBOARD_KEY,
+  accepted,
   connectAndWatch,
   nodeName,
   PLAN_CARD,
+  SUBTITLE,
   setup,
   subscriptionStatus,
-  SUBTITLE,
   TITLE,
   waitFor,
   writesFor,

@@ -14,18 +14,18 @@ import {
   type CurrentRevisions,
   type Expectations,
   isRetryable,
-  newIdBody,
-  newOperationId,
   type Node,
   type NodeId,
+  newIdBody,
+  newOperationId,
   type Op,
   type OperationId,
   OpSchema,
   opScope,
+  PROTOCOL_VERSION,
   type PresenceUpdate,
   PresenceUpdateSchema,
   type ProjectId,
-  PROTOCOL_VERSION,
   type ProtocolError,
   type ServerMessage,
   ServerMessageSchema,
@@ -34,7 +34,7 @@ import {
   type SubscriptionId,
   type WriteRequest,
 } from "@delight/protocol";
-import { backoffDelay, type BackoffOptions, DEFAULT_BACKOFF } from "./backoff";
+import { type BackoffOptions, backoffDelay, DEFAULT_BACKOFF } from "./backoff";
 import { Mutation, type NodeEdit } from "./mutation";
 import {
   type SyncSocket,
@@ -45,8 +45,8 @@ import {
   changedFields,
   type Draft,
   type FieldConflict,
-  fieldKey,
   type FieldValue,
+  fieldKey,
   initialState,
   type NodeField,
   type PendingWrite,
@@ -416,7 +416,7 @@ export class SyncClient {
   /** Sends a conflicted write again over the other actor's value. */
   reapply(operationId: OperationId): boolean {
     const entry = this.findEntry(operationId);
-    if (!entry || entry.status !== "conflict") {
+    if (entry?.status !== "conflict") {
       return false;
     }
     this.batch(() => {
@@ -433,7 +433,7 @@ export class SyncClient {
   /** Drops a conflicted write and keeps the other actor's value. */
   acceptRemote(operationId: OperationId): boolean {
     const entry = this.findEntry(operationId);
-    if (!entry || entry.status !== "conflict") {
+    if (entry?.status !== "conflict") {
       return false;
     }
     this.batch(() => {
@@ -1049,7 +1049,7 @@ export class SyncClient {
   private onPatch(message: MessageOf<"patch">): void {
     const key = this.subscriptionIds.get(message.subscriptionId);
     const sub = this.subscriptionFor(key);
-    if (!sub || sub.status !== "live") {
+    if (sub?.status !== "live") {
       return;
     }
     if (message.seq <= sub.seq) {

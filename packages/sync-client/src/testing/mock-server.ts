@@ -17,18 +17,18 @@ import {
   ClientMessageSchema,
   type CursorTarget,
   type Expectations,
-  newNodeId,
-  newSubscriptionId,
   type Node,
   type NodeId,
+  newNodeId,
+  newSubscriptionId,
   type Op,
   type OperationId,
   OpSchema,
   type Page,
+  PROTOCOL_VERSION,
   type PresenceState,
   type Project,
   type ProjectId,
-  PROTOCOL_VERSION,
   type ProtocolError,
   type ServerMessage,
   type Snapshot,
@@ -503,9 +503,7 @@ export class MockSyncServer {
 
   /** Removes a closed connection. */
   forget(connection: MockConnection): void {
-    this.connections = this.connections.filter(
-      (other) => other !== connection,
-    );
+    this.connections = this.connections.filter((other) => other !== connection);
   }
 
   private handleWrite(
