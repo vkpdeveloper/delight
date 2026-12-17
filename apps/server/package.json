@@ -3,9 +3,11 @@
   "private": true,
   "scripts": {
     "build": "cargo build --release -p delight-server",
-    "dev": "cargo run -p delight-server",
+    "dev": "cargo run -p delight-server -- --dev",
     "test": "cargo test --workspace",
-    "lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings"
+    "lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "smoke": "bash scripts/smoke.sh",
+    "latency": "cargo run --release -p delight-server --example latency --"
   },
   "devDependencies": {
     "@delight/editor": "workspace:*"
