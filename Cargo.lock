@@ -192,6 +192,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-history"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "delight-protocol"
 version = "0.1.0"
 dependencies = [
@@ -225,7 +234,12 @@ dependencies = [
 name = "delight-store"
 version = "0.1.0"
 dependencies = [
+ "delight-protocol",
+ "libc",
  "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
 ]
 
