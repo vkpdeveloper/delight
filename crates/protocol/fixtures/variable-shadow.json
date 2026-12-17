@@ -1,0 +1,36 @@
+{
+  "type": "Variable",
+  "value": {
+    "id": "var_0193f2a4c1d27423",
+    "collectionId": "col_0193f2a4c1d27302",
+    "name": "shadow.sm",
+    "type": "shadow",
+    "tier": "primitive",
+    "values": {
+      "mode_0193f2a4c1d27321": {
+        "kind": "shadow",
+        "value": [
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 3,
+            "spread": 0,
+            "color": "#0000001a",
+            "inset": false
+          },
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 2,
+            "spread": -1,
+            "color": "#0000001a",
+            "inset": false
+          }
+        ]
+      }
+    },
+    "cssName": "--shadow-sm",
+    "description": "",
+    "revision": 1
+  }
+}

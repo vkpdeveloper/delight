@@ -1,0 +1,129 @@
+{
+  "type": "ComponentDefinition",
+  "value": {
+    "id": "cmp_0193f2a4c1d27502",
+    "name": "Button",
+    "description": "Displays a button or a component that looks like a button.",
+    "source": {
+      "registryItem": "@shadcn/button",
+      "foundation": "base-ui",
+      "pinnedVersion": "3.5.0",
+      "localRevision": 1
+    },
+    "properties": [
+      {
+        "name": "label",
+        "type": "string",
+        "defaultValue": "Button",
+        "required": true,
+        "options": [],
+        "description": "Visible text."
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "defaultValue": false,
+        "required": false,
+        "options": [],
+        "description": ""
+      },
+      {
+        "name": "type",
+        "type": "enum",
+        "defaultValue": "button",
+        "required": false,
+        "options": [
+          "button",
+          "submit",
+          "reset"
+        ],
+        "description": "Native button type."
+      }
+    ],
+    "variants": [
+      {
+        "name": "variant",
+        "options": [
+          {
+            "name": "default",
+            "classes": "bg-primary text-primary-foreground hover:bg-primary/90"
+          },
+          {
+            "name": "secondary",
+            "classes": "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+          },
+          {
+            "name": "outline",
+            "classes": "border bg-background hover:bg-accent hover:text-accent-foreground"
+          },
+          {
+            "name": "ghost",
+            "classes": "hover:bg-accent hover:text-accent-foreground"
+          },
+          {
+            "name": "destructive",
+            "classes": "bg-destructive text-white hover:bg-destructive/90"
+          }
+        ],
+        "defaultOption": "default"
+      },
+      {
+        "name": "size",
+        "options": [
+          {
+            "name": "sm",
+            "classes": "h-8 gap-1.5 px-3"
+          },
+          {
+            "name": "default",
+            "classes": "h-9 px-4 py-2"
+          },
+          {
+            "name": "lg",
+            "classes": "h-10 px-6"
+          },
+          {
+            "name": "icon",
+            "classes": "size-9"
+          }
+        ],
+        "defaultOption": "default"
+      }
+    ],
+    "slots": [
+      {
+        "name": "icon",
+        "required": false,
+        "allowedComponents": []
+      }
+    ],
+    "states": [
+      "rest",
+      "hover",
+      "focus-visible",
+      "pressed",
+      "disabled"
+    ],
+    "baseClasses": "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50",
+    "tsx": "import { Button as ButtonPrimitive } from \"@base-ui/react/button\";\nimport { cva, type VariantProps } from \"class-variance-authority\";\nimport { cn } from \"@/lib/utils\";\n\nconst buttonVariants = cva(\n  \"inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50\",\n  {\n    variants: {\n      variant: {\n        default: \"bg-primary text-primary-foreground hover:bg-primary/90\",\n        secondary: \"bg-secondary text-secondary-foreground hover:bg-secondary/80\",\n        outline: \"border bg-background hover:bg-accent hover:text-accent-foreground\",\n        ghost: \"hover:bg-accent hover:text-accent-foreground\",\n        destructive: \"bg-destructive text-white hover:bg-destructive/90\",\n      },\n      size: {\n        sm: \"h-8 gap-1.5 px-3\",\n        default: \"h-9 px-4 py-2\",\n        lg: \"h-10 px-6\",\n        icon: \"size-9\",\n      },\n    },\n    defaultVariants: { variant: \"default\", size: \"default\" },\n  },\n);\n\nexport function Button({ className, variant, size, ...props }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {\n  return <ButtonPrimitive data-slot=\"button\" className={cn(buttonVariants({ variant, size }), className)} {...props} />;\n}\n",
+    "overrideRules": {
+      "allowed": [
+        "width",
+        "widthMode",
+        "md:widthMode"
+      ],
+      "reserved": [
+        "fill",
+        "color",
+        "radius",
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft"
+      ]
+    },
+    "specimenArtboardId": "ab_0193f2a4c1d27203",
+    "protected": true,
+    "revision": 2
+  }
+}

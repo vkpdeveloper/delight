@@ -1,0 +1,47 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "patch",
+    "subscriptionId": "sub_0193f2a4c1d27c01",
+    "seq": 43,
+    "generation": 3,
+    "revision": 14,
+    "changes": [
+      {
+        "type": "nodeUpserted",
+        "node": {
+          "id": "n_0193f2a4c1d27603",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27602",
+          "order": "a0",
+          "kind": "text",
+          "name": "Title",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "content": {
+              "kind": "string",
+              "value": "Current plan"
+            },
+            "textStyle": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27422"
+            },
+            "fontWeight": {
+              "kind": "number",
+              "value": 600,
+              "unit": "none"
+            },
+            "color": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27412"
+            }
+          },
+          "slot": "children",
+          "lastEditedBy": "act_0193f2a4c1d27702",
+          "lastEditedRevision": 11
+        }
+      }
+    ]
+  }
+}

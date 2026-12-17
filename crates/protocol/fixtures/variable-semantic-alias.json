@@ -1,0 +1,23 @@
+{
+  "type": "Variable",
+  "value": {
+    "id": "var_0193f2a4c1d27413",
+    "collectionId": "col_0193f2a4c1d27301",
+    "name": "primary",
+    "type": "color",
+    "tier": "semantic",
+    "values": {
+      "mode_0193f2a4c1d27311": {
+        "kind": "alias",
+        "variableId": "var_0193f2a4c1d27404"
+      },
+      "mode_0193f2a4c1d27312": {
+        "kind": "alias",
+        "variableId": "var_0193f2a4c1d27402"
+      }
+    },
+    "cssName": "--primary",
+    "description": "Main actions and focus.",
+    "revision": 4
+  }
+}

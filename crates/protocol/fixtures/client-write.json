@@ -1,0 +1,45 @@
+{
+  "type": "ClientMessage",
+  "value": {
+    "type": "write",
+    "requestId": "req-7",
+    "request": {
+      "projectId": "prj_0193f2a4c1d27000",
+      "operationId": "op_0193f2a4c1d2e001",
+      "expect": {
+        "generation": 3,
+        "artboards": {
+          "ab_0193f2a4c1d27201": 12
+        }
+      },
+      "ops": [
+        {
+          "op": "insertTsx",
+          "parent": {
+            "artboardId": "ab_0193f2a4c1d27201",
+            "nodeId": "n_0193f2a4c1d27610"
+          },
+          "position": {
+            "kind": "end"
+          },
+          "tsx": "<Card data-name=\"Payment method\" className=\"w-full\">\n  <CardHeader>\n    <CardTitle>Payment method</CardTitle>\n  </CardHeader>\n  <CardContent className=\"flex items-center gap-4 md:gap-6\">\n    <Badge variant=\"secondary\">Visa</Badge>\n    <p className=\"text-sm text-muted-foreground\">Ending in 4242, expires 08/28</p>\n    <Button variant=\"outline\" size=\"sm\" label=\"Update\" />\n  </CardContent>\n</Card>"
+        },
+        {
+          "op": "patchNode",
+          "nodeId": "n_0193f2a4c1d27620",
+          "set": {
+            "md:widthMode": {
+              "kind": "string",
+              "value": "hug"
+            }
+          },
+          "unset": [
+            "width"
+          ]
+        }
+      ],
+      "dryRun": false,
+      "label": "Adding payment method card"
+    }
+  }
+}

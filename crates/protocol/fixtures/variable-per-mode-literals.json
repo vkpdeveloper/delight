@@ -1,0 +1,23 @@
+{
+  "type": "Variable",
+  "value": {
+    "id": "var_0193f2a4c1d27414",
+    "collectionId": "col_0193f2a4c1d27301",
+    "name": "border",
+    "type": "color",
+    "tier": "semantic",
+    "values": {
+      "mode_0193f2a4c1d27311": {
+        "kind": "color",
+        "value": "oklch(0.92 0.004 286.32)"
+      },
+      "mode_0193f2a4c1d27312": {
+        "kind": "color",
+        "value": "oklch(1 0 0 / 10%)"
+      }
+    },
+    "cssName": "--border",
+    "description": "Hairlines and input outlines.",
+    "revision": 3
+  }
+}

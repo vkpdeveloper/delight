@@ -1,0 +1,7 @@
+{
+  "type": "ClientMessage",
+  "value": {
+    "type": "ping",
+    "t": 1797499812345
+  }
+}

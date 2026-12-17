@@ -1,0 +1,19 @@
+{
+  "type": "VariableCollection",
+  "value": {
+    "id": "col_0193f2a4c1d27301",
+    "name": "Color",
+    "modes": [
+      {
+        "id": "mode_0193f2a4c1d27311",
+        "name": "Light"
+      },
+      {
+        "id": "mode_0193f2a4c1d27312",
+        "name": "Dark"
+      }
+    ],
+    "defaultModeId": "mode_0193f2a4c1d27311",
+    "order": "a0"
+  }
+}
