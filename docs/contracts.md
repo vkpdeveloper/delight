@@ -4,13 +4,13 @@ This is the prose companion to the shared contracts: the shapes every part of De
 
 ## 1. Where the contracts live
 
-| Place | What it holds |
-| --- | --- |
+| Place                                               | What it holds                                                                                      |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `crates/protocol` (Rust package `delight-protocol`) | The source of truth: serde types, constants, validation helpers and JSON Schemas (via `schemars`). |
-| `packages/protocol` (`@delight/protocol`) | The TypeScript mirror: zod v4 schemas with inferred types, one file per Rust module. |
-| `crates/protocol/fixtures/*.json` | Golden examples in canonical JSON, checked by both test suites. |
-| `crates/protocol/tests/fixtures.rs` | The Rust side of the fixture check. |
-| This page | Conventions and flows in prose. |
+| `packages/protocol` (`@delight/protocol`)           | The TypeScript mirror: zod v4 schemas with inferred types, one file per Rust module.               |
+| `crates/protocol/fixtures/*.json`                   | Golden examples in canonical JSON, checked by both test suites.                                    |
+| `crates/protocol/tests/fixtures.rs`                 | The Rust side of the fixture check.                                                                |
+| This page                                           | Conventions and flows in prose.                                                                    |
 
 The Rust modules are `ids`, `actor`, `props`, `model`, `library`, `ops`, `write`, `error`, `issues`, `history`, `link`, `sync` and `mcp`. Everything except `sync` and `mcp` is re-exported from the crate root; use `delight_protocol::sync::…` and `delight_protocol::mcp::…` for those two.
 
@@ -47,16 +47,16 @@ A feature PR never edits the contracts itself. It opens a small `contracts: …`
 
 An ID is a prefix, an underscore and 8 to 64 ASCII letters or digits. New IDs are generated from UUID v7, so they sort roughly by creation time. Every ID type has `generate()` and `parse()`, and parsing rejects the wrong prefix.
 
-| Prefix | Names | Prefix | Names |
-| --- | --- | --- | --- |
-| `prj` | project | `ast` | asset |
-| `pg` | page | `cp` | checkpoint |
-| `ab` | artboard | `iss` | issue |
-| `n` | node | `exc` | policy exception |
-| `cmp` | component | `act` | actor |
-| `col` | variable collection | `ses` | agent session |
-| `mode` | mode | `sub` | sync subscription |
-| `var` | variable | | |
+| Prefix | Names               | Prefix | Names             |
+| ------ | ------------------- | ------ | ----------------- |
+| `prj`  | project             | `ast`  | asset             |
+| `pg`   | page                | `cp`   | checkpoint        |
+| `ab`   | artboard            | `iss`  | issue             |
+| `n`    | node                | `exc`  | policy exception  |
+| `cmp`  | component           | `act`  | actor             |
+| `col`  | variable collection | `ses`  | agent session     |
+| `mode` | mode                | `sub`  | sync subscription |
+| `var`  | variable            |        |                   |
 
 `OperationId` is looser: 1 to 128 characters from `[A-Za-z0-9._:-]`. Clients that do not have their own scheme generate `op_<hex>`. An operation ID names one logical write and makes retries safe (section 7).
 
@@ -99,7 +99,14 @@ Every change to a project, from an agent, the editor or the runtime's own jobs, 
   "projectId": "prj_…",
   "operationId": "op_…",
   "expect": { "generation": 3, "artboards": { "ab_…": 12 } },
-  "ops": [ { "op": "insertTsx", "parent": { "artboardId": "ab_…", "nodeId": "n_…" }, "position": { "kind": "end" }, "tsx": "<Button label=\"Save\" />" } ],
+  "ops": [
+    {
+      "op": "insertTsx",
+      "parent": { "artboardId": "ab_…", "nodeId": "n_…" },
+      "position": { "kind": "end" },
+      "tsx": "<Button label=\"Save\" />"
+    }
+  ],
   "dryRun": false,
   "label": "Adding save button"
 }
@@ -118,42 +125,42 @@ Every change to a project, from an agent, the editor or the runtime's own jobs, 
 
 Every interface returns failures as `ProtocolError {code, message, opIndex?, path?, line?, column?, snippet?, nextAction?, current?, retryAfterMs?}`. Codes are stable; messages are for people. `path` points at the offending value, such as `ops[2].set.fill` or an alias chain. `line`, `column` and `snippet` locate a TSX problem. `nextAction` tells an agent what to do next.
 
-| Code | Meaning | Retry |
-| --- | --- | --- |
-| `invalid_request` | The request does not match its schema. | No |
-| `invalid_op` | An op is malformed or contradicts itself. | No |
-| `payload_too_large` | Too many ops, too much TSX or too big a message. | No |
-| `unauthorized` | No valid session or token. | No |
-| `permission_denied` | The actor may not do this (for example `setPolicy` without being a maintainer). | No |
-| `agent_identity_required` | An agent tried to change something before declaring itself in `context`. | No |
-| `not_found` | A named project, page, artboard, node or library entry does not exist. | No |
-| `project_not_open` | The project is not open in the runtime. | No |
-| `locked` | The target artboard or node is locked. | No |
-| `stale_revision` | A revision in `expect` is out of date. `current` has the latest. | No, read again first |
-| `stale_generation` | A checkpoint was restored since the read. | No, read again first |
-| `operation_id_reused` | The operation ID was used for different content. | No |
-| `conflict` | The change collides with another committed change in a way a rebase cannot fix. | No |
-| `invalid_tsx` | The markup is outside the accepted subset (section 12). | No |
-| `unknown_component` | A PascalCase element names no library component. | No |
-| `unknown_class` | A class maps to no registered property or theme token. | No |
-| `unknown_property` | A prop key is not in the registry or not allowed here. | No |
-| `type_mismatch` | A value or token has the wrong kind or variable type. | No |
-| `unit_mismatch` | A number has a unit the property or variable does not take. | No |
-| `token_cycle` | Aliases would form a cycle. | No |
-| `unresolved_alias` | An alias points at nothing in some mode. | No |
-| `referenced_by_others` | A variable, component or asset is still used and needs a replacement. | No |
-| `migration_required` | A component change breaks existing instances and needs a migration. | No |
-| `policy_blocked` | Strict enforcement found a blocking issue. | No |
-| `rate_limited` | Too many requests; wait `retryAfterMs`. | Yes |
-| `queue_full` | The project's write queue is full. | Yes |
-| `render_unavailable` | No renderer could run the requested check. | Yes |
-| `lint_unavailable` | The lint runner could not run. | Yes |
-| `unsupported_format` | A file or export format the runtime cannot handle. | No |
-| `newer_format` | The file was written by a newer Delight. | No |
-| `integrity_failed` | A file failed its integrity check. | No |
-| `disk_full` | No space to save. | No |
-| `io` | Another file system error. | No |
-| `internal` | A bug in Delight. | No |
+| Code                      | Meaning                                                                         | Retry                |
+| ------------------------- | ------------------------------------------------------------------------------- | -------------------- |
+| `invalid_request`         | The request does not match its schema.                                          | No                   |
+| `invalid_op`              | An op is malformed or contradicts itself.                                       | No                   |
+| `payload_too_large`       | Too many ops, too much TSX or too big a message.                                | No                   |
+| `unauthorized`            | No valid session or token.                                                      | No                   |
+| `permission_denied`       | The actor may not do this (for example `setPolicy` without being a maintainer). | No                   |
+| `agent_identity_required` | An agent tried to change something before declaring itself in `context`.        | No                   |
+| `not_found`               | A named project, page, artboard, node or library entry does not exist.          | No                   |
+| `project_not_open`        | The project is not open in the runtime.                                         | No                   |
+| `locked`                  | The target artboard or node is locked.                                          | No                   |
+| `stale_revision`          | A revision in `expect` is out of date. `current` has the latest.                | No, read again first |
+| `stale_generation`        | A checkpoint was restored since the read.                                       | No, read again first |
+| `operation_id_reused`     | The operation ID was used for different content.                                | No                   |
+| `conflict`                | The change collides with another committed change in a way a rebase cannot fix. | No                   |
+| `invalid_tsx`             | The markup is outside the accepted subset (section 12).                         | No                   |
+| `unknown_component`       | A PascalCase element names no library component.                                | No                   |
+| `unknown_class`           | A class maps to no registered property or theme token.                          | No                   |
+| `unknown_property`        | A prop key is not in the registry or not allowed here.                          | No                   |
+| `type_mismatch`           | A value or token has the wrong kind or variable type.                           | No                   |
+| `unit_mismatch`           | A number has a unit the property or variable does not take.                     | No                   |
+| `token_cycle`             | Aliases would form a cycle.                                                     | No                   |
+| `unresolved_alias`        | An alias points at nothing in some mode.                                        | No                   |
+| `referenced_by_others`    | A variable, component or asset is still used and needs a replacement.           | No                   |
+| `migration_required`      | A component change breaks existing instances and needs a migration.             | No                   |
+| `policy_blocked`          | Strict enforcement found a blocking issue.                                      | No                   |
+| `rate_limited`            | Too many requests; wait `retryAfterMs`.                                         | Yes                  |
+| `queue_full`              | The project's write queue is full.                                              | Yes                  |
+| `render_unavailable`      | No renderer could run the requested check.                                      | Yes                  |
+| `lint_unavailable`        | The lint runner could not run.                                                  | Yes                  |
+| `unsupported_format`      | A file or export format the runtime cannot handle.                              | No                   |
+| `newer_format`            | The file was written by a newer Delight.                                        | No                   |
+| `integrity_failed`        | A file failed its integrity check.                                              | No                   |
+| `disk_full`               | No space to save.                                                               | No                   |
+| `io`                      | Another file system error.                                                      | No                   |
+| `internal`                | A bug in Delight.                                                               | No                   |
 
 `ErrorCode::is_retryable()` is true for exactly the four codes marked Yes.
 
@@ -189,23 +196,23 @@ The editor talks to the runtime over one WebSocket per tab at `/ws`. Each text f
 
 The runtime serves 15 tools, in this order. Each takes `<Tool>Input` and returns `<Tool>Output` from the `mcp` module (`write` uses `WriteRequest` and `WriteResult`). `tools()` builds their descriptors with JSON Schemas, and `SERVER_INSTRUCTIONS` goes in the `initialize` result.
 
-| Tool | Changes the project | What it does |
-| --- | --- | --- |
-| `context` | No | Call first. Declares the agent's model and reasoning effort; returns pages and artboards with revisions, enforcement and rules, modes, useful components and a link. |
-| `project` | Yes | List, open, create, rename, duplicate, export a copy of or close a project. |
-| `selection` | No | What people have selected and shared, or the exact target of a design link. |
-| `find` | No | Search pages, artboards, layer names, text, components and variables, with links. |
-| `read` | No | Read a bounded subtree as TSX with `data-id`, as node records, or as an outline, with the revisions to write against. |
-| `canvas` | Yes | The page and artboard outline, or page and artboard ops as one batch. |
-| `write` | Yes | Apply an atomic batch of ops (section 7). |
-| `tokens` | Yes | Variables, collections and modes: list, get, resolve alias chains per mode, usages, and token ops. |
-| `components` | Yes | Library components: summaries, definitions, usages, and component ops. |
-| `assets` | Yes | Images and fonts: list, get, upload (deduplicated by hash), rename or delete. |
-| `inspect` | No | Render at given widths, modes and states: screenshots, layout, overflow, contrast, accessibility. An unavailable renderer reports `unavailable`. |
-| `lint` | Yes | Run checks, list findings, apply a suggested fix or record an exception with a reason. |
-| `history` | Yes | The attributed activity log, and undo or redo of the caller's own writes. |
-| `checkpoint` | Yes | Save, list, compare, plan and perform a restore, recover one artboard, or delete a checkpoint. |
-| `export` | No | Export TSX, React and Tailwind, the design system, PNGs or a `.delight` copy, with open issues. |
+| Tool         | Changes the project | What it does                                                                                                                                                         |
+| ------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `context`    | No                  | Call first. Declares the agent's model and reasoning effort; returns pages and artboards with revisions, enforcement and rules, modes, useful components and a link. |
+| `project`    | Yes                 | List, open, create, rename, duplicate, export a copy of or close a project.                                                                                          |
+| `selection`  | No                  | What people have selected and shared, or the exact target of a design link.                                                                                          |
+| `find`       | No                  | Search pages, artboards, layer names, text, components and variables, with links.                                                                                    |
+| `read`       | No                  | Read a bounded subtree as TSX with `data-id`, as node records, or as an outline, with the revisions to write against.                                                |
+| `canvas`     | Yes                 | The page and artboard outline, or page and artboard ops as one batch.                                                                                                |
+| `write`      | Yes                 | Apply an atomic batch of ops (section 7).                                                                                                                            |
+| `tokens`     | Yes                 | Variables, collections and modes: list, get, resolve alias chains per mode, usages, and token ops.                                                                   |
+| `components` | Yes                 | Library components: summaries, definitions, usages, and component ops.                                                                                               |
+| `assets`     | Yes                 | Images and fonts: list, get, upload (deduplicated by hash), rename or delete.                                                                                        |
+| `inspect`    | No                  | Render at given widths, modes and states: screenshots, layout, overflow, contrast, accessibility. An unavailable renderer reports `unavailable`.                     |
+| `lint`       | Yes                 | Run checks, list findings, apply a suggested fix or record an exception with a reason.                                                                               |
+| `history`    | Yes                 | The attributed activity log, and undo or redo of the caller's own writes.                                                                                            |
+| `checkpoint` | Yes                 | Save, list, compare, plan and perform a restore, recover one artboard, or delete a checkpoint.                                                                       |
+| `export`     | No                  | Export TSX, React and Tailwind, the design system, PNGs or a `.delight` copy, with open issues.                                                                      |
 
 `TOOL_NAMES` lists them as `project`, `context`, `selection`, `find`, `read`, `canvas`, `write`, `tokens`, `components`, `assets`, `inspect`, `lint`, `history`, `checkpoint`, `export`; the table above puts `context` first because agents should call it first. Tool inputs with several actions are tagged by `action`.
 
@@ -242,8 +249,13 @@ Example, as `read` returns it:
   <CardHeader data-id="n_0193f2a4c1d27602">
     <CardTitle data-id="n_0193f2a4c1d27603">Current plan</CardTitle>
   </CardHeader>
-  <Button data-id="n_0193f2a4c1d27620" variant="default" size="lg" label="Upgrade plan" />
-</Card>
+  <Button
+    data-id="n_0193f2a4c1d27620"
+    variant="default"
+    size="lg"
+    label="Upgrade plan"
+  />
+</Card>;
 ```
 
 ## 13. Issues, policy, history and links

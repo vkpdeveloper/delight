@@ -25,16 +25,9 @@
     "replayed": false,
     "link": "/p/prj_0193f2a4c1d27000",
     "dryRun": {
-      "affectedDefinitions": [
-        "cmp_0193f2a4c1d27504"
-      ],
-      "affectedVariables": [
-        "var_0193f2a4c1d27413"
-      ],
-      "affectedArtboards": [
-        "ab_0193f2a4c1d27201",
-        "ab_0193f2a4c1d27202"
-      ],
+      "affectedDefinitions": ["cmp_0193f2a4c1d27504"],
+      "affectedVariables": ["var_0193f2a4c1d27413"],
+      "affectedArtboards": ["ab_0193f2a4c1d27201", "ab_0193f2a4c1d27202"],
       "affectedInstances": 37,
       "likelyConflicts": [
         {
