@@ -374,6 +374,14 @@ fn agent_walkthrough_on_atom() {
             .is_some_and(|tsx| tsx.contains("Pro plan"))
     );
     assert!(!exported.manifest.unverified.is_empty());
+    let plan = exported
+        .manifest
+        .node_refs
+        .iter()
+        .find(|reference| reference.node_id.as_str() == inserted)
+        .expect("a source position for the inserted node");
+    assert_eq!(plan.file, exported.files[0].path);
+    assert!(plan.line >= 1 && plan.column >= 1);
 }
 
 #[test]

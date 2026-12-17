@@ -5,10 +5,10 @@ use super::{Handled, McpTools, answer, modes_label};
 use crate::backend::{Availability, Backend};
 use crate::util::{error, invalid_request, missing, not_found, sha256_hex};
 use delight_protocol::mcp::{
-    ExportFile, ExportInput, ExportKind, ExportManifest, ExportOutput, InspectInput, InspectOutput,
-    RenderResult,
+    ExportFile, ExportInput, ExportKind, ExportManifest, ExportNodeRef, ExportOutput, InspectInput,
+    InspectOutput, RenderResult,
 };
-use delight_protocol::{CheckNotRun, CheckStatus, ErrorCode, IssueStatus, ProtocolError};
+use delight_protocol::{CheckNotRun, CheckStatus, ErrorCode, IssueStatus, Node, ProtocolError};
 use std::collections::BTreeSet;
 
 /// The most renders one `inspect` call asks for.
@@ -217,6 +217,8 @@ impl<B: Backend> McpTools<B> {
                 return Err(error);
             }
         };
+        let path = format!("{}.tsx", file_name(&artboard.name));
+        let node_refs = node_refs(&tsx, &path, &nodes);
         let mut unverified = vec!["visual: render_unavailable".to_owned()];
         if !input.modes.is_empty() || !input.widths.is_empty() {
             unverified.push("widths and modes only apply to PNG exports".into());
@@ -224,7 +226,7 @@ impl<B: Backend> McpTools<B> {
         Ok(ExportOutput {
             checkpoint_id: None,
             files: vec![ExportFile {
-                path: format!("{}.tsx", file_name(&artboard.name)),
+                path,
                 bytes: tsx.len() as u64,
                 sha256: sha256_hex(tsx.as_bytes()),
                 url: None,
@@ -236,6 +238,7 @@ impl<B: Backend> McpTools<B> {
                 missing_fonts: Vec::new(),
                 unverified,
                 lossy: Vec::new(),
+                node_refs,
             },
             open_issues: Vec::new(),
         })
@@ -248,4 +251,38 @@ fn widths_label(widths: &[f64]) -> String {
         .map(|width| width.to_string())
         .collect::<Vec<_>>()
         .join(" and ")
+}
+
+/// Where each printed node's opening tag sits in `tsx`, found by its
+/// `data-id` attribute.
+fn node_refs(tsx: &str, file: &str, nodes: &[Node]) -> Vec<ExportNodeRef> {
+    nodes
+        .iter()
+        .filter_map(|node| {
+            let marker = format!("data-id=\"{}\"", node.id);
+            let at = tsx.find(&marker)?;
+            let open = tsx[..at].rfind('<')?;
+            let element: String = tsx[open + 1..]
+                .chars()
+                .take_while(|c| !c.is_whitespace() && *c != '>' && *c != '/')
+                .collect();
+            let before = &tsx[..open];
+            let line = before.matches('\n').count() + 1;
+            let column = before
+                .rfind('\n')
+                .map_or(before.chars().count(), |newline| {
+                    before[newline + 1..].chars().count()
+                })
+                + 1;
+            Some(ExportNodeRef {
+                node_id: node.id.clone(),
+                name: node.name.clone(),
+                kind: node.kind,
+                file: file.to_owned(),
+                line: line as u32,
+                column: column as u32,
+                element,
+            })
+        })
+        .collect()
 }
