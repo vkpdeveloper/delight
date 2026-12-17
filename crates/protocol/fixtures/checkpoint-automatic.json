@@ -1,0 +1,21 @@
+{
+  "type": "Checkpoint",
+  "value": {
+    "id": "cp_0193f2a4c1d27902",
+    "name": "Before restore of Billing v2 review",
+    "note": "",
+    "author": {
+      "id": "act_0193f2a4c1d27704",
+      "kind": "system",
+      "displayName": "Delight",
+      "color": "#8b8d98"
+    },
+    "createdAt": "2026-12-17T08:31:05Z",
+    "generation": 3,
+    "documentRevision": 43,
+    "libraryRevision": 18,
+    "changedArtboards": [],
+    "automatic": true,
+    "bytes": 0
+  }
+}

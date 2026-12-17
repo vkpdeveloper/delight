@@ -1,0 +1,19 @@
+{
+  "type": "Actor",
+  "value": {
+    "id": "act_0193f2a4c1d27701",
+    "kind": "agent",
+    "displayName": "Amber Fox",
+    "color": "#e5484d",
+    "agent": {
+      "sessionId": "ses_0193f2a4c1d27801",
+      "client": {
+        "name": "codex-mcp-client",
+        "version": "0.98.0"
+      },
+      "clientKind": "codex",
+      "model": "gpt-6.3-astra",
+      "reasoningEffort": "high"
+    }
+  }
+}

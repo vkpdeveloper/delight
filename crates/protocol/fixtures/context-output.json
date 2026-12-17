@@ -1,0 +1,168 @@
+{
+  "type": "ContextOutput",
+  "value": {
+    "project": {
+      "id": "prj_0193f2a4c1d27000",
+      "name": "Acme Billing",
+      "formatVersion": 1,
+      "generation": 3,
+      "documentRevision": 42,
+      "libraryRevision": 17,
+      "createdAt": "2026-12-10T09:00:00Z",
+      "updatedAt": "2026-12-17T08:30:12Z"
+    },
+    "actor": {
+      "id": "act_0193f2a4c1d27701",
+      "kind": "agent",
+      "displayName": "Amber Fox",
+      "color": "#e5484d",
+      "agent": {
+        "sessionId": "ses_0193f2a4c1d27801",
+        "client": {
+          "name": "codex-mcp-client",
+          "version": "0.98.0"
+        },
+        "clientKind": "codex",
+        "model": "gpt-6.3-astra",
+        "reasoningEffort": "high"
+      }
+    },
+    "pages": [
+      {
+        "page": {
+          "id": "pg_0193f2a4c1d27101",
+          "name": "Settings",
+          "order": "a0"
+        },
+        "artboards": [
+          {
+            "id": "ab_0193f2a4c1d27201",
+            "name": "Billing settings / Desktop",
+            "width": 1280,
+            "height": 960,
+            "revision": 13,
+            "modes": {
+              "col_0193f2a4c1d27301": "mode_0193f2a4c1d27311"
+            }
+          },
+          {
+            "id": "ab_0193f2a4c1d27202",
+            "name": "Billing settings / Mobile",
+            "width": 375,
+            "height": 812,
+            "revision": 9,
+            "modes": {
+              "col_0193f2a4c1d27301": "mode_0193f2a4c1d27312",
+              "col_0193f2a4c1d27303": "mode_0193f2a4c1d27332"
+            }
+          }
+        ]
+      },
+      {
+        "page": {
+          "id": "pg_0193f2a4c1d27102",
+          "name": "Components",
+          "order": "a1"
+        },
+        "artboards": []
+      }
+    ],
+    "enforcement": "guided",
+    "rules": [
+      {
+        "rule": "valid-structure",
+        "level": "blocking",
+        "allow": []
+      },
+      {
+        "rule": "no-restyle",
+        "level": "warning",
+        "allow": []
+      },
+      {
+        "rule": "no-raw-colors",
+        "level": "warning",
+        "allow": []
+      },
+      {
+        "rule": "no-arbitrary-values",
+        "level": "warning",
+        "allow": [
+          "w-full",
+          "max-w-screen-lg"
+        ]
+      },
+      {
+        "rule": "prefer-library-component",
+        "level": "suggestion",
+        "allow": []
+      },
+      {
+        "rule": "target-size",
+        "level": "off",
+        "allow": []
+      }
+    ],
+    "collections": [
+      {
+        "id": "col_0193f2a4c1d27301",
+        "name": "Color",
+        "modes": [
+          {
+            "id": "mode_0193f2a4c1d27311",
+            "name": "Light"
+          },
+          {
+            "id": "mode_0193f2a4c1d27312",
+            "name": "Dark"
+          }
+        ],
+        "defaultModeId": "mode_0193f2a4c1d27311",
+        "order": "a0"
+      },
+      {
+        "id": "col_0193f2a4c1d27303",
+        "name": "Shape",
+        "modes": [
+          {
+            "id": "mode_0193f2a4c1d27331",
+            "name": "Default"
+          },
+          {
+            "id": "mode_0193f2a4c1d27332",
+            "name": "Compact"
+          }
+        ],
+        "defaultModeId": "mode_0193f2a4c1d27331",
+        "order": "a2"
+      }
+    ],
+    "components": [
+      {
+        "id": "cmp_0193f2a4c1d27502",
+        "name": "Button",
+        "description": "Displays a button or a component that looks like a button.",
+        "variants": [
+          "variant: default | secondary | outline | ghost | destructive",
+          "size: sm | default | lg | icon"
+        ],
+        "properties": [
+          "label: string",
+          "disabled: boolean",
+          "type: button | submit | reset"
+        ],
+        "instanceCount": 37
+      },
+      {
+        "id": "cmp_0193f2a4c1d27501",
+        "name": "Card",
+        "description": "",
+        "variants": [],
+        "properties": [],
+        "instanceCount": 12
+      }
+    ],
+    "link": "/p/prj_0193f2a4c1d27000?page=pg_0193f2a4c1d27101",
+    "nextCursor": "components:2"
+  }
+}

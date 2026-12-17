@@ -1,0 +1,9 @@
+{
+  "type": "ProtocolError",
+  "value": {
+    "code": "rate_limited",
+    "message": "Too many writes from this session.",
+    "nextAction": "Wait and retry the same request.",
+    "retryAfterMs": 1500
+  }
+}

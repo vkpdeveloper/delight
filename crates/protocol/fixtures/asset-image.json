@@ -1,0 +1,14 @@
+{
+  "type": "Asset",
+  "value": {
+    "id": "ast_0193f2a4c1d27d01",
+    "name": "acme-logo.png",
+    "kind": "image",
+    "mime": "image/png",
+    "sha256": "3f8a2c9d1e4b7a6c5d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c",
+    "bytes": 18432,
+    "width": 256,
+    "height": 64,
+    "license": "redistributable"
+  }
+}

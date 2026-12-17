@@ -1,0 +1,17 @@
+{
+  "type": "LintInput",
+  "value": {
+    "action": "recordException",
+    "projectId": "prj_0193f2a4c1d27000",
+    "artboardId": "ab_0193f2a4c1d27201",
+    "filter": {},
+    "issueId": "iss_0193f2a4c1d27a01",
+    "reason": "Brand green is approved for the paid badge until the success token ships.",
+    "operationId": "op_0193f2a4c1d2e005",
+    "expect": {
+      "generation": 3,
+      "artboards": {},
+      "library": 17
+    }
+  }
+}

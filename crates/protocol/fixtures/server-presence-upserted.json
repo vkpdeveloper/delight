@@ -1,0 +1,38 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "presenceUpserted",
+    "projectId": "prj_0193f2a4c1d27000",
+    "state": {
+      "actor": {
+        "id": "act_0193f2a4c1d27703",
+        "kind": "agent",
+        "displayName": "Jade Heron",
+        "color": "#46a758",
+        "agent": {
+          "sessionId": "ses_0193f2a4c1d27802",
+          "client": {
+            "name": "claude-code",
+            "version": "2.3.1"
+          },
+          "clientKind": "claudeCode",
+          "model": "claude-sonnet-4-5",
+          "reasoningEffort": "medium"
+        }
+      },
+      "pageId": "pg_0193f2a4c1d27101",
+      "artboardId": "ab_0193f2a4c1d27202",
+      "cursor": {
+        "kind": "node",
+        "artboardId": "ab_0193f2a4c1d27202",
+        "nodeId": "n_0193f2a4c1d27633"
+      },
+      "selection": [
+        "n_0193f2a4c1d27633"
+      ],
+      "activity": "inspecting",
+      "label": "Checking contrast in Dark",
+      "updatedAt": "2026-12-17T08:31:05Z"
+    }
+  }
+}

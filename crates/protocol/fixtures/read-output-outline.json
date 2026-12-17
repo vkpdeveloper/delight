@@ -1,0 +1,35 @@
+{
+  "type": "ReadOutput",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "nodes": [],
+    "outline": [
+      {
+        "id": "pg_0193f2a4c1d27101",
+        "kind": "page",
+        "name": "Settings",
+        "depth": 0,
+        "childCount": 2
+      },
+      {
+        "id": "ab_0193f2a4c1d27201",
+        "kind": "artboard",
+        "name": "Billing settings / Desktop",
+        "depth": 1,
+        "childCount": 2
+      },
+      {
+        "id": "n_0193f2a4c1d27601",
+        "kind": "instance",
+        "name": "Plan",
+        "depth": 2,
+        "childCount": 2
+      }
+    ],
+    "truncated": false,
+    "nextCursor": "outline:3"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "ContextInput",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "agent": {
+      "model": "gpt-6.3-astra",
+      "reasoningEffort": "high",
+      "clientKind": "codex"
+    },
+    "pageId": "pg_0193f2a4c1d27101"
+  }
+}
