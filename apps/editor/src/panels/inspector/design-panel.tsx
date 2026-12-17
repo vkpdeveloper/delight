@@ -193,17 +193,17 @@ function SizingRow() {
   const [height, setHeight] = useState<Sizing>("hug");
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Select
+      <Select<Sizing>
         label="Width sizing"
         value={width}
         options={SIZING}
-        onValueChange={setWidth}
+        onValueChange={(next) => setWidth(next)}
       />
-      <Select
+      <Select<Sizing>
         label="Height sizing"
         value={height}
         options={SIZING}
-        onValueChange={setHeight}
+        onValueChange={(next) => setHeight(next)}
       />
     </div>
   );
@@ -273,18 +273,19 @@ const FONT_WEIGHTS = [
   { value: "600", label: "Semibold" },
 ] as const;
 
+type FontWeight = (typeof FONT_WEIGHTS)[number]["value"];
+
 function TextSection() {
-  const [weight, setWeight] =
-    useState<(typeof FONT_WEIGHTS)[number]["value"]>("500");
+  const [weight, setWeight] = useState<FontWeight>("500");
   return (
     <Section title="Text">
       <TokenChip token="heading-sm" value="Inter 16 / 24" />
       <div className="grid grid-cols-2 gap-2">
-        <Select
+        <Select<FontWeight>
           label="Font weight"
           value={weight}
           options={FONT_WEIGHTS}
-          onValueChange={setWeight}
+          onValueChange={(next) => setWeight(next)}
         />
         <Field
           label="Font size"

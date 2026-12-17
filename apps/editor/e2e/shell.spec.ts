@@ -76,13 +76,13 @@ test("the agent pane keeps selection and zoom while it is resized", async ({
   );
   await expect(zoom).toHaveAttribute("aria-label", label ?? "");
 
-  await page.getByRole("button", { name: "Layers" }).click();
+  await page.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(
-    page.getByRole("complementary", { name: "Layers" }),
+    page.getByRole("complementary", { name: "Layers", exact: true }),
   ).not.toHaveAttribute("inert");
-  await page.getByRole("button", { name: "Inspector" }).click();
+  await page.getByRole("button", { name: "Inspector", exact: true }).click();
   await expect(
-    page.getByRole("complementary", { name: "Layers" }),
+    page.getByRole("complementary", { name: "Layers", exact: true }),
   ).toHaveAttribute("inert");
 });
 

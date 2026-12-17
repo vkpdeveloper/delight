@@ -238,7 +238,7 @@ function LayerTree() {
             className={cn(
               "group/row flex h-7.5 cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               isSelected && "bg-iris-soft text-iris hover:bg-iris-soft",
-              node.hidden && "text-faint",
+              node.hidden && "text-muted-foreground",
             )}
           >
             <span

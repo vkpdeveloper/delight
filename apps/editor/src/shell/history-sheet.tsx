@@ -68,7 +68,7 @@ export function HistorySheet() {
                     <p className="mt-1 text-xs">{checkpoint.note}</p>
                   ) : null}
                   <div className="mt-2 flex items-center gap-1">
-                    <span className="mr-auto text-2xs text-faint">
+                    <span className="mr-auto text-2xs text-muted-foreground">
                       {checkpoint.changedArtboards === 1
                         ? "1 artboard changed"
                         : `${checkpoint.changedArtboards} artboards changed`}

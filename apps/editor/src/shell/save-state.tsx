@@ -16,7 +16,7 @@ export function SaveState({ className }: { className?: string }) {
       className={cn("flex shrink-0 items-center gap-1 text-xs", className)}
     >
       {save.status === "saved" ? (
-        <span className="text-faint">Saved</span>
+        <span className="text-muted-foreground">Saved</span>
       ) : null}
       {save.status === "saving" ? (
         <span className="text-muted-foreground">Saving…</span>

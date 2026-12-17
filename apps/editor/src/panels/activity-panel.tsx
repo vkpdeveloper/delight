@@ -103,7 +103,7 @@ function AgentGroup({
                   </span>
                 ) : null}
               </span>
-              <span className="shrink-0 text-2xs text-faint tabular-nums">
+              <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                 {formatTime(entry.at)}
               </span>
             </>

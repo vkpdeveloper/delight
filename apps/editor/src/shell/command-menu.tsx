@@ -183,7 +183,7 @@ function CommandMenuContent() {
               items={group.items}
               className="pb-1"
             >
-              <Autocomplete.GroupLabel className="px-2 pt-1.5 pb-1 font-medium text-2xs text-faint">
+              <Autocomplete.GroupLabel className="px-2 pt-1.5 pb-1 font-medium text-2xs text-muted-foreground">
                 {group.value}
               </Autocomplete.GroupLabel>
               <Autocomplete.Collection>

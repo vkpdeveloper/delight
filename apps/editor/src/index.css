@@ -303,6 +303,8 @@
 /*
  * Reduced motion: honoured from the system setting and from the editor's own
  * preference. Fades become instant and the working dots hold still.
+ * These rules sit outside any cascade layer, so they win over Tailwind's
+ * utilities (which live in a layer) without needing !important.
  */
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -316,10 +318,10 @@
   *,
   ::before,
   ::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
   }
 }
 
@@ -338,10 +340,10 @@ html[data-motion="reduced"] {
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] ::before,
 html[data-motion="reduced"] ::after {
-  transition-duration: 0.01ms !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  scroll-behavior: auto !important;
+  transition-duration: 0.01ms;
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  scroll-behavior: auto;
 }
 
 /* Thin, quiet scrollbars inside panels. */
@@ -402,7 +404,7 @@ html[data-motion="reduced"] ::after {
 }
 
 html[data-agent-motion="off"] [data-agent-overlay] {
-  transition: none !important;
+  transition: none;
 }
 
 @keyframes toast-in {

@@ -89,8 +89,11 @@ export function Avatar({ collaborator, size = "md", className }: AvatarProps) {
   const slot = collaborator.colorSlot ?? 1;
   return (
     <span
+      // Initials are drawn as decoration, so the visible label of any button
+      // holding an avatar is the person's name, as screen readers hear it.
+      data-initials={initials(collaborator.name)}
       className={cn(
-        "relative inline-flex shrink-0 select-none items-center justify-center font-semibold",
+        "relative inline-flex shrink-0 select-none items-center justify-center font-semibold before:content-[attr(data-initials)]",
         size === "md" ? "size-6 text-2xs" : "size-5 text-[10px]",
         agent
           ? cn("rounded-md text-agent-foreground", AGENT_BG[slot])
@@ -98,7 +101,6 @@ export function Avatar({ collaborator, size = "md", className }: AvatarProps) {
         className,
       )}
     >
-      <span aria-hidden="true">{initials(collaborator.name)}</span>
       <span className="sr-only">{collaborator.name}</span>
       {agent && isWorking(collaborator) ? (
         <span

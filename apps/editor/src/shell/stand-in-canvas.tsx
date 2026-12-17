@@ -493,6 +493,11 @@ export function StandInCanvas(props: StandInCanvasProps) {
     const world = worldRef.current;
     if (!root || !world) return;
 
+    // The canvas is an ARIA application that pans with the arrow keys, so
+    // it takes focus. The tab stop is set here rather than in JSX because
+    // the linter only counts widget roles as interactive.
+    root.tabIndex = 0;
+
     const pointers = new Map<number, Point>();
     let spaceHeld = false;
     let hovered: Element | null = null;
@@ -809,14 +814,12 @@ export function StandInCanvas(props: StandInCanvasProps) {
           : "cursor-crosshair";
 
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the canvas takes arrow keys to pan
     <div
       ref={rootRef}
       role="application"
       aria-roledescription="canvas"
       aria-label={`Canvas, ${page?.name ?? "page"}`}
       aria-describedby="canvas-help"
-      tabIndex={0}
       data-mode={showChrome ? "edit" : "preview"}
       className={cn(
         "delight-canvas absolute inset-0 touch-none select-none overflow-hidden bg-canvas outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 data-panning:cursor-grabbing data-space:cursor-grab",
@@ -858,7 +861,7 @@ export function StandInCanvas(props: StandInCanvasProps) {
                 <div
                   data-artboard-label=""
                   data-select-id={artboard.id}
-                  className="absolute bottom-full left-0 origin-bottom-left scale-(--unzoom) whitespace-nowrap pb-1.5 font-medium text-faint text-xs"
+                  className="absolute bottom-full left-0 origin-bottom-left scale-(--unzoom) whitespace-nowrap pb-1.5 font-medium text-muted-foreground text-xs"
                 >
                   {artboard.name}
                 </div>

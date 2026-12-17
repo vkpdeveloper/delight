@@ -1,4 +1,11 @@
-import { useMemo, useSyncExternalStore } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
@@ -7,9 +14,8 @@ import {
   sheetVisibleHeight,
 } from "@/shell/bottom-sheet";
 import type { CanvasInsets } from "@/shell/canvas-contract";
-import { CommandMenu } from "@/shell/command-menu";
 import { useEditor, useEditorState } from "@/shell/context";
-import { HistorySheet } from "@/shell/history-sheet";
+import type { EditorState } from "@/shell/editor-store";
 import { type ShellLayout, useShellLayout } from "@/shell/layout";
 import { LeftIsland } from "@/shell/left-island";
 import {
@@ -20,9 +26,39 @@ import {
 } from "@/shell/overlays";
 import { PaneBar } from "@/shell/pane-bar";
 import { RightIsland } from "@/shell/right-island";
-import { ShortcutsDialog } from "@/shell/shortcuts-dialog";
 import { StandInCanvas } from "@/shell/stand-in-canvas";
 import { ToolDock } from "@/shell/tool-dock";
+
+// Dialogs load the first time they open, which keeps the first load light.
+const CommandMenu = lazy(() =>
+  import("@/shell/command-menu").then((m) => ({ default: m.CommandMenu })),
+);
+const ShortcutsDialog = lazy(() =>
+  import("@/shell/shortcuts-dialog").then((m) => ({
+    default: m.ShortcutsDialog,
+  })),
+);
+const HistorySheet = lazy(() =>
+  import("@/shell/history-sheet").then((m) => ({ default: m.HistorySheet })),
+);
+
+/**
+ * Renders a dialog once it has first opened and keeps it mounted after,
+ * so its closing animation still plays.
+ */
+function OnceOpened({
+  open,
+  children,
+}: {
+  open: (state: EditorState) => boolean;
+  children: ReactNode;
+}) {
+  const isOpen = useEditorState(open);
+  const [opened, setOpened] = useState(isOpen);
+  if (isOpen && !opened) setOpened(true);
+  if (!opened && !isOpen) return null;
+  return <Suspense fallback={null}>{children}</Suspense>;
+}
 
 /** Gap between the window edge and floating chrome. */
 const EDGE = 8;
@@ -146,9 +182,15 @@ export function EditorShell() {
           right={insets.right}
         />
         <PresentHint />
-        <CommandMenu />
-        <ShortcutsDialog />
-        <HistorySheet />
+        <OnceOpened open={(s) => s.commandOpen}>
+          <CommandMenu />
+        </OnceOpened>
+        <OnceOpened open={(s) => s.shortcutsOpen}>
+          <ShortcutsDialog />
+        </OnceOpened>
+        <OnceOpened open={(s) => s.historyOpen}>
+          <HistorySheet />
+        </OnceOpened>
       </div>
     </TooltipProvider>
   );

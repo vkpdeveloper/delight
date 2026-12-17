@@ -78,7 +78,7 @@ export function ShortcutsDialog() {
             >
               <h3
                 id={`keys-${section.title}`}
-                className="mb-1.5 font-medium text-2xs text-faint"
+                className="mb-1.5 font-medium text-2xs text-muted-foreground"
               >
                 {section.title}
               </h3>

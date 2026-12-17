@@ -39,22 +39,27 @@ export function AgentTag({
     <div
       data-agent-overlay=""
       className={cn(
-        "pointer-events-none absolute right-0 bottom-full origin-bottom-right pb-1.5",
+        "pointer-events-none absolute right-0 bottom-full origin-bottom-right pb-1",
         unscale,
       )}
     >
+      {/* The button is 24px tall so it stays easy to hit; the pill inside is 20px. */}
       <button
         type="button"
         onClick={onClick}
         onPointerDown={(event) => event.stopPropagation()}
         aria-label={`${agent.name}, ${state}. Follow`}
-        className={cn(
-          "pointer-events-auto flex h-5 animate-agent-in items-center gap-1 whitespace-nowrap rounded-full px-2 font-medium text-2xs text-agent-foreground shadow-raised outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-          AGENT_BG[slot],
-        )}
+        className="group/tag pointer-events-auto flex h-6 items-center rounded-full outline-none"
       >
-        {agent.name} · {state}
-        {working ? <WorkingDots /> : null}
+        <span
+          className={cn(
+            "flex h-5 animate-agent-in items-center gap-1 whitespace-nowrap rounded-full px-2 font-medium text-2xs text-agent-foreground shadow-raised group-focus-visible/tag:ring-2 group-focus-visible/tag:ring-ring group-focus-visible/tag:ring-offset-1",
+            AGENT_BG[slot],
+          )}
+        >
+          {agent.name} · {state}
+          {working ? <WorkingDots /> : null}
+        </span>
       </button>
     </div>
   );
@@ -99,6 +104,7 @@ export function AgentCursor({
     >
       <div className={cn("flex origin-top-left flex-col items-start", unscale)}>
         <svg
+          aria-hidden="true"
           viewBox="0 0 16 16"
           width={16}
           height={16}

@@ -47,7 +47,6 @@ export function ResizeHandle({
   };
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a focusable splitter is a separator with a value; <hr> can't take focus or keys.
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a focusable separator is an interactive widget (WAI-ARIA window splitter).
     <div
       role="separator"
