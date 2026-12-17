@@ -7,9 +7,9 @@ import { useEditor, useEditorState } from "@/shell/context";
 import { RIGHT_WIDTH } from "@/shell/editor-store";
 import { Island } from "@/shell/island";
 import type { ShellLayout } from "@/shell/layout";
-import { Presence } from "@/shell/presence";
 import { ResizeHandle } from "@/shell/resize-handle";
 import { formatShortcut } from "@/shell/shortcuts";
+import { PresenceSlot } from "@/shell/slot-content";
 
 /**
  * The right island: presence, version history, Preview and Share, then
@@ -37,7 +37,7 @@ export function RightIsland({
       width={width}
     >
       <header className="flex h-11 shrink-0 items-center gap-1 pr-2 pl-3">
-        <Presence className="mr-auto" />
+        <PresenceSlot className="mr-auto" />
         <HeaderActions />
         {layout === "pane" ? (
           <IconButton
