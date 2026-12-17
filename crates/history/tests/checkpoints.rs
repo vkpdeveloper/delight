@@ -223,7 +223,20 @@ fn billing_nodes(
         "a3",
         "instance",
         "Pay",
-        json!({ "background": token(primary) }),
+        json!({
+            "background": token(primary),
+            "boxShadow": {
+                "kind": "shadows",
+                "value": [{
+                    "x": 0.0,
+                    "y": 1.0,
+                    "blur": 2.0,
+                    "spread": 0.0,
+                    "color": INDIGO_LIGHT,
+                    "colorToken": { "variableId": primary },
+                }],
+            },
+        }),
     );
     instance["instance"] = json!({
         "componentId": button,
@@ -451,6 +464,16 @@ fn font_of(value: &VariableValue) -> &str {
     match value {
         VariableValue::FontFamily(family) => &family.value,
         other => panic!("expected a font family, got {other:?}"),
+    }
+}
+
+fn shadow_token_of(props: &BTreeMap<PropKey, PropValue>, key: &str) -> Option<VariableId> {
+    match props.get(&PropKey::new(key)) {
+        Some(PropValue::Shadows(shadows)) => shadows.value[0]
+            .color_token
+            .as_ref()
+            .map(|token| token.variable_id.clone()),
+        other => panic!("expected shadows at `{key}`, got {other:?}"),
     }
 }
 
@@ -966,6 +989,10 @@ fn recover_with_the_current_library_imports_only_what_is_missing() {
         .unwrap();
     assert_eq!(pay.instance.as_ref().unwrap().component_id, fixture.button);
     assert_eq!(token_of(&pay.props, "background"), fixture.primary);
+    assert_eq!(
+        shadow_token_of(&pay.props, "boxShadow"),
+        Some(fixture.primary.clone())
+    );
     let logo = insert
         .nodes
         .iter()
@@ -1135,6 +1162,7 @@ fn recover_preserving_appearance_imports_changes_without_touching_the_library() 
         .unwrap();
     assert_eq!(pay.instance.as_ref().unwrap().component_id, button_id);
     assert_eq!(token_of(&pay.props, "background"), primary_id);
+    assert_eq!(shadow_token_of(&pay.props, "boxShadow"), Some(primary_id));
     let heading = insert
         .nodes
         .iter()

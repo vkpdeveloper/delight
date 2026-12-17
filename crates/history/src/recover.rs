@@ -22,8 +22,8 @@ use delight_protocol::{
     AddAsset, Asset, AssetId, CollectionId, ComponentDefinition, ComponentId, CreateArtboard,
     CreateCollection, CreateComponent, CreateVariable, Expectations, InsertNodes, InstanceData,
     Library, ModeId, NewMode, NewNode, Node, NodeId, Op, OperationId, PageId, Parent, PatchNode,
-    Position, ProjectId, PropKey, PropValue, RecoverMode, StringValue, TokenRef, Typography,
-    UpdateArtboard, Variable, VariableId, VariableValue, WriteRequest,
+    Position, ProjectId, PropKey, PropValue, RecoverMode, ShadowsValue, StringValue, TokenRef,
+    Typography, UpdateArtboard, Variable, VariableId, VariableValue, WriteRequest,
 };
 use delight_protocol::{ArtboardId, CheckpointId};
 use serde::{Deserialize, Serialize};
@@ -208,6 +208,11 @@ impl<'a> Planner<'a> {
                 match value {
                     PropValue::Token(token) => {
                         self.visit_variable(&token.variable_id);
+                    }
+                    PropValue::Shadows(shadows) => {
+                        for token in shadow_tokens(shadows) {
+                            self.visit_variable(&token.variable_id);
+                        }
                     }
                     PropValue::String(text) if key.base() == "assetId" => {
                         if let Ok(id) = AssetId::parse(&text.value) {
@@ -721,7 +726,25 @@ impl Remap {
             PropValue::Token(token) => PropValue::Token(TokenRef {
                 variable_id: self.variable(&token.variable_id),
             }),
+            PropValue::Shadows(shadows) => PropValue::Shadows(self.shadows(shadows)),
             other => other.clone(),
+        }
+    }
+
+    /// Shadows with their color tokens pointing at imports.
+    fn shadows(&self, shadows: &ShadowsValue) -> ShadowsValue {
+        ShadowsValue {
+            value: shadows
+                .value
+                .iter()
+                .map(|shadow| {
+                    let mut copy = shadow.clone();
+                    copy.color_token = shadow.color_token.as_ref().map(|token| TokenRef {
+                        variable_id: self.variable(&token.variable_id),
+                    });
+                    copy
+                })
+                .collect(),
         }
     }
 
@@ -754,6 +777,7 @@ impl Remap {
                 line_height: self.token(&typography.line_height),
                 letter_spacing: self.token(&typography.letter_spacing),
             }),
+            VariableValue::Shadow(shadows) => VariableValue::Shadow(self.shadows(shadows)),
             other => other.clone(),
         }
     }
@@ -891,10 +915,21 @@ fn variable_refs(variable: &Variable) -> Vec<VariableId> {
                     }
                 }
             }
+            VariableValue::Shadow(shadows) => {
+                refs.extend(shadow_tokens(shadows).map(|token| token.variable_id.clone()));
+            }
             _ => {}
         }
     }
     refs
+}
+
+/// The color tokens bound inside shadows.
+fn shadow_tokens(shadows: &ShadowsValue) -> impl Iterator<Item = &TokenRef> {
+    shadows
+        .value
+        .iter()
+        .filter_map(|shadow| shadow.color_token.as_ref())
 }
 
 /// Where the copy goes: right of the rightmost artboard on the page, level
