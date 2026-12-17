@@ -1,0 +1,122 @@
+{
+  "family": "Button",
+  "registryItem": "@shadcn/button",
+  "foundation": "base-ui",
+  "dependencies": ["@base-ui/react", "class-variance-authority", "react"],
+  "registryDependencies": ["utils"],
+  "parts": [
+    {
+      "name": "Button",
+      "description": "Displays a button or a component that looks like a button.",
+      "properties": [
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Button",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Shows the button as busy and blocks presses."
+        },
+        {
+          "name": "type",
+          "type": "enum",
+          "defaultValue": "button",
+          "required": false,
+          "options": ["button", "submit", "reset"],
+          "description": "Native button type."
+        }
+      ],
+      "variants": [
+        {
+          "name": "variant",
+          "options": [
+            {
+              "name": "default",
+              "classes": "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+            },
+            {
+              "name": "secondary",
+              "classes": "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80"
+            },
+            {
+              "name": "outline",
+              "classes": "border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground"
+            },
+            {
+              "name": "ghost",
+              "classes": "hover:bg-accent hover:text-accent-foreground"
+            },
+            {
+              "name": "destructive",
+              "classes": "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20"
+            },
+            {
+              "name": "link",
+              "classes": "text-primary underline-offset-4 hover:underline"
+            }
+          ],
+          "defaultOption": "default"
+        },
+        {
+          "name": "size",
+          "options": [
+            {
+              "name": "default",
+              "classes": "h-9 px-4 py-2 has-[>svg]:px-3"
+            },
+            {
+              "name": "sm",
+              "classes": "h-8 gap-1.5 px-3 has-[>svg]:px-2.5"
+            },
+            {
+              "name": "lg",
+              "classes": "h-10 px-6 has-[>svg]:px-4"
+            },
+            {
+              "name": "icon",
+              "classes": "size-9"
+            }
+          ],
+          "defaultOption": "default"
+        }
+      ],
+      "slots": [
+        {
+          "name": "leadingIcon",
+          "required": false,
+          "allowedComponents": []
+        },
+        {
+          "name": "trailingIcon",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focus-visible",
+        "pressed",
+        "disabled",
+        "loading"
+      ],
+      "baseClasses": "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+    }
+  ]
+}

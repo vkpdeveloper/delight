@@ -1,0 +1,56 @@
+{
+  "family": "Checkbox",
+  "registryItem": "@shadcn/checkbox",
+  "foundation": "base-ui",
+  "dependencies": ["@base-ui/react", "lucide-react"],
+  "registryDependencies": ["utils"],
+  "parts": [
+    {
+      "name": "Checkbox",
+      "description": "A box the user can tick or clear.",
+      "properties": [
+        {
+          "name": "defaultChecked",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Whether the box starts ticked."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        },
+        {
+          "name": "invalid",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Marks the box as invalid for assistive technology and styling."
+        }
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focus-visible",
+        "checked",
+        "disabled",
+        "invalid"
+      ],
+      "baseClasses": "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+    }
+  ]
+}

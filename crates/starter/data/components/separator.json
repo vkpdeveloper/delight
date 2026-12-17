@@ -1,0 +1,31 @@
+{
+  "family": "Separator",
+  "registryItem": "@shadcn/separator",
+  "foundation": "base-ui",
+  "dependencies": ["@base-ui/react", "class-variance-authority"],
+  "registryDependencies": ["utils"],
+  "parts": [
+    {
+      "name": "Separator",
+      "description": "A thin line that divides content.",
+      "variants": [
+        {
+          "name": "orientation",
+          "options": [
+            {
+              "name": "horizontal",
+              "classes": "h-px w-full"
+            },
+            {
+              "name": "vertical",
+              "classes": "h-full w-px"
+            }
+          ],
+          "defaultOption": "horizontal"
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "shrink-0 bg-border"
+    }
+  ]
+}
