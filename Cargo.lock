@@ -128,6 +128,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-lint"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "delight-protocol"
 version = "0.1.0"
 dependencies = [
