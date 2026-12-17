@@ -1,0 +1,565 @@
+# Delight design system
+
+Last updated 17 December 2026.
+
+## Overview
+
+This is the design system for **Delight**: its look, tokens, type, spacing, components, layout and agent experience, written for our stack: React with TypeScript, Tailwind CSS v4 (CSS-first `@theme` tokens), shadcn/ui as the component source and Base UI for interactive primitives.
+
+**What Delight is.** A self-hosted design tool. One Rust application serves the React editor, an MCP endpoint at `/mcp`, WebSocket live updates and document operations. Each project lives in one portable `.delight` file (a versioned SQLite database) holding designs, the component library and named checkpoints. Agents connect over MCP and edit the same artboards a person is watching. The editor has exactly two editor themes, Light and Dark.
+
+**How to read this doc.** Every value is marked:
+
+- **Confirmed** means it comes from the Delight spec.
+- **Proposed** means Delight’s own design choice, a starting value to tune during the build.
+
+### Delight’s character
+
+Delight should feel calm, clear and quick: a tool that gets out of the way so the work is the only thing that stands out. It is simple to pick up, pleasant to look at for hours, and never flashy. No glows, no gradients in the interface, no glassy blur, no animation that is only decoration.
+
+**The five things that define Delight’s look and feel (proposed)**
+
+1. **Calm canvas, floating islands.** The canvas runs edge to edge. The layers panel, the inspector and the tool dock float above it as rounded white islands with a hairline border and one soft shadow, 8px in from the window edge. The canvas never feels boxed in by chrome.
+2. **Warm stone neutrals.** Greys are slightly warm, like stone, never blue-grey or pure grey. Text is a soft near-black. The result reads friendly and quiet instead of clinical.
+3. **One accent: Delight iris.** A soft indigo, the same family as the spec’s own indigo primitive, used for selection, focus, the primary button and the active state, and nowhere else. Every other color on screen belongs to the person’s design or to an agent.
+4. **Agents are teammates you can see.** Each agent has its own color and a rounded-square avatar (people are circles). While it works, a small tag on the artboard says who it is and what it is doing, its writes land inside a dashed outline in its color, and a plain-language activity list sits in the inspector. Nothing about an agent glows or flashes.
+5. **Readable, not cramped.** 13px panel text, 28px fields and 30px rows: compact enough for a pro tool, roomy enough that a first-time user is never squinting. Every control has a visible label or tooltip with its shortcut.
+
+## Layout and shell
+
+### What Delight needs (from the spec, confirmed)
+
+- **Top bar items**: project and page, save state (Saved, Saving, clear failure), version history, preview, zoom.
+- **Compact tool strip**: select, pan, artboard, frame, text, basic shapes.
+- **Left panel**: switches between pages and layers, the component library, and assets. Search expands only the relevant branches of a large tree.
+- **Canvas**: infinite; artboard names just outside their bounds; selection outlines and guides while editing; editor controls hidden in presentation.
+- **Right inspector** follows the selection: geometry and layout for frames, type controls for text, properties, variants and Reset for linked instances. **Issues** opens on demand and can focus a layer.
+- **Three contexts**:
+  - Full browser: the full layout.
+  - Agent browser pane (narrow, inside Codex, Claude Code or T3 Code): both panels collapse into drawers, one open at a time; Fit allows for the open drawer; selection and zoom survive the pane being resized; Issues, Follow agent and Edit/Preview all work without a second window.
+  - Phone: open links, pan, pinch zoom, review, change preview modes, read findings, compare versions; details in a bottom sheet; precise authoring stays on desktop.
+- No horizontal page scroll at any width, and every action has a keyboard route.
+
+### Delight’s editor layout (proposed)
+
+There is no full-width top bar. The canvas fills the window, and three islands float over it:
+
+- **Left island (layers)**: its header holds the Delight mark, the project name and the current page as a small dropdown, with the save state beside it as a quiet word (“Saved”, “Saving…”, or a red “Not saved, retry”). Under it, a segmented control switches Layers, Library and Assets. Then the page list (collapsible) and the layer tree. The footer shows the component and token counts.
+- **Right island (inspector)**: its header holds presence (people as circles, agents as rounded squares), version history, Preview and Share. Then the tabs Design, Activity and Issues. Design holds collapsible sections that follow the selection: Layout, Auto layout, Appearance, Fill, Stroke, Text, Effects, Export. Activity lists what each agent is doing. Issues lists findings.
+- **Tool dock**: a pill centered at the bottom of the canvas with the tools (select, pan, then a divider, artboard, frame, text, rectangle, ellipse, line), and the zoom percentage at its right end. The active tool sits on an iris-tinted rounded square.
+- **Canvas**: warm light stone. Artboards are white with a hairline ring, never a shadow. Artboard names sit just above the top-left corner in 12px muted text, and turn iris when the artboard is selected.
+- **Focus mode**: ⌘\\ hides both islands and leaves the dock, so the whole window is canvas. Presentation hides everything.
+
+This covers every top bar item the spec asks for: project, page and save state in the left island header; version history and preview in the right island header; zoom in the dock.
+
+### Delight shell sizes (proposed)
+
+| Region | Size | Notes |
+| --- | --- | --- |
+| Island inset | 8px from the window edge and between islands | The canvas shows through the gaps |
+| Left island | 248px, resizable 220 to 360 | Collapses to a drawer under 1024px |
+| Right island | 264px, resizable 240 to 340 | Collapses to a drawer under 1024px |
+| Island header | 44px | Project, page and save state on the left; presence, history, preview and share on the right |
+| Tool dock | 40px tall pill, 32px buttons | Bottom center, 12px above the window edge |
+| Canvas | the whole window | Never covered by more than one drawer at a time |
+
+Breakpoints for the editor chrome (not for artboards): drawers below 1024px; below 640px the islands become one bottom sheet and the dock stays.
+
+### Projects home (proposed)
+
+A left sidebar (account, search with ⌘K, Recent, Projects, Archive, Settings) and a grid of project cards on the warm canvas color. Each card is white with a hairline ring, a thumbnail that fills most of it and the name and edit time under it. “New project” is the one iris button at the top right.
+
+## Color
+
+Delight’s interface is quiet on purpose: warm stone neutrals for every surface, a soft near-black for text, and one accent, Delight iris, that only ever means selected, focused, active or primary. Agents bring their own colors, but only while they work. The person’s design is the most colorful thing on screen.
+
+All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc was written.
+
+### Light editor theme (proposed)
+
+| Role | Value | Use |
+| --- | --- | --- |
+| Canvas | #F1F0EC | Behind artboards, and the projects home background |
+| Island | #FFFFFF | Panels, popovers, menus, dock |
+| Field | #F6F5F2 | Inputs and selects at rest |
+| Hover | #F0EFEB | Row and ghost button hover |
+| Segment track | #EDECE8 | Segmented controls, the track behind the active item |
+| Border | #E6E4DF | The one hairline color |
+| Text | #1C1B19 | Main text and values (17:1 on white) |
+| Muted text | #6B6862 | Labels, section icons, placeholders (5.5:1 on white) |
+| Faint text | #8A877F | Disabled text and decorative hints only |
+| Iris | #5452D1 | Selection, focus ring, primary button, active tool, links (6:1 with white) |
+| Iris soft | #EEEEFC | Selected layer row, active tool background |
+| Destructive | #DC2626 | Delete and error text |
+
+### Dark editor theme (proposed)
+
+| Role | Value |
+| --- | --- |
+| Canvas | #161615 |
+| Island | #1F1F1D |
+| Raised (popovers, menus) | #262624 |
+| Field | #2A2A27 |
+| Hover | #2C2C29 |
+| Segment track | #2A2A27 |
+| Border | #34332F |
+| Text | #EDECE8 |
+| Muted text | #A3A19B |
+| Faint text | #77756F |
+| Iris | #8F8CF7, with #17162B text on it |
+| Iris soft | #26254A |
+| Destructive | #F87171 |
+
+### Agent colors (proposed)
+
+Delight allows up to six agents, so each agent gets its own color. Iris is kept for the person’s own selection, so no agent ever uses it, and a person can always tell their selection from an agent’s work.
+
+| Agent | Light | Dark |
+| --- | --- | --- |
+| Agent 1 | Teal #0F766E | #2DD4BF |
+| Agent 2 | Amber #B45309 | #FBBF24 |
+| Agent 3 | Rose #BE123C | #FB7185 |
+| Agent 4 | Sky #0369A1 | #38BDF8 |
+| Agent 5 | Green #15803D | #4ADE80 |
+| Agent 6 | Fuchsia #A21CAF | #E879F9 |
+
+The light values carry white text at 4.5:1 or better, so they work as avatar and tag fills. In dark, tags use the color as fill with #161615 text.
+
+### Editor theme versus project tokens (confirmed)
+
+Delight has exactly two editor themes, Light and Dark. Changing the editor theme never changes a project’s tokens or modes. A project’s own colors live in its token layers (primitive → semantic → component → instance), with modes such as Dark for color. So the editor palette above is chrome only and must never leak into artboards.
+
+## Typography
+
+### Principles (proposed)
+
+- One family for the whole interface: **Geist** for UI and **Geist Mono** for numbers in code, token names, hex values and agent tool names. Both are open source and self-hosted.
+- Sentence case everywhere, including section titles. No uppercase labels.
+- Weight and color do the work; sizes stay close together inside the editor.
+- Tabular numbers in every numeric field, so values do not jump while scrubbing.
+- No display face inside the editor; artboards always use the project’s own fonts.
+
+### Scale (proposed)
+
+| Token | Size / line height | Weight | Use |
+| --- | --- | --- | --- |
+| text-2xs | 11 / 14 | 500 | Field prefix letters, badges, shortcut hints |
+| text-xs | 12 / 16 | 400 and 500 | Field values, artboard names, captions |
+| text-sm | 13 / 18 | 400 and 500 | Panel body: layer rows, menus, buttons, tabs, section titles (500) |
+| text-base | 14 / 20 | 400 | Dialog body, comments, activity sentences |
+| text-lg | 16 / 24 | 600 | Dialog titles |
+| text-xl | 20 / 28 | 600 | Projects home headings |
+| text-2xl | 28 / 34 | 600 | Empty states and first run |
+
+Section titles in the inspector (Layout, Fill) are 13px medium in the main text color, so the panel reads as a clear list of headings with quieter muted labels under them.
+
+## Spacing, radii, borders and shadows
+
+### Spacing (proposed)
+
+A 4px base grid (1 = 4, 2 = 8, 3 = 12, 4 = 16, 5 = 20, 6 = 24, 8 = 32). Inside islands: 12px horizontal padding, 8px between related fields, 16px between inspector sections. Sections are separated by space and a hairline, so the panel breathes without wasting width.
+
+### Control heights (proposed)
+
+| Control | Height |
+| --- | --- |
+| Inspector field, select, segmented control | 28px |
+| Layer row, menu item | 30px |
+| Button (editor default) | 28px |
+| Dock button | 32px |
+| Island header | 44px |
+
+### Radii (proposed)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| radius-sm | 4px | Checkboxes, swatches, small badges |
+| radius-md | 6px | Fields, buttons, menu items, layer rows |
+| radius-lg | 10px | Popovers, menus, tooltips, cards |
+| radius-xl | 12px | Islands |
+| radius-2xl | 16px | Dialogs and sheets |
+| radius-full | 9999px | Tool dock, people avatars, cursor name pills, agent tags |
+
+Agent avatars use radius-md on a square, so agents and people never look alike.
+
+### Borders (proposed)
+
+One hairline color for everything (#E6E4DF light, #34332F dark). Islands, popovers and artboards get a 1px ring. Fields have no border at rest; they sit on the island as a slightly darker fill and get a 2px iris focus ring.
+
+### Shadows (proposed)
+
+Shadows are soft and few. Artboards never get one.
+
+- shadow-island: 0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06)
+- shadow-popover: 0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12)
+- shadow-raised (active segment): 0 1px 2px rgb(28 27 25 / 0.08)
+- In dark, shadows use black at about twice the opacity, and the hairline ring does most of the work.
+
+## Iconography (proposed)
+
+- lucide-react at 16px with a stroke of 1.5, imported one by one so the bundle only carries what is used, through a small `Icon` wrapper that sets size and stroke.
+- Icons sit in the muted text color and darken to the main text color on hover or when active.
+- Layer tree icons tell type at a glance: frame, image, text, component, instance. The component glyph is Delight’s own four-dot diamond, drawn to match lucide’s weight; instances use the same glyph outlined.
+- Section actions in the inspector (add, more) appear on hover, so a quiet panel stays quiet.
+
+## Components mapped to shadcn
+
+The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui on Base UI primitives, and CVA for variants. Components are restyled only through tokens and CVA variants, never with one-off classes, because the spec’s shadcn lint rules ban restyling, raw colors, arbitrary values, inline styles, unknown classes and non-static class names.
+
+| Delight element | shadcn / Base UI component | Notes |
+| --- | --- | --- |
+| Layers, Library, Assets; Design, Activity, Issues | `Tabs` with `variant="segmented"` | 28px, segment track, active item white with shadow-raised |
+| X, Y, W, H, gap and padding fields | `Input` with a prefix slot (`InputGroup`) | Prefix letter in muted text; drag the prefix to scrub; tabular numbers |
+| Fit or Fixed, blend mode | `Select` | 28px |
+| Layer tree | `Collapsible` rows in a virtualized list | 30px rows; selected row in iris soft; search expands only matching branches |
+| Tool dock | `ToggleGroup` in a pill, `Tooltip` with the shortcut | Single select, 32px items, active item iris soft with iris icon |
+| Alignment grid, direction | `ToggleGroup` |  |
+| Radius, opacity | `Slider` beside an `Input` |  |
+| Checkboxes such as Clip content | `Checkbox` with a `Kbd` hint |  |
+| Right-click and layer menus | `ContextMenu`, `DropdownMenu` with `Kbd` on the right | Highlighted item in hover color, never a solid fill |
+| Color and token picker | `Popover` | Token names shown, never raw hex, in Guided and Strict modes |
+| Share, New project | `Button` (default = iris) | One primary button per view |
+| Secondary actions | `Button variant="secondary"` and `variant="ghost"` |  |
+| Presence | `Avatar` group | People round, agents rounded square, agent dot while working |
+| Panels | `ResizablePanelGroup` inside islands | `Sheet` drawers in the agent pane; bottom `Drawer` on phone |
+| Long panels | `ScrollArea` |  |
+| Comments | `Popover` with avatars, time, reply `Textarea` |  |
+| Follow bar | Small pill at top center with Stop and Esc hint | Ends on any manual pan, zoom or select |
+| Agent tag on the artboard | Custom, built on `Badge` | See the agent section |
+| Activity tab | List of agent steps | See the agent section |
+| Issues | Inspector tab with a list of findings | Each finding can focus its layer |
+| Version history, checkpoints | `Sheet` list; Preview, Compare, Restore; `AlertDialog` to confirm restore | Restore offers “Use current library” or “Preserve appearance” |
+| Save state | Quiet text in the left island header | Saved, Saving…, or a clear failure with Retry |
+| Status | `Badge` |  |
+| Confirmations | `Dialog`, `AlertDialog` |  |
+| Notifications | `Sonner` toasts, bottom center above the dock | Short, no icons unless an error |
+
+### Button variants (CVA, proposed)
+
+- `default`: iris fill, white text. One per view.
+- `secondary`: white with a hairline ring.
+- `ghost`: no fill until hover.
+- `destructive`: red text on ghost; filled red only inside confirm dialogs.
+- `link`: iris text, underline on hover.
+- Sizes: `xs` 24px, `sm` 28px (editor default), `md` 32px, `lg` 36px for the projects home, `icon` 28px square.
+
+**Accessibility (confirmed).** WCAG 2.2 AA for the editor, axe-core in CI, every action reachable by keyboard, visible focus rings (2px iris with a 2px offset), and reduced motion honored.
+
+## Agent design experience and motion
+
+Agents work beside the person, in plain view, like a teammate at the next desk. The person always knows which agent is working, where, and what it has done, and nothing an agent does ever moves their view or covers their work.
+
+### Where prompts come from (confirmed)
+
+The person types prompts in Codex, Claude Code or T3 Code, and the agent reaches Delight through its MCP server at `/mcp`. Delight has no chat box of its own in v1. In the agent browser pane, Delight is the canvas beside the terminal.
+
+### Target flow, step by step (proposed)
+
+1. **Start.** An empty canvas, the islands, nothing selected.
+2. **The prompt.** In their coding tool the person types “build my playlist screen with real data”.
+3. **The agent arrives.** Its teal rounded-square avatar joins the presence row in the right island. Activity shows “Codex is reading the selection”, then “Read the PlaylistView component”, then “Fetched 10 tracks”. Reading never changes the canvas.
+4. **The agent creates an artboard.** A new artboard named “Playlist / Desktop” appears at its set size. A small teal tag sits on its top-right corner: the agent’s name and what it is doing, “Codex · Writing”, with three soft dots.
+5. **Writes land in place.** Each element first shows as a dashed 1px teal outline at its final position, so nothing shifts. The content fades in inside it. The header, navigation, each track row, the player bar and the cover art fill in one by one. Once an element is filled, its outline turns solid, then fades away.
+6. **Real copy.** The title and description switch from placeholder to real text with the same fade.
+7. **Done.** The tag changes to “Codex · Done, 38 changes” for a few seconds, then fades. The avatar stays in presence, still, with no dot, until the agent disconnects. Activity keeps the steps, and “Compare with last checkpoint” sits at the bottom.
+8. **Parallel work.** “now generate the mobile screens” creates three phone artboards side by side. Each gets its own tag and fills in at the same time.
+9. **Back to code.** “let’s build this into my codebase” makes the agent read the layer tree and the JSX structure. Activity shows the reads; the canvas does not change.
+
+Throughout, the person’s own viewport never moves unless they choose Follow.
+
+### Delight’s agent rules (spec rules confirmed, visuals proposed)
+
+- **Presence.** Up to six agents at once, each with a name and a color. Agents are rounded squares in the presence row, people are circles. A small dot in the agent’s color shows while it works. Presence is never saved into the file.
+- **Agent tag.** One tag per artboard an agent is writing to, on the artboard’s top-right corner, outside its bounds: a full pill in the agent’s color with its name and a one-word state (Reading, Writing, Checking, Done). Clicking the tag opens that agent’s Activity.
+- **Cursor.** Show a labelled cursor only when the agent has a real position, such as a selected layer. Never invent a moving cursor.
+- **Writes.** Outline first, at final bounds, dashed, immediately. Content fades in over 200ms. The outline turns solid and fades out about 600ms after the agent’s last write to that element.
+- **Activity tab.** Plain sentences, newest at the bottom, grouped by agent: “Created artboard Playlist / Desktop”, “Set 12 text layers”, “Lint: 2 raw colors flagged”. Tool names and values in mono, everything else in the UI font. Each line that touched a layer can focus it.
+- **Follow.** Follow on an agent’s avatar menu moves the viewport to where that agent works. A small pill at top center reads “Following Codex” with Stop and an Esc hint. Following ends on any manual pan, zoom or select.
+- **Issues and checkpoints.** When an agent’s writes break a lint or accessibility rule, the finding goes to Issues, with a count on the tab, never a popup. Agents can create checkpoints; the person can Preview, Compare and Restore.
+- **Enforcement level** (Explore, Guided, Strict) decides whether an agent’s raw values are allowed, flagged or refused, and Issues shows the result.
+- **Calm when quiet.** When no agent is working, nothing animates and nothing redraws.
+
+### Motion values (proposed)
+
+| Motion | Duration | Easing |
+| --- | --- | --- |
+| Hover and press color changes | 120ms | ease-out |
+| Popover, menu, tooltip open | 150ms, fade and 4px rise | Delight ease; close at 100ms |
+| Island or drawer slide | 220ms | Delight ease, cubic-bezier(0.2, 0.8, 0.2, 1) |
+| Agent outline appears | immediate | none |
+| Agent content fade-in | 200ms | ease-out |
+| Agent outline fade-out | 200ms, after about 600ms idle | ease-in |
+| Agent working dots | a soft three-dot breathe, 1.4s per cycle | ease-in-out |
+| Selection, handles, guides | no animation | none |
+
+Direct manipulation (drag, resize, pan, zoom) is never animated: it follows the pointer on the next frame. With `prefers-reduced-motion`, fades become instant and the working dots hold still. A preference in the editor also turns agent animation off.
+
+## Tailwind v4 tokens
+
+Two token systems live side by side and must never mix:
+
+- **Editor chrome tokens** (this section): the Light and Dark editor themes. They style islands, menus and the canvas background.
+- **Project tokens** (confirmed): each `.delight` file’s own primitive → semantic → component layers, exported as CSS variables such as `--primary` and `--button-primary-fill` with modes for Dark color and Compact density. These render inside artboards, in an isolated preview surface, and in exports.
+
+The chrome tokens below sit on `:root` and `.dark`. Artboards render inside their own scope (an isolated preview surface or a wrapper that redefines every project variable), so a project’s `--primary` never picks up the editor’s `--primary`, and switching the editor theme never changes an artboard.
+
+### Editor chrome tokens, CSS-first (proposed values)
+
+```css
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* shadcn names */
+  --background: #f1f0ec;          /* canvas */
+  --foreground: #1c1b19;
+  --card: #ffffff;                /* islands */
+  --card-foreground: #1c1b19;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b19;
+  --primary: #5452d1;             /* Delight iris */
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #1c1b19;
+  --muted: #edece8;
+  --muted-foreground: #6b6862;
+  --accent: #f0efeb;              /* hover */
+  --accent-foreground: #1c1b19;
+  --destructive: #dc2626;
+  --border: #e6e4df;
+  --input: #f6f5f2;
+  --ring: #5452d1;
+
+  /* editor-only roles */
+  --canvas: #f1f0ec;
+  --island: #ffffff;
+  --field: #f6f5f2;
+  --segment: #edece8;
+  --text-faint: #8a877f;
+  --iris: #5452d1;
+  --iris-soft: #eeeefc;
+  --agent-1: #0f766e;
+  --agent-2: #b45309;
+  --agent-3: #be123c;
+  --agent-4: #0369a1;
+  --agent-5: #15803d;
+  --agent-6: #a21caf;
+  --agent-foreground: #ffffff;
+
+  --radius: 6px;
+}
+
+.dark {
+  --background: #161615;
+  --foreground: #edece8;
+  --card: #1f1f1d;
+  --card-foreground: #edece8;
+  --popover: #262624;
+  --popover-foreground: #edece8;
+  --primary: #8f8cf7;
+  --primary-foreground: #17162b;
+  --secondary: #262624;
+  --secondary-foreground: #edece8;
+  --muted: #2a2a27;
+  --muted-foreground: #a3a19b;
+  --accent: #2c2c29;
+  --accent-foreground: #edece8;
+  --destructive: #f87171;
+  --border: #34332f;
+  --input: #2a2a27;
+  --ring: #8f8cf7;
+
+  --canvas: #161615;
+  --island: #1f1f1d;
+  --field: #2a2a27;
+  --segment: #2a2a27;
+  --text-faint: #77756f;
+  --iris: #8f8cf7;
+  --iris-soft: #26254a;
+  --agent-1: #2dd4bf;
+  --agent-2: #fbbf24;
+  --agent-3: #fb7185;
+  --agent-4: #38bdf8;
+  --agent-5: #4ade80;
+  --agent-6: #e879f9;
+  --agent-foreground: #161615;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-canvas: var(--canvas);
+  --color-island: var(--island);
+  --color-field: var(--field);
+  --color-segment: var(--segment);
+  --color-faint: var(--text-faint);
+  --color-iris: var(--iris);
+  --color-iris-soft: var(--iris-soft);
+  --color-agent-1: var(--agent-1);
+  --color-agent-2: var(--agent-2);
+  --color-agent-3: var(--agent-3);
+  --color-agent-4: var(--agent-4);
+  --color-agent-5: var(--agent-5);
+  --color-agent-6: var(--agent-6);
+  --color-agent-foreground: var(--agent-foreground);
+
+  --radius-sm: 4px;
+  --radius-md: var(--radius);
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-2xs: 11px;
+  --text-2xs--line-height: 14px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+
+  --spacing: 4px;
+
+  --shadow-island: 0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06);
+  --shadow-popover: 0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12);
+  --shadow-raised: 0 1px 2px rgb(28 27 25 / 0.08);
+
+  --ease-delight: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-agent-in: agent-in 200ms ease-out both;
+  --animate-agent-dots: agent-dots 1.4s ease-in-out infinite;
+
+  @keyframes agent-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes agent-dots {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 1; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-agent-in: none;
+    --animate-agent-dots: none;
+  }
+}
+```
+
+Agent colors are classes such as `outline-agent-1` and `bg-agent-1`, picked by a static class from a fixed map, which keeps the spec’s require-static-classes rule.
+
+### Button with CVA
+
+```tsx
+import { cva, type VariantProps } from "class-variance-authority";
+
+export const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-1.5 rounded-md font-medium text-sm transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        secondary: "bg-secondary text-secondary-foreground ring-1 ring-border hover:bg-accent",
+        ghost: "text-foreground hover:bg-accent",
+        destructive: "text-destructive hover:bg-destructive/10",
+        link: "text-iris underline-offset-4 hover:underline",
+      },
+      size: {
+        xs: "h-6 px-2 text-xs",
+        sm: "h-7 px-2.5",
+        md: "h-8 px-3",
+        lg: "h-9 px-4 text-base",
+        icon: "size-7",
+      },
+    },
+    defaultVariants: { variant: "default", size: "sm" },
+  },
+);
+
+export type ButtonVariants = VariantProps<typeof buttonVariants>;
+```
+
+### Project tokens (confirmed)
+
+- Primitive `indigo.600 = #4F46E5` → semantic `action.primary` (indigo.600 in Light, indigo.300 in Dark) → component `button.primary.fill` → the instance.
+- Exported as `--primary` / `bg-primary` and `--button-primary-fill` / `bg-button-primary-fill`, with paired foregrounds generated and contrast checked per mode, following shadcn’s semantic naming.
+- Each artboard inherits the default mode and can choose Dark (color) and Compact (density) on its own, so two artboards can show the same component in two modes at once.
+- Design system export also includes DTCG 2025.10 token data, Tailwind theme mappings, component source, CVA variants and lint contracts.
+
+## Performance and perceived speed
+
+### What makes Delight feel fast
+
+- A quiet interface: few colors, no gradients, no blur, no shadows on the canvas, so there is little to paint.
+- Direct manipulation is never animated; only floating menus and agent content fade.
+- Agent work appears where it will end up (outline first), so nothing shifts and the eye never has to search.
+- The canvas is real HTML and CSS, so what you see is what exports.
+
+### Delight rendering strategy (confirmed)
+
+- Mount detailed artboards only near the viewport; show cached previews at a distance and plain bounds when zoomed far out.
+- Release offscreen DOM.
+- Coalesce paint at frame boundaries: many patches in one frame produce one paint.
+- A hidden tab releases its subscriptions.
+- A quiet project schedules no periodic redraws and no whole-project scans.
+- Rendered inspection (screenshots, overflow, contrast) runs in an isolated surface that never moves the person’s camera; headless rendering is off by default on the small host.
+
+### Front-end practices for the React editor (proposed)
+
+- **Canvas outside React’s render loop.** Keep the document in a normalized store (by node id) and let the canvas subscribe per node with `useSyncExternalStore` selectors, so one patch re-renders one node, not the tree. Apply pan and zoom as a single CSS transform on the canvas root, updated in `requestAnimationFrame`, never through React state.
+- **Islands do not repaint with the canvas.** Islands sit in their own compositing layer, so panning never repaints them.
+- **Virtualize every long list.** Layer tree, pages, assets, tokens, issues, activity and version history, all virtualized (for example TanStack Virtual) with 30px fixed rows.
+- **Optimistic local input.** Dragging, typing and value scrubbing apply locally on the same frame; the server acknowledgement only confirms. The save state shows Saving and Saved, and a clear failure if a write is rejected.
+- **No layout shift.** Islands have fixed widths; agent writes reserve their bounds with an outline before content arrives; fonts preloaded with metric-matched fallbacks.
+- **Small bundles.** Lazy-load rarely used surfaces (version compare, export, library authoring, Issues details). Import lucide icons one by one. Tailwind v4 generates only the classes used.
+- **Interaction handlers.** Pointer events with pointer capture for drags; passive wheel listeners except the canvas zoom handler; `content-visibility: auto` on offscreen panel sections.
+- **Measure from day one** with the spec’s metrics: commit-to-paint, frame times during pan and zoom, mounted layer count, tab memory, and retained memory after repeated navigation.
+
+## Performance requirements
+
+This section is kept open for Kuru’s own performance requirements. The targets already in the Delight spec are listed here so they sit next to the design rules. No benchmark results exist yet.
+
+### Targets from the Delight spec (confirmed)
+
+| Area | Target |
+| --- | --- |
+| Small server gate | 1 GB RAM total, 1 vCPU, local disk; 6 active external agents; 100,000 stored nodes per project; 8 hours after warmup |
+| Write acknowledgement | p95 under 100 ms for ordinary writes; zero lost acknowledged writes or silent conflicts |
+| Mac mini stretch | 100 active agents, at least 100,000 nodes per project, 24 hours, p95 under 50 ms |
+| Live updates | Commit-to-paint p95 under 100 ms locally |
+| Server memory | Under 512 MiB resident at steady state, no out-of-memory, no swapping, no growth after warmup |
+| CPU | Queue drains after bursts; a quiet project does no periodic redraws or whole-project scans |
+| Browser | 100,000-node page and a dense artboard at 60 fps pan and zoom on a declared reference desktop |
+| History | 200 checkpoints: report bytes, recovery time and growth compared with full copies |
+
+The synthetic load is one write batch every 2 seconds per client, a context read every 10 seconds, a named checkpoint every 10 minutes and a synchronized burst every minute. The write mix is 70% property or text edits, 20% subtree inserts of 10 to 50 nodes, 10% moves, duplicates and deletes.
+
+### Kuru’s additional requirements
+
+To be added.
+
+## Sources
+
+- The Delight product specification.
