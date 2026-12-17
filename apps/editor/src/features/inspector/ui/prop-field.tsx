@@ -1,0 +1,431 @@
+// One registered property as a field: the right control for its value kind,
+// token binding where the property accepts tokens, the breakpoint it is set
+// at, and Reset for an instance's local change.
+
+import {
+  type Library,
+  type Node,
+  type PropKey,
+  type PropValue,
+  propertySpec,
+  type Shadow,
+} from "@delight/protocol";
+import { type ReactNode, useId, useRef, useState } from "react";
+import {
+  componentOf,
+  type OverrideBlock,
+  overrideBlock,
+} from "../model/instance";
+import { editLabel, patchOps, setInstanceOp, unbindOps } from "../model/ops";
+import { keyAt, readField } from "../model/props";
+import {
+  defaultUnit,
+  optionLabel,
+  parseColorInput,
+  propertyLabel,
+} from "../model/values";
+import { useInspector } from "./context";
+import {
+  CheckboxField,
+  type Choice,
+  Field,
+  InlineButton,
+  NumberField,
+  SegmentedField,
+  SelectField,
+  TextField,
+} from "./controls";
+import { TokenBinding, TokenPicker } from "./token-binding";
+
+/** Why some selected instance may not set this key locally. */
+function instanceBlock(
+  nodes: readonly Node[],
+  library: Library,
+  key: PropKey,
+): OverrideBlock | undefined {
+  for (const node of nodes) {
+    if (node.kind !== "instance") continue;
+    const definition = componentOf(library, node);
+    if (definition === undefined) continue;
+    const block = overrideBlock(definition, key);
+    if (block !== undefined) return block;
+  }
+  return undefined;
+}
+
+const BLOCK_HINTS: Record<OverrideBlock, string> = {
+  reserved: "Set by the variant",
+  notAllowed: "Fixed by the component",
+};
+
+export interface PropFieldProps {
+  base: string;
+  /** Short prefix inside number fields, such as `W`. */
+  prefix?: string;
+  /** How a string with allowed values is shown. */
+  control?: "select" | "segmented";
+  /** Choices for a free string, such as the allowed tags. */
+  options?: readonly Choice[];
+  wide?: boolean;
+  step?: number;
+  min?: number;
+  max?: number;
+  placeholder?: string;
+}
+
+export function PropField({
+  base,
+  prefix,
+  control = "select",
+  options,
+  wide = false,
+  step,
+  min,
+  max,
+  placeholder,
+}: PropFieldProps) {
+  const inspector = useInspector();
+  const { nodes, library, breakpoint, emit } = inspector;
+  const id = useId();
+  const [picking, setPicking] = useState(false);
+  const bindButton = useRef<HTMLButtonElement>(null);
+  const spec = propertySpec(base);
+  if (spec === undefined) return null;
+
+  const label = propertyLabel(base);
+  const key = keyAt(base, breakpoint);
+  const field = readField(nodes, base, breakpoint);
+  const mixed = field.state === "mixed";
+  const value = field.value;
+  const block = instanceBlock(nodes, library, key);
+  const locked = nodes.some((node) => node.locked);
+  const disabled = block !== undefined || locked;
+  const overridden = nodes.filter(
+    (node) => node.kind === "instance" && node.props[key] !== undefined,
+  );
+  const count = nodes.length;
+
+  const set = (next: PropValue) =>
+    emit(patchOps(nodes, { [key]: next }), editLabel("Set", base, count));
+  const clearHere = () =>
+    emit(
+      patchOps(nodes, {}, [key]),
+      `${editLabel("Clear", base, count)} at ${breakpoint}`,
+    );
+  const reset = () =>
+    emit(
+      overridden.map((node) => setInstanceOp(node.id, { reset: [key] })),
+      editLabel("Reset", base, overridden.length),
+    );
+  const unbind = () =>
+    emit(unbindOps(nodes, [key]), editLabel("Unbind", base, count));
+  const closePicker = () => {
+    setPicking(false);
+    bindButton.current?.focus();
+  };
+
+  const bound = !mixed && value?.kind === "token";
+  const canBind = spec.tokens.length > 0 && !disabled && !bound;
+
+  const aside = (
+    <span className="flex shrink-0 items-center gap-0.5">
+      {block === undefined ? null : (
+        <span className="text-2xs text-faint">{BLOCK_HINTS[block]}</span>
+      )}
+      {field.inheritedFrom !== undefined && breakpoint !== "base" ? (
+        <span className="text-2xs text-faint">
+          from {field.inheritedFrom === "base" ? "Base" : field.inheritedFrom}
+        </span>
+      ) : null}
+      {field.setHere && breakpoint !== "base" && key !== base ? (
+        <InlineButton
+          label={`Clear ${label.toLowerCase()} at ${breakpoint}`}
+          disabled={locked}
+          onClick={clearHere}
+        >
+          Clear
+        </InlineButton>
+      ) : null}
+      {overridden.length > 0 ? (
+        <InlineButton
+          label={`Reset ${label.toLowerCase()} to the component`}
+          disabled={locked}
+          onClick={reset}
+        >
+          Reset
+        </InlineButton>
+      ) : null}
+      {canBind ? (
+        <button
+          ref={bindButton}
+          type="button"
+          aria-label={`Bind ${label.toLowerCase()} to a token`}
+          aria-expanded={picking}
+          className="h-5 shrink-0 rounded-sm px-1 text-2xs text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => setPicking((open) => !open)}
+        >
+          Token
+        </button>
+      ) : null}
+    </span>
+  );
+
+  let input: ReactNode;
+  if (bound && value?.kind === "token") {
+    input = (
+      <TokenBinding
+        variableId={value.variableId}
+        label={label}
+        disabled={disabled}
+        onUnbind={unbind}
+      />
+    );
+  } else if (spec.value === "number") {
+    input = (
+      <NumberField
+        id={id}
+        label={label}
+        prefix={prefix ?? label.charAt(0)}
+        value={value?.kind === "number" ? value : undefined}
+        mixed={mixed}
+        placeholder={placeholder}
+        disabled={disabled}
+        unit={defaultUnit(base)}
+        step={step}
+        min={min}
+        max={max}
+        onCommit={set}
+      />
+    );
+  } else if (spec.value === "color") {
+    input = (
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="size-5 shrink-0 rounded-sm ring-1 ring-border"
+          style={{
+            background: value?.kind === "color" ? value.value : "transparent",
+          }}
+        />
+        <div className="min-w-0 flex-1">
+          <TextField
+            id={id}
+            label={label}
+            value={value?.kind === "color" ? value.value : undefined}
+            mixed={mixed}
+            placeholder="#000000"
+            disabled={disabled}
+            mono
+            validate={(text) =>
+              parseColorInput(text) === undefined
+                ? "Use #rrggbb, #rrggbbaa or oklch(L C H / A)"
+                : undefined
+            }
+            onCommit={(text) => {
+              const color = parseColorInput(text);
+              if (color !== undefined) set({ kind: "color", value: color });
+            }}
+          />
+        </div>
+      </div>
+    );
+  } else if (spec.value === "bool") {
+    input = (
+      <CheckboxField
+        id={id}
+        label={label}
+        checked={value?.kind === "bool" && value.value}
+        disabled={disabled}
+        onChange={(checked) => set({ kind: "bool", value: checked })}
+      />
+    );
+  } else if (spec.value === "string") {
+    const choices =
+      options ??
+      spec.allowed.map((entry) => ({
+        value: entry,
+        label: optionLabel(base, entry),
+      }));
+    const current = value?.kind === "string" ? value.value : undefined;
+    if (choices.length > 0 && control === "segmented") {
+      input = (
+        <SegmentedField
+          label={label}
+          value={mixed ? undefined : current}
+          options={choices}
+          disabled={disabled}
+          onChange={(next) => set({ kind: "string", value: next })}
+        />
+      );
+    } else if (choices.length > 0) {
+      input = (
+        <SelectField
+          id={id}
+          label={label}
+          value={current}
+          mixed={mixed}
+          options={choices}
+          disabled={disabled}
+          onChange={(next) => set({ kind: "string", value: next })}
+        />
+      );
+    } else {
+      input = (
+        <TextField
+          id={id}
+          label={label}
+          value={current}
+          mixed={mixed}
+          placeholder={placeholder}
+          disabled={disabled}
+          onCommit={(text) => set({ kind: "string", value: text })}
+        />
+      );
+    }
+  } else if (spec.value === "shadows") {
+    input = (
+      <ShadowEditor
+        id={id}
+        shadows={value?.kind === "shadows" ? value.value : []}
+        mixed={mixed}
+        disabled={disabled}
+        onChange={(shadows) => set({ kind: "shadows", value: shadows })}
+      />
+    );
+  } else {
+    input = (
+      <p className="flex h-7 items-center text-xs text-muted-foreground">
+        {mixed ? "Mixed" : "None"}
+      </p>
+    );
+  }
+
+  const labelTarget =
+    spec.value === "number" ||
+    spec.value === "color" ||
+    (spec.value === "string" && control !== "segmented")
+      ? id
+      : undefined;
+
+  return (
+    <Field
+      label={spec.value === "bool" ? "" : label}
+      htmlFor={bound ? undefined : labelTarget}
+      wide={wide || picking}
+      aside={aside}
+    >
+      {input}
+      {picking ? (
+        <TokenPicker
+          base={base}
+          label={label}
+          onClose={closePicker}
+          onPick={(variable) => {
+            setPicking(false);
+            set({ kind: "token", variableId: variable.id });
+          }}
+        />
+      ) : null}
+    </Field>
+  );
+}
+
+const NEW_SHADOW: Shadow = {
+  x: 0,
+  y: 1,
+  blur: 2,
+  spread: 0,
+  color: "#0000001a",
+  inset: false,
+};
+
+/** Edits a list of box shadows; each field change is one edit. */
+function ShadowEditor({
+  id,
+  shadows,
+  mixed,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  shadows: readonly Shadow[];
+  mixed: boolean;
+  disabled: boolean;
+  onChange: (shadows: Shadow[]) => void;
+}) {
+  const update = (index: number, change: Partial<Shadow>) =>
+    onChange(
+      shadows.map((shadow, at) =>
+        at === index ? { ...shadow, ...change } : shadow,
+      ),
+    );
+  const fields = [
+    ["x", "X", "Shadow x offset"],
+    ["y", "Y", "Shadow y offset"],
+    ["blur", "B", "Shadow blur"],
+    ["spread", "S", "Shadow spread"],
+  ] as const;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {mixed ? <p className="text-xs text-muted-foreground">Mixed</p> : null}
+      {shadows.map((shadow, index) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: shadows have no IDs; their place in the list is their identity
+          key={index}
+          className="grid min-w-0 grid-cols-2 gap-1.5 rounded-md border border-border p-1.5"
+        >
+          {fields.map(([field, prefix, name]) => (
+            <NumberField
+              key={field}
+              id={`${id}-${index}-${field}`}
+              label={`${name} ${index + 1}`}
+              prefix={prefix}
+              value={{ value: shadow[field], unit: "px" }}
+              disabled={disabled}
+              unit="px"
+              min={field === "blur" ? 0 : undefined}
+              onCommit={(next) => {
+                const change: Partial<Shadow> = {};
+                change[field] = next.value;
+                update(index, change);
+              }}
+            />
+          ))}
+          <div className="col-span-2 flex min-w-0 items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <TextField
+                id={`${id}-${index}-color`}
+                label={`Shadow color ${index + 1}`}
+                value={shadow.color}
+                disabled={disabled}
+                mono
+                validate={(text) =>
+                  parseColorInput(text) === undefined
+                    ? "Not a color"
+                    : undefined
+                }
+                onCommit={(text) => {
+                  const color = parseColorInput(text);
+                  if (color !== undefined) update(index, { color });
+                }}
+              />
+            </div>
+            <InlineButton
+              label={`Remove shadow ${index + 1}`}
+              disabled={disabled}
+              onClick={() => onChange(shadows.filter((_, at) => at !== index))}
+            >
+              Remove
+            </InlineButton>
+          </div>
+        </div>
+      ))}
+      <InlineButton
+        disabled={disabled}
+        onClick={() => onChange([...shadows, NEW_SHADOW])}
+      >
+        Add shadow
+      </InlineButton>
+    </div>
+  );
+}
