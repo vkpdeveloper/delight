@@ -2,9 +2,17 @@
 name = "delight-store"
 version = "0.1.0"
 edition.workspace = true
+description = "The .delight file: a versioned SQLite file that holds one whole project"
 
 [dependencies]
-rusqlite = { version = "0.44", features = ["bundled"] }
+delight-protocol = { path = "../protocol" }
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"
