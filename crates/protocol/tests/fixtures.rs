@@ -8,7 +8,7 @@
 //! sides in step. `properties.json` is the serialized property registry.
 
 use delight_protocol::mcp::{
-    ContextInput, ContextOutput, InspectOutput, LintInput, ReadOutput, TOOL_NAMES,
+    ContextInput, ContextOutput, ExportOutput, InspectOutput, LintInput, ReadOutput, TOOL_NAMES,
     check_agent_identity, tools,
 };
 use delight_protocol::sync::{Change, ClientMessage, PresenceState, ServerMessage, Snapshot};
@@ -180,6 +180,7 @@ fn roundtrip_as(type_name: &str, value: &Value) -> Result<Value, String> {
         "ReadOutput" => roundtrip::<ReadOutput>(value),
         "InspectOutput" => roundtrip::<InspectOutput>(value),
         "LintInput" => roundtrip::<LintInput>(value),
+        "ExportOutput" => roundtrip::<ExportOutput>(value),
         other => Err(format!(
             "unknown fixture type `{other}`; add it here and in the TypeScript fixture test"
         )),
@@ -406,10 +407,12 @@ fn change_index(change: &Change) -> usize {
         Change::IssueUpserted(_) => 15,
         Change::IssueRemoved(_) => 16,
         Change::PolicyUpdated(_) => 17,
+        Change::ExceptionUpserted(_) => 18,
+        Change::ExceptionRemoved(_) => 19,
     }
 }
 
-const CHANGE_COUNT: usize = 18;
+const CHANGE_COUNT: usize = 20;
 
 #[test]
 fn patch_fixture_covers_every_change_and_carries_a_cursor() {
