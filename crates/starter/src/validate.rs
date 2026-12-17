@@ -505,19 +505,17 @@ pub fn class_problems(classes: &str) -> Vec<String> {
 fn balanced(token: &str) -> bool {
     let mut stack = Vec::new();
     for c in token.chars() {
-        match c {
-            '[' | '(' => stack.push(c),
-            ']' => {
-                if stack.pop() != Some('[') {
-                    return false;
-                }
+        let open = match c {
+            '[' | '(' => {
+                stack.push(c);
+                continue;
             }
-            ')' => {
-                if stack.pop() != Some('(') {
-                    return false;
-                }
-            }
-            _ => {}
+            ']' => '[',
+            ')' => '(',
+            _ => continue,
+        };
+        if stack.pop() != Some(open) {
+            return false;
         }
     }
     stack.is_empty()

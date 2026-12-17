@@ -5,8 +5,7 @@
   "dependencies": [
     "@base-ui/react",
     "class-variance-authority",
-    "lucide-react",
-    "react"
+    "lucide-react"
   ],
   "registryDependencies": [
     "utils"

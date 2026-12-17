@@ -1,7 +1,6 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { cva, type VariantProps } from "class-variance-authority";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
-import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 function Select(props: SelectPrimitive.Root.Props<string>) {
