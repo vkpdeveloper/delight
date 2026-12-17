@@ -808,7 +808,7 @@ impl Batch<'_> {
                     id: id.clone(),
                     collection_id: create.collection_id.clone(),
                     name: create.name.clone(),
-                    value_type: create.value_type.clone(),
+                    value_type: create.value_type,
                     tier: create.tier,
                     values: create.values.clone(),
                     css_name: create

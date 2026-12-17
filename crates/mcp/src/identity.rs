@@ -69,9 +69,7 @@ impl AgentSession {
     /// The agent identity this session declared, for
     /// [`delight_protocol::mcp::check_agent_identity`].
     pub fn agent_info(&self) -> Option<&AgentInfo> {
-        if self.declaration.is_none() {
-            return None;
-        }
+        self.declaration.as_ref()?;
         self.actors.values().find_map(|actor| actor.agent.as_ref())
     }
 
