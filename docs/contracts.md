@@ -212,7 +212,7 @@ The runtime serves 15 tools, in this order. Each takes `<Tool>Input` and returns
 | `lint`       | Yes                 | Run checks, list findings, apply a suggested fix or record an exception with a reason.                                                                               |
 | `history`    | Yes                 | The attributed activity log, and undo or redo of the caller's own writes.                                                                                            |
 | `checkpoint` | Yes                 | Save, list, compare, plan and perform a restore, recover one artboard, or delete a checkpoint.                                                                       |
-| `export`     | No                  | Export TSX, React and Tailwind, the design system, PNGs or a `.delight` copy, with open issues. The manifest's `nodeRefs` map each exported element to its node.    |
+| `export`     | No                  | Export TSX, React and Tailwind, the design system, PNGs or a `.delight` copy, with open issues. The manifest's `nodeRefs` map each exported element to its node.     |
 
 `TOOL_NAMES` lists them as `project`, `context`, `selection`, `find`, `read`, `canvas`, `write`, `tokens`, `components`, `assets`, `inspect`, `lint`, `history`, `checkpoint`, `export`; the table above puts `context` first because agents should call it first. Tool inputs with several actions are tagged by `action`.
 
