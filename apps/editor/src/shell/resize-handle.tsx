@@ -47,8 +47,8 @@ export function ResizeHandle({
   };
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a focusable splitter with a value is the WAI-ARIA window splitter; <hr> can't take focus or keys.
     <div
-      // biome-ignore lint/a11y/useSemanticElements: a focusable splitter with a value is the WAI-ARIA window splitter; <hr> can't take focus or keys.
       role="separator"
       aria-label={label}
       aria-orientation="vertical"
