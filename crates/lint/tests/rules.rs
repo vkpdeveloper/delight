@@ -488,9 +488,11 @@ fn only_changed_nodes_are_checked() {
 fn definitions_are_checked_as_their_authors_wrote_them() {
     let mut library = library();
     library.components = vec![common::fixture_button()];
-    let ctx = context(&library);
-    let issues = ctx.lint_definitions(None);
-    assert!(issues.is_empty(), "{issues:#?}");
+    {
+        let ctx = context(&library);
+        let issues = ctx.lint_definitions(None);
+        assert!(issues.is_empty(), "{issues:#?}");
+    }
 
     let mut broken: ComponentDefinition =
         serde_json::from_value(common::button(false)).expect("definition");
