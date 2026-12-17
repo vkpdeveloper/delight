@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { springDurationMs, springEasing, springProgress } from "./spring";
 import {
@@ -10,7 +11,9 @@ import {
   springs,
 } from "./tokens";
 
-const css = readFileSync(new URL("./motion.css", import.meta.url), "utf8");
+// Under jsdom, import.meta.url is not a file URL, so read from the folder.
+const here = import.meta.dirname ?? resolve(process.cwd(), "src/motion");
+const css = readFileSync(resolve(here, "motion.css"), "utf8");
 
 /** The custom properties in one block of motion.css. */
 function properties(block: string): Map<string, string> {

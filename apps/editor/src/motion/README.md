@@ -7,20 +7,20 @@ so other features wire it in where they need it.
 
 ## What is here
 
-| File | What it gives you |
-| --- | --- |
-| `tokens.ts`, `motion.css` | Durations, easings, springs and agent timings, in TypeScript and as CSS custom properties. The two are kept equal by a test. |
-| `spring.ts` | Spring maths: progress, settle time, and a CSS `linear()` easing for a spring. |
-| `presets.ts` | Ready transitions: `presenceMotion` for panels, drawers, sheets and popovers; `arrive` and `leave` for things that appear and go; `glide` for layout moves. |
-| `presence.tsx` | `<Presence>` mounts and unmounts a panel with its enter and exit motion, and makes it inert while it leaves. |
-| `root.tsx` | `<MotionRoot>` tells every motion component whether reduced motion is on. |
-| `layout.ts` | FLIP helpers: capture a rect, then glide an element from where it was to where it is, scaled for canvas zoom. |
-| `cursor-spring.ts` | `CursorSpring` and `useCursorSpring`: an agent cursor that glides to its target and lands in 160 to 260 ms without overshoot. |
-| `sequence.ts` | `createAgentWriteSequencer` and `useAgentWriteSequencer`: hold an agent's change until its cursor lands, or 80 ms after the patch, whichever comes first. |
-| `reduced-motion.ts` | `useReducedMotion` and `useAgentMotion`, from the system setting and the `data-motion` and `data-agent-motion` attributes on `<html>`. |
-| `probe.ts` | A frame probe that counts dropped frames, for tests and for the browser console. |
-| `clock.ts` | The clock every helper runs on. Tests pass `createManualClock()` to step time by hand. |
-| `dev/MotionLab.tsx` | A page for trying every helper by hand. |
+| File                      | What it gives you                                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tokens.ts`, `motion.css` | Durations, easings, springs and agent timings, in TypeScript and as CSS custom properties. The two are kept equal by a test.                                |
+| `spring.ts`               | Spring maths: progress, settle time, and a CSS `linear()` easing for a spring.                                                                              |
+| `presets.ts`              | Ready transitions: `presenceMotion` for panels, drawers, sheets and popovers; `arrive` and `leave` for things that appear and go; `glide` for layout moves. |
+| `presence.tsx`            | `<Presence>` mounts and unmounts a panel with its enter and exit motion, and makes it inert while it leaves.                                                |
+| `root.tsx`                | `<MotionRoot>` tells every motion component whether reduced motion is on.                                                                                   |
+| `layout.ts`               | FLIP helpers: capture a rect, then glide an element from where it was to where it is, scaled for canvas zoom.                                               |
+| `cursor-spring.ts`        | `CursorSpring` and `useCursorSpring`: an agent cursor that glides to its target and lands in 160 to 260 ms without overshoot.                               |
+| `sequence.ts`             | `createAgentWriteSequencer` and `useAgentWriteSequencer`: hold an agent's change until its cursor lands, or 80 ms after the patch, whichever comes first.   |
+| `reduced-motion.ts`       | `useReducedMotion` and `useAgentMotion`, from the system setting and the `data-motion` and `data-agent-motion` attributes on `<html>`.                      |
+| `probe.ts`                | A frame probe that counts dropped frames, for tests and for the browser console.                                                                            |
+| `clock.ts`                | The clock every helper runs on. Tests pass `createManualClock()` to step time by hand.                                                                      |
+| `dev/MotionLab.tsx`       | A page for trying every helper by hand.                                                                                                                     |
 
 ## Wiring it in
 

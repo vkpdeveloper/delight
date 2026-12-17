@@ -20,8 +20,7 @@ export function springProgress(spring: SpringToken, t: number): number {
   const decay = zeta * omega;
   if (zeta < 1) {
     const damped = omega * Math.sqrt(1 - zeta * zeta);
-    const wave =
-      Math.cos(damped * t) + (decay / damped) * Math.sin(damped * t);
+    const wave = Math.cos(damped * t) + (decay / damped) * Math.sin(damped * t);
     return 1 - Math.exp(-decay * t) * wave;
   }
   const root = omega * Math.sqrt(zeta * zeta - 1);

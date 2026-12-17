@@ -48,9 +48,7 @@ function percentile(sorted: number[], share: number): number {
   return sorted[Math.max(0, index)] ?? 0;
 }
 
-export function createFrameProbe(
-  options: FrameProbeOptions = {},
-): FrameProbe {
+export function createFrameProbe(options: FrameProbeOptions = {}): FrameProbe {
   const clock = options.clock ?? systemClock;
   const frameMs = options.frameMs ?? 1000 / 60;
   let gaps: number[] = [];
@@ -132,9 +130,7 @@ declare global {
 }
 
 /** Puts one shared probe on `window` for Playwright to start and read. */
-export function installFrameProbe(
-  options: FrameProbeOptions = {},
-): FrameProbe {
+export function installFrameProbe(options: FrameProbeOptions = {}): FrameProbe {
   const probe = window.__delightFrameProbe ?? createFrameProbe(options);
   window.__delightFrameProbe = probe;
   return probe;

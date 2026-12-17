@@ -100,8 +100,6 @@ export function cssEasing(curve: CubicBezier): string {
 }
 
 /** The damping at which a spring stops overshooting. */
-export function criticalDamping(
-  spring: Omit<SpringToken, "damping">,
-): number {
+export function criticalDamping(spring: Omit<SpringToken, "damping">): number {
   return 2 * Math.sqrt(spring.stiffness * spring.mass);
 }
