@@ -1,0 +1,109 @@
+{
+  "family": "Tabs",
+  "registryItem": "@shadcn/tabs",
+  "foundation": "base-ui",
+  "dependencies": ["@base-ui/react"],
+  "registryDependencies": ["utils"],
+  "parts": [
+    {
+      "name": "Tabs",
+      "description": "Switches between panels of related content.",
+      "properties": [
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "defaultValue": "account",
+          "required": false,
+          "options": [],
+          "description": "Value of the tab that is open first."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": ["cmp_starterTabsList", "cmp_starterTabsContent"]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "flex flex-col gap-2",
+      "container": true
+    },
+    {
+      "name": "TabsList",
+      "description": "The row of tabs.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": ["cmp_starterTabsTrigger"]
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "inline-flex h-9 w-fit items-center justify-center rounded-lg bg-muted p-[3px] text-muted-foreground"
+    },
+    {
+      "name": "TabsTrigger",
+      "description": "One tab, which opens the panel with the same value.",
+      "properties": [
+        {
+          "name": "value",
+          "type": "string",
+          "defaultValue": "account",
+          "required": true,
+          "options": [],
+          "description": "Value of the panel this tab opens."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Account",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest", "hover", "focus-visible", "selected", "disabled"],
+      "baseClasses": "inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground transition-[color,box-shadow] data-disabled:pointer-events-none data-disabled:opacity-50 aria-selected:bg-background aria-selected:shadow-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+    },
+    {
+      "name": "TabsContent",
+      "description": "The panel a tab opens.",
+      "properties": [
+        {
+          "name": "value",
+          "type": "string",
+          "defaultValue": "account",
+          "required": true,
+          "options": [],
+          "description": "Value of the tab that opens this panel."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest"],
+      "baseClasses": "flex-1 outline-none",
+      "container": true
+    }
+  ]
+}

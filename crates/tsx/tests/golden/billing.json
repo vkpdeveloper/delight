@@ -1,0 +1,109 @@
+[
+  {
+    "kind": "instance",
+    "component": "Card",
+    "instance": {
+      "componentId": "cmp_00000000card",
+      "variants": {},
+      "props": {}
+    },
+    "attributes": {},
+    "children": [
+      {
+        "kind": "instance",
+        "component": "CardHeader",
+        "instance": {
+          "componentId": "cmp_00cardheader",
+          "variants": {},
+          "props": {}
+        },
+        "attributes": {},
+        "children": [
+          {
+            "kind": "instance",
+            "component": "CardTitle",
+            "instance": {
+              "componentId": "cmp_000cardtitle",
+              "variants": {},
+              "props": {}
+            },
+            "attributes": {},
+            "children": [
+              {
+                "kind": "text",
+                "text": "Billing",
+                "attributes": {},
+                "slot": "children",
+                "children": []
+              }
+            ],
+            "slot": "children"
+          },
+          {
+            "kind": "instance",
+            "component": "CardDescription",
+            "instance": {
+              "componentId": "cmp_carddescription",
+              "variants": {},
+              "props": {}
+            },
+            "attributes": {},
+            "children": [
+              {
+                "kind": "text",
+                "text": "Manage your plan and payment method.",
+                "attributes": {},
+                "slot": "children",
+                "children": []
+              }
+            ],
+            "slot": "children"
+          }
+        ],
+        "slot": "children"
+      },
+      {
+        "kind": "instance",
+        "component": "CardContent",
+        "instance": {
+          "componentId": "cmp_0cardcontent",
+          "variants": {},
+          "props": {}
+        },
+        "attributes": {},
+        "children": [
+          {
+            "kind": "text",
+            "tag": "p",
+            "className": "text-sm text-muted-foreground",
+            "text": "You are on the Pro plan.",
+            "attributes": {},
+            "slot": "children",
+            "children": []
+          },
+          {
+            "kind": "instance",
+            "component": "Button",
+            "instance": {
+              "componentId": "cmp_000000button",
+              "variants": {
+                "variant": "primary",
+                "size": "lg"
+              },
+              "props": {
+                "label": "Upgrade plan"
+              }
+            },
+            "attributes": {},
+            "children": [],
+            "slot": "children"
+          }
+        ],
+        "slot": "children",
+        "className": "flex flex-col gap-4"
+      }
+    ],
+    "name": "Billing",
+    "className": "w-full max-w-160"
+  }
+]

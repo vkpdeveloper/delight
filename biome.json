@@ -5,7 +5,8 @@
       "!!**/dist",
       "!!**/target",
       "!!**/node_modules",
-      "!!**/.turbo"
+      "!!**/.turbo",
+      "!!crates/tsx/tests/golden"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },
