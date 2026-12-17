@@ -11,11 +11,11 @@ import {
   BREAKPOINTS,
   type NumberValue,
   PROPERTIES,
+  type PropValue,
   propertySpec,
   propKeyBase,
   propKeyBreakpoint,
   propKeySpec,
-  type PropValue,
   type Shadow,
 } from "@delight/protocol";
 import { classToProps, type PropMap } from "./classes";
@@ -105,7 +105,8 @@ function sameShadow(a: Shadow, b: Shadow): boolean {
     near(a.blur, b.blur) &&
     near(a.spread, b.spread) &&
     (a.inset ?? false) === (b.inset ?? false) &&
-    normalizeColor(a.color) === normalizeColor(b.color)
+    normalizeColor(a.color) === normalizeColor(b.color) &&
+    a.colorToken?.variableId === b.colorToken?.variableId
   );
 }
 
@@ -624,8 +625,11 @@ function baseClass(theme: Theme, base: string, value: PropValue): ClassMatch {
     }
     case "shadow": {
       if (value.kind !== "shadows") return none;
+      // A class can only carry a literal color, so a shadow whose color is
+      // bound to a variable has no arbitrary class.
+      const literal = value.value.every((s) => s.colorToken === undefined);
       const arbitrary =
-        value.value.length > 0
+        literal && value.value.length > 0
           ? `shadow-[${shadowText(value.value)}]`
           : undefined;
       return matchNamed(

@@ -7,8 +7,8 @@
 
 import {
   type ErrorCode,
-  propKeySpec,
   type PropValue,
+  propKeySpec,
   type VariableType,
 } from "@delight/protocol";
 import { isBreakpoint, isStateVariant, splitClass } from "./syntax";
@@ -198,14 +198,16 @@ export function classesToProps(classes: string, theme: Theme): PropMap {
  * Writes one class into `props` while `breakpoint` is being edited, and
  * returns the keys it set. `applyClass(props, "gap-6", "md", theme)` sets
  * `md:gap` and leaves `gap` alone. A class with its own breakpoint must
- * match the one being edited.
+ * match the one being edited. `null` or `undefined` means the default
+ * breakpoint.
  */
 export function applyClass(
   props: PropMap,
   className: string,
-  breakpoint: string | undefined,
+  editing: string | null | undefined,
   theme: Theme,
 ): string[] {
+  const breakpoint = editing ?? undefined;
   const own = splitClass(className)?.variants.find((v) => isBreakpoint(v));
   let target: string;
   if (own !== undefined) {

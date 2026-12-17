@@ -87,6 +87,7 @@ fn same_shadow(a: &Shadow, b: &Shadow) -> bool {
         && near(a.spread, b.spread)
         && a.inset == b.inset
         && normalize_color(&a.color) == normalize_color(&b.color)
+        && a.color_token == b.color_token
 }
 
 /// The conventional spacing steps, for suggesting nearby classes.
@@ -600,8 +601,11 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
             let PropValue::Shadows(list) = value else {
                 return none();
             };
-            let arbitrary =
-                (!list.value.is_empty()).then(|| format!("shadow-[{}]", shadow_text(&list.value)));
+            // A class can only carry a literal color, so a shadow whose color
+            // is bound to a variable has no arbitrary class.
+            let literal = list.value.iter().all(|s| s.color_token.is_none());
+            let arbitrary = (literal && !list.value.is_empty())
+                .then(|| format!("shadow-[{}]", shadow_text(&list.value)));
             match_named(
                 theme,
                 Namespace::Shadow,

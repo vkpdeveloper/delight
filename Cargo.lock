@@ -212,6 +212,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-tailwind"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "delight-tsx"
 version = "0.1.0"
 dependencies = [

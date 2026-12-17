@@ -23,7 +23,7 @@ interface Case {
   expect: Record<string, unknown>;
   classes?: string;
   class?: string;
-  breakpoint?: string;
+  breakpoint?: string | null;
   props?: Record<string, unknown>;
   key?: string;
   value?: unknown;

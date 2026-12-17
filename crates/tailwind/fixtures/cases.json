@@ -2553,6 +2553,31 @@
     {
       "op": "toClass",
       "theme": "default",
+      "key": "shadow",
+      "value": {
+        "kind": "shadows",
+        "value": [
+          {
+            "x": 0,
+            "y": 2,
+            "blur": 4,
+            "spread": 0,
+            "color": "#00000020",
+            "colorToken": {
+              "variableId": "var_primary01"
+            },
+            "inset": false
+          }
+        ]
+      },
+      "expect": {
+        "status": "unsupported",
+        "nearest": []
+      }
+    },
+    {
+      "op": "toClass",
+      "theme": "default",
       "key": "gridColumns",
       "value": {
         "kind": "number",

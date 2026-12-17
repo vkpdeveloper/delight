@@ -674,6 +674,7 @@ fn parse_shadows(body: &str) -> Option<Vec<Shadow>> {
             blur: lengths[2],
             spread: lengths[3],
             color: color.unwrap_or_else(|| "#000000".to_owned()),
+            color_token: None,
             inset,
         });
     }

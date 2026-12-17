@@ -133,6 +133,7 @@ fn shadow(x: f64, y: f64, blur: f64, spread: f64, color: &str) -> Shadow {
         blur,
         spread,
         color: color.to_owned(),
+        color_token: None,
         inset: false,
     }
 }
