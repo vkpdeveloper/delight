@@ -17,8 +17,8 @@ import {
   lengthCss,
   safeCssValue,
   shadowsCss,
-  themeKey,
   TYPOGRAPHY_PARTS,
+  themeKey,
 } from "./tokens";
 
 /** What a node's classes depend on besides its own properties. */

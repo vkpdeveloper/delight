@@ -126,10 +126,8 @@ export function ArtboardRenderer({
   );
 }
 
-interface FrameContentProps extends Omit<
-  ArtboardRendererProps,
-  "width" | "className" | "style"
-> {
+interface FrameContentProps
+  extends Omit<ArtboardRendererProps, "width" | "className" | "style"> {
   doc: Document;
   loadTailwind: TailwindSourceLoader;
   selectionColor: string;
