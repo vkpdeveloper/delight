@@ -36,7 +36,7 @@ use crate::ids::{
     ActorId, ArtboardId, Generation, NodeId, OperationId, PageId, ProjectId, Revision,
     SubscriptionId,
 };
-use crate::issues::{Issue, Policy};
+use crate::issues::{Issue, Policy, PolicyException};
 use crate::library::{Asset, ComponentDefinition, Library, Variable, VariableCollection};
 use crate::model::{Artboard, Node, Page, Project};
 use crate::write::{WriteRequest, WriteResult};
@@ -98,6 +98,10 @@ pub struct OutlineSnapshot {
 pub struct LibrarySnapshot {
     pub library: Library,
     pub policy: Policy,
+    /// Every recorded rule exception. Patches on this subscription keep it
+    /// current with `exceptionUpserted` and `exceptionRemoved`.
+    #[serde(default)]
+    pub exceptions: Vec<PolicyException>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -198,6 +202,14 @@ pub struct PolicyChanged {
     pub policy: Policy,
 }
 
+/// A recorded rule exception, created or changed by `recordException`.
+/// Exceptions are library-scoped, so these travel on library subscriptions.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExceptionChanged {
+    pub exception: PolicyException,
+}
+
 /// One change in a patch: a whole-record upsert or a removal by ID.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -220,6 +232,9 @@ pub enum Change {
     IssueUpserted(IssueChanged),
     IssueRemoved(Removed),
     PolicyUpdated(PolicyChanged),
+    ExceptionUpserted(ExceptionChanged),
+    /// Removed by `removeException`. `id` is the exception ID.
+    ExceptionRemoved(Removed),
 }
 
 /// The changes one committed write made to one subscription's scope.

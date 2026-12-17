@@ -106,8 +106,8 @@ pub struct ColorValue {
     pub value: String,
 }
 
-/// One box shadow. `color` is a CSS color. Bind the whole shadow to a
-/// `shadow` variable to use tokens.
+/// One box shadow. `color` is a CSS color. To use tokens, bind the whole
+/// shadow to a `shadow` variable, or bind just its color with `colorToken`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Shadow {
@@ -115,7 +115,13 @@ pub struct Shadow {
     pub y: f64,
     pub blur: f64,
     pub spread: f64,
+    /// The literal color. When `color_token` is set, this is the fallback
+    /// used where the variable can't be resolved, and writers keep it equal
+    /// to the variable's value in its collection's default mode.
     pub color: String,
+    /// Binds the color to a `color` variable, resolved per mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_token: Option<TokenRef>,
     #[serde(default)]
     pub inset: bool,
 }
