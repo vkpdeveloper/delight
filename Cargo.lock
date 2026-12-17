@@ -156,6 +156,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-tailwind"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
