@@ -60,6 +60,19 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/sync-client": {
+      "name": "@delight/sync-client",
+      "version": "0.0.0",
+      "dependencies": {
+        "@delight/protocol": "workspace:*",
+        "zod": "^4.1.0",
+      },
+      "devDependencies": {
+        "@types/node": "26.6.12",
+        "typescript": "7.1.2",
+        "vitest": "5.1.2",
+      },
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -103,6 +116,8 @@
     "@delight/protocol": ["@delight/protocol@workspace:packages/protocol"],
 
     "@delight/server": ["@delight/server@workspace:apps/server"],
+
+    "@delight/sync-client": ["@delight/sync-client@workspace:packages/sync-client"],
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
