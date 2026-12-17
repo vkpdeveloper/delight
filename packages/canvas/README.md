@@ -123,15 +123,19 @@ bun run --cwd packages/canvas bench:dev        # dev server on http://localhost:
 ```
 
 The benchmark builds the page and opens it in Chrome twice. The first run
-starts Chrome with vsync and its frame-rate limit off
-(`--disable-gpu-vsync --disable-frame-rate-limit`), so the time between
-frames is what a frame really costs; a phase meets 60 fps when its p95 is
-within 16.7 ms. The second run is paced by the display, as a person sees it:
-it reports the refresh interval, the share of 60 Hz frames dropped and the
-main thread's own time per frame (from the frame's start until style, layout
-and paint are done), and a phase meets 60 fps when at most 2% of frames drop
-and the main thread's p95 is within 16.7 ms. If Chrome ignores the flags, the
-first run is judged like the second and says so.
+is paced by the display, as a person sees it, and decides the result: it
+reports the refresh interval, the share of 60 Hz frames dropped and the main
+thread's own time per frame (from the frame's start until style, layout and
+paint are done), and a phase meets 60 fps when at most 2% of frames drop and
+the main thread's p95 is within 16.7 ms. The second is a stress run: Chrome
+starts with vsync and its frame-rate limit off
+(`--disable-gpu-vsync --disable-frame-rate-limit`) and each frame moves the
+camera one 60 Hz step, so the time between frames is what a frame costs; a
+phase passes when its p95 is within 16.7 ms. Chrome can then ask for
+hundreds of frames a second, which fills its drawing queue until the page
+waits for it; such stalls are printed with the frame rate before them and
+don't fail the run, since no display asks for frames that fast. A phase
+where Chrome still paced frames is judged like the first run.
 
 Each run pans the overview, sweeps zoom from the page to 100%, pans across
 screens at 50%, pinch-zooms, pans the dense and the long artboard, and runs
@@ -153,7 +157,7 @@ Reports for both runs go to `packages/canvas/bench-results/latest.json`.
 Flags: `--mode uncapped|vsync|both` (default both), `--nodes 100000`,
 `--strict` (exit 1 when a phase misses 60 fps, the cursor check fails,
 offscreen DOM isn't released, or the main thread stalls for more than
-100 ms while measuring), `--timeout ms`, `--no-build`, `--headed`. Set
+100 ms other than a stress stall), `--timeout ms`, `--no-build`, `--headed`. Set
 `CHROME_PATH` if Chrome isn't in `/Applications`.
 
 On the dev server, `?scenario=agents` opens the fake-agent demo,

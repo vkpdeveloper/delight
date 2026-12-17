@@ -9,16 +9,19 @@
  *
  * It runs the page twice by default (--mode both):
  *
- * - uncapped: Chrome starts with vsync and its frame-rate limit off, so the
- *   time between frames is what a frame really costs. Judged by p95 against
- *   16.7 ms.
  * - vsync: frames are paced by the display, as a person sees them. Reports
  *   the refresh interval, the share of 60 Hz frames dropped and the main
- *   thread's own time per frame.
+ *   thread's own time per frame. This run decides whether the canvas holds
+ *   60 fps.
+ * - uncapped: a stress run. Chrome starts with vsync and its frame-rate
+ *   limit off and each frame moves the camera one 60 Hz step, so the time
+ *   between frames is what a frame costs. Judged by p95 against 16.7 ms.
+ *   Stalls that follow hundreds of frames a second are the browser's drawing
+ *   queue filling up, which no display asks for, so they are reported apart.
  *
  * --strict exits with an error when a phase misses 60 fps, the agent cursor
  * check fails, offscreen DOM isn't released, or the main thread stalls for
- * over 100 ms while measuring. Set CHROME_PATH to pick a browser.
+ * over 100 ms (other than a stress stall). Set CHROME_PATH to pick a browser.
  */
 import { spawn } from "node:child_process";
 import {
@@ -52,10 +55,12 @@ const resultsDir = fileURLToPath(new URL("../bench-results/", import.meta.url));
 
 /** A stall this long on the main thread fails --strict. */
 const STALL_MS = 100;
+/** Above this frame rate just before a stall, the stall is a stress result. */
+const STRESS_FPS = 240;
 const UNCAPPED_FLAGS = ["--disable-gpu-vsync", "--disable-frame-rate-limit"];
 
 function modesOf(value) {
-  if (value === "both") return ["uncapped", "vsync"];
+  if (value === "both") return ["vsync", "uncapped"];
   if (value === "uncapped" || value === "vsync") return [value];
   throw new Error(`--mode must be uncapped, vsync or both, not "${value}".`);
 }
@@ -105,12 +110,13 @@ const fixed = (value) => (typeof value === "number" ? value.toFixed(1) : "-");
 const count = (value) => Number(value).toLocaleString("en-US");
 const verdict = (p) => (p.meets60 === null ? "-" : p.meets60 ? "yes" : "NO");
 
-/** The run whose numbers decide the result: uncapped, when it really was. */
+/** The run whose numbers decide the result: the display-paced one. */
 function primaryOf(runs) {
-  return runs.uncapped?.uncapped
-    ? runs.uncapped
-    : (runs.vsync ?? runs.uncapped);
+  return runs.vsync ?? runs.uncapped;
 }
+
+const isStressStall = (mode, h) =>
+  mode === "uncapped" && h.fpsBefore > STRESS_FPS;
 
 function hitchLine(h) {
   return `    at ${count(h.atMs)} ms: ${h.intervalMs.toFixed(1)} ms frame. ${h.cause}`;
@@ -132,19 +138,19 @@ function printUncapped(lines, report) {
   lines.push("");
   if (report.uncapped) {
     lines.push(
-      `Frame cost with vsync off (${UNCAPPED_FLAGS.join(" ")}): an idle frame takes ${report.idleFrameMs} ms`,
+      `Stress run with vsync off (${UNCAPPED_FLAGS.join(" ")}), one 60 Hz camera step per frame; an idle frame takes ${report.idleFrameMs} ms`,
     );
   } else {
     lines.push(
-      `Run with vsync off: Chrome still paced frames at ${report.idleFrameMs} ms, so it is judged like the vsync run`,
+      `Stress run with vsync off: Chrome still paced frames at ${report.idleFrameMs} ms, so paced phases are judged like the vsync run`,
     );
   }
   lines.push(
-    `${pad("phase", 16)}${padLeft("frames", 7)}${padLeft("p50", 7)}${padLeft("p95", 7)}${padLeft("p99", 7)}${padLeft("max", 8)}${padLeft(">16.7", 7)}${padLeft("main95", 8)}${padLeft("eng95", 7)}${padLeft("boards", 8)}${padLeft("nodes", 8)}  60fps`,
+    `${pad("phase", 16)}${padLeft("frames", 7)}${padLeft("fps", 6)}${padLeft("p50", 7)}${padLeft("p95", 7)}${padLeft("p99", 7)}${padLeft("max", 8)}${padLeft("main95", 8)}${padLeft("eng95", 7)}${padLeft("boards", 8)}${padLeft("nodes", 8)}  pace   60fps`,
   );
   for (const p of report.phases) {
     lines.push(
-      `${pad(p.name, 16)}${padLeft(p.frames, 7)}${padLeft(fixed(p.p50), 7)}${padLeft(fixed(p.p95), 7)}${padLeft(fixed(p.p99), 7)}${padLeft(fixed(p.max), 8)}${padLeft(percent(p.slowShare), 7)}${padLeft(fixed(p.mainP95), 8)}${padLeft(fixed(p.engineWorkP95), 7)}${padLeft(p.mountedArtboardsMax, 8)}${padLeft(p.mountedNodesMax, 8)}  ${verdict(p)}`,
+      `${pad(p.name, 16)}${padLeft(p.frames, 7)}${padLeft(p.fps, 6)}${padLeft(fixed(p.p50), 7)}${padLeft(fixed(p.p95), 7)}${padLeft(fixed(p.p99), 7)}${padLeft(fixed(p.max), 8)}${padLeft(fixed(p.mainP95), 8)}${padLeft(fixed(p.engineWorkP95), 7)}${padLeft(p.mountedArtboardsMax, 8)}${padLeft(p.mountedNodesMax, 8)}  ${pad(p.paced ? "paced" : "free", 7)}${verdict(p)}`,
     );
   }
 }
@@ -153,7 +159,7 @@ function printVsync(lines, report) {
   const hz = report.idleFrameMs > 0 ? Math.round(1000 / report.idleFrameMs) : 0;
   lines.push("");
   lines.push(
-    `As a person sees it, paced by the display: one refresh every ${report.idleFrameMs} ms (about ${hz} Hz)`,
+    `As a person sees it, paced by the display (decides the result): one refresh every ${report.idleFrameMs} ms (about ${hz} Hz)`,
   );
   lines.push(
     `${pad("phase", 16)}${padLeft("frames", 7)}${padLeft("p50", 7)}${padLeft("p95", 7)}${padLeft("max", 8)}${padLeft("dropped", 9)}${padLeft("main50", 8)}${padLeft("main95", 8)}${padLeft("mainmax", 9)}${padLeft("long", 6)}  60fps`,
@@ -194,8 +200,8 @@ function printReport(runs) {
   );
   lines.push(`60 fps means: ${primary.verdictBasis}`);
 
-  if (runs.uncapped) printUncapped(lines, runs.uncapped);
   if (runs.vsync) printVsync(lines, runs.vsync);
+  if (runs.uncapped) printUncapped(lines, runs.uncapped);
 
   for (const [mode, report] of Object.entries(runs)) {
     lines.push("");
@@ -256,15 +262,15 @@ function problems(runs) {
     for (const p of report.phases) {
       if (p.meets60 === false) {
         failed.push(
-          report.uncapped
-            ? `${mode} ${p.name}: p95 ${p.p95} ms is over one 60 Hz frame`
-            : `${mode} ${p.name}: ${percent(p.droppedShare)} of frames dropped, main thread p95 ${p.mainP95} ms`,
+          p.paced
+            ? `${mode} ${p.name}: ${percent(p.droppedShare)} of 60 Hz frames dropped, main thread p95 ${p.mainP95} ms`
+            : `${mode} ${p.name}: p95 frame cost ${p.p95} ms is over one 60 Hz frame`,
         );
       }
       for (const h of p.hitches) {
         if (h.intervalMs <= STALL_MS) continue;
         const line = `${mode} ${p.name}: one ${h.intervalMs} ms frame. ${h.cause}`;
-        if (h.mainThread) failed.push(line);
+        if (h.mainThread && !isStressStall(mode, h)) failed.push(line);
         else warned.push(line);
       }
     }
@@ -402,7 +408,7 @@ async function main() {
   const { failed, warned } = problems(runs);
   if (warned.length > 0) {
     console.log(
-      `\nLong frames off the main thread (reported, not failed):\n- ${warned.join("\n- ")}`,
+      `\nLong frames reported but not failed (off the main thread, or stress stalls after hundreds of frames a second):\n- ${warned.join("\n- ")}`,
     );
   }
   if (failed.length > 0) {

@@ -1946,18 +1946,21 @@ export class CanvasEngine {
 
   private recordNote(t: number, workMs: number): void {
     const p = this.pending;
-    const note: FrameNote = {
-      t,
-      workMs,
-      mounted: p.mounted,
-      unmounted: p.unmounted,
-      revealed: p.revealed,
-      captureMs: p.captureMs,
-      rasterReset: p.rasterReset,
-      motions: p.motions,
-    };
-    if (this.notes.length < NOTES_SIZE) this.notes.push(note);
-    else this.notes[this.noteIndex] = note;
+    // Reuse the ring's objects once it is full, so a frame allocates nothing.
+    let note = this.notes[this.noteIndex];
+    if (!note) {
+      note = { ...p, t, workMs };
+      this.notes.push(note);
+    } else {
+      note.t = t;
+      note.workMs = workMs;
+      note.mounted = p.mounted;
+      note.unmounted = p.unmounted;
+      note.revealed = p.revealed;
+      note.captureMs = p.captureMs;
+      note.rasterReset = p.rasterReset;
+      note.motions = p.motions;
+    }
     this.noteIndex = (this.noteIndex + 1) % NOTES_SIZE;
     p.mounted = 0;
     p.unmounted = 0;
@@ -1981,7 +1984,10 @@ export class CanvasEngine {
             ...this.notes.slice(this.noteIndex),
             ...this.notes.slice(0, this.noteIndex),
           ];
-    return ordered.filter((note) => note.t > since);
+    // Copies: the ring's objects are reused for later frames.
+    return ordered
+      .filter((note) => note.t > since)
+      .map((note) => ({ ...note }));
   }
 
   resetStats(): void {

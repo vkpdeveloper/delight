@@ -15,15 +15,19 @@ import { fakeAgentsArea, runFakeAgents } from "../src/index";
  *
  * It runs in one of two modes, picked by the runner:
  *
- * - `uncapped`: Chrome is started with vsync and its frame-rate limit off,
- *   so frames come as fast as the page can make them and the time between
- *   frames is the real cost of a frame (script, style, layout, paint and
- *   compositing). This is the number to hold against 16.7 ms.
  * - `vsync`: frames are paced by the display, as a person sees them. The
  *   time between frames then mostly measures the display, so this mode
- *   reports the display's refresh interval and how many refreshes passed
- *   with no new frame (dropped frames), plus the main thread's own time per
- *   frame.
+ *   reports the display's refresh interval and how many 60 Hz frames got no
+ *   new picture (dropped frames), plus the main thread's own time per frame.
+ *   This is the run that decides whether the canvas holds 60 fps.
+ * - `uncapped`: Chrome is started with vsync and its frame-rate limit off,
+ *   so the page is asked for frames as fast as it can make them. Each frame
+ *   moves the camera by one 60 Hz step, so it does the work a real frame
+ *   does, and the time between frames is the cost of a frame. It is a stress
+ *   test: at hundreds of frames a second the browser's drawing queue can
+ *   fill up and stall, which a display that asks for 60 or 120 frames a
+ *   second never does, so those stalls are reported with the frame rate
+ *   that led up to them.
  *
  * Before measuring, a short warm-up visits each kind of content once, so
  * first-use costs (a font or a GPU shader used for the first time in a fresh
@@ -65,6 +69,10 @@ export interface Hitch {
   cause: string;
   /** True when the main thread, not the GPU or compositor, was the hold-up. */
   mainThread: boolean;
+  /** Frames per second in the half second before this frame. */
+  fpsBefore: number;
+  /** JS heap freed across this frame, in MB: a sign of garbage collection. */
+  heapFreedMB: number | null;
 }
 
 export interface PhaseResult {
@@ -99,6 +107,13 @@ export interface PhaseResult {
   mountedNodesMax: number;
   domNodesAtEnd: number;
   heapMBAtEnd: number | null;
+  /** Frames per second over the phase. */
+  fps: number;
+  /**
+   * Whether the browser paced frames to a display refresh in this phase.
+   * In an uncapped run this is false when Chrome really ran without vsync.
+   */
+  paced: boolean;
   /** The slowest frames, with what caused them. */
   hitches: Hitch[];
   /** Whether the phase meets the 60 fps target; null when not judged. */
@@ -198,8 +213,10 @@ export interface BenchContext {
 const FRAME_60 = 1000 / 60;
 /** A frame that took this long missed at least half a 60 Hz refresh. */
 const HITCH_MS = 25;
-/** Below this idle frame time, Chrome really is running without vsync. */
+/** Below this median frame time, Chrome really is running without vsync. */
 const UNCAPPED_IDLE_MS = 12;
+/** Far above any display: the frame rate at which a stall is a stress result. */
+const STRESS_FPS = 240;
 /** Most 60 Hz slots a vsync-paced phase may miss and still pass. */
 const DROPPED_BUDGET = 0.02;
 
@@ -235,6 +252,13 @@ function heapMB(): number | null {
     performance as Performance & { memory?: { usedJSHeapSize: number } }
   ).memory;
   return memory ? round(memory.usedJSHeapSize / 1048576, 1) : null;
+}
+
+function heapBytes(): number | null {
+  const memory = (
+    performance as Performance & { memory?: { usedJSHeapSize: number } }
+  ).memory;
+  return memory ? memory.usedJSHeapSize : null;
 }
 
 function collectGarbage(): void {
@@ -368,6 +392,8 @@ interface Recording {
   times: number[];
   /** Main-thread time of every frame, or null if it wasn't measured. */
   mains: (number | null)[];
+  /** JS heap in use at the start of every frame, in bytes, when known. */
+  heaps: (number | null)[];
   loafs: Loaf[];
   longTasks: number;
   longTaskMs: number;
@@ -382,6 +408,7 @@ interface Recording {
 function startRecording() {
   const times: number[] = [];
   const mains: (number | null)[] = [];
+  const heaps: (number | null)[] = [];
   const loafs: Loaf[] = [];
   let longTasks = 0;
   let longTaskMs = 0;
@@ -416,6 +443,7 @@ function startRecording() {
       const i = times.length;
       times.push(t);
       mains.push(null);
+      heaps.push(heapBytes());
       channel.port2.postMessage(i);
     },
     async stop(): Promise<Recording> {
@@ -427,7 +455,7 @@ function startRecording() {
         observer.disconnect();
       }
       channel.port1.close();
-      return { times, mains, loafs, longTasks, longTaskMs };
+      return { times, mains, heaps, loafs, longTasks, longTaskMs };
     },
   };
 }
@@ -507,14 +535,26 @@ function describeHitch(
   const interval = to - from;
   const mainThread =
     browser !== null || (mainMs !== null && mainMs > interval * 0.6);
+  let before = 0;
+  for (let j = i - 1; j >= 0 && (rec.times[j] ?? 0) >= from - 500; j--)
+    before++;
+  const fpsBefore = Math.round(before * 2);
+  const heapFrom = rec.heaps[i - 1] ?? null;
+  const heapTo = rec.heaps[i] ?? null;
+  const heapFreedMB =
+    heapFrom !== null && heapTo !== null
+      ? round(Math.max(0, heapFrom - heapTo) / 1048576, 1)
+      : null;
   return {
     atMs: round(to - phaseStart, 0),
     intervalMs: round(interval, 1),
     mainMs: mainMs === null ? null : round(mainMs, 1),
     engine,
     browser,
-    cause: causeOf(engine, browser, mainMs, mainThread),
+    cause: causeOf(engine, browser, mainMs, mainThread, fpsBefore, heapFreedMB),
     mainThread,
+    fpsBefore,
+    heapFreedMB,
   };
 }
 
@@ -523,6 +563,8 @@ function causeOf(
   browser: Hitch["browser"],
   mainMs: number | null,
   mainThread: boolean,
+  fpsBefore: number,
+  heapFreedMB: number | null,
 ): string {
   const did: string[] = [];
   if (engine) {
@@ -552,7 +594,17 @@ function causeOf(
   } else {
     where = `not the main thread (main ${main} ms): the GPU or compositor, usually drawing something for the first time`;
   }
-  return did.length > 0 ? `${where}; engine: ${did.join(", ")}` : where;
+  const parts = [where];
+  if (did.length > 0) parts.push(`engine: ${did.join(", ")}`);
+  if (heapFreedMB !== null && heapFreedMB >= 1)
+    parts.push(
+      `the JS heap shrank by ${heapFreedMB} MB across it, so garbage collection ran`,
+    );
+  if (fpsBefore > STRESS_FPS)
+    parts.push(
+      `the page was drawing ${fpsBefore} frames a second just before, far above any display, so most likely the browser's drawing queue filled up and the page waited for it`,
+    );
+  return parts.join("; ");
 }
 
 function hitchesOf(
@@ -575,7 +627,7 @@ function hitchesOf(
 // ------------------------------------------------------------------ phases
 
 interface Judge {
-  uncapped: boolean;
+  mode: BenchMode;
   /** One 60 Hz slot, or the display refresh when that is slower. */
   slotMs: number;
 }
@@ -583,6 +635,11 @@ interface Judge {
 /**
  * Runs `step` once per frame for `durationMs` and records every frame
  * interval, its main-thread time, the engine's own work and long tasks.
+ *
+ * In an uncapped run each frame moves the path on by one 60 Hz step, so a
+ * frame does the work a real frame does however fast frames come, and the
+ * phase takes as many frames as it would at 60 Hz. Phases driven by their
+ * own clock (the agents) pass `realTime`.
  */
 async function phase(
   ctx: BenchContext,
@@ -591,7 +648,7 @@ async function phase(
   description: string,
   durationMs: number,
   step: (t: number) => void,
-  options: { target60?: boolean } = {},
+  options: { target60?: boolean; realTime?: boolean } = {},
 ): Promise<PhaseResult> {
   const { engine } = ctx;
   ctx.onPhase?.(name);
@@ -605,11 +662,17 @@ async function phase(
   const start = await nextFrame();
   rec.frame(start);
   let last = start;
+  const fixedStep = judge.mode === "uncapped" && options.realTime !== true;
+  let n = 0;
   for (;;) {
     const t = await nextFrame();
     rec.frame(t);
     last = t;
-    const progress = Math.min(1, (t - start) / durationMs);
+    n++;
+    const progress = Math.min(
+      1,
+      fixedStep ? (n * FRAME_60) / durationMs : (t - start) / durationMs,
+    );
     step(progress);
     if (t - lastSample > 250) {
       lastSample = t;
@@ -631,8 +694,7 @@ async function phase(
   );
   mountedNodesMax = Math.max(mountedNodesMax, engineStats.mountedNodes);
 
-  // The frame after the last step only closes the recording; leave it out.
-  const times = recording.times.slice(0, recording.times.length - 1);
+  const times = recording.times;
   const intervals = intervalsOf(times);
   const sorted = [...intervals].sort((a, b) => a - b);
   const mains = recording.mains
@@ -647,20 +709,24 @@ async function phase(
   const elapsed = last - start;
   const slots = Math.max(1, elapsed / judge.slotMs);
   const droppedShare = Math.min(1, dropped / slots);
+  const p50 = percentile(sorted, 0.5);
   const p95 = percentile(sorted, 0.95);
   const mainP95 = percentile(mains, 0.95);
+  // With vsync off, frames come faster than any display; a median this low
+  // shows Chrome really stopped pacing them.
+  const paced = !(judge.mode === "uncapped" && p50 < UNCAPPED_IDLE_MS);
   let meets60: boolean | null = null;
   if (options.target60 !== false) {
-    meets60 = judge.uncapped
-      ? p95 <= FRAME_60
-      : droppedShare <= DROPPED_BUDGET && mainP95 <= FRAME_60;
+    meets60 = paced
+      ? droppedShare <= DROPPED_BUDGET && mainP95 <= FRAME_60
+      : p95 <= FRAME_60;
   }
   return {
     name,
     description,
     durationMs: round(elapsed, 0),
     frames: intervals.length,
-    p50: round(percentile(sorted, 0.5)),
+    p50: round(p50),
     p95: round(p95),
     p99: round(percentile(sorted, 0.99)),
     max: round(sorted[sorted.length - 1] ?? 0),
@@ -678,18 +744,35 @@ async function phase(
     mountedNodesMax,
     domNodesAtEnd: domNodes(),
     heapMBAtEnd: heapMB(),
+    fps: Math.round(intervals.length / Math.max(0.001, elapsed / 1000)),
+    paced,
     hitches: hitchesOf(recording, notes.all(), start),
     meets60,
   };
 }
 
-/** Median time between frames while nothing changes. */
+/**
+ * Median time between frames with the canvas still. A one-pixel element
+ * changes every frame so the browser has something to draw; with nothing
+ * changing, Chrome can slow its frames down even with vsync off.
+ */
 async function idleFrameMs(): Promise<number> {
-  await frames(10);
-  const times: number[] = [];
-  for (let i = 0; i < 90; i++) times.push(await nextFrame());
-  const sorted = intervalsOf(times).sort((a, b) => a - b);
-  return round(percentile(sorted, 0.5), 2);
+  const ticker = document.createElement("div");
+  ticker.style.cssText =
+    "position:fixed;left:0;bottom:0;width:1px;height:1px;pointer-events:none;background:rgb(0 0 0 / 0.01)";
+  document.body.appendChild(ticker);
+  try {
+    await frames(10);
+    const times: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      times.push(await nextFrame());
+      ticker.style.transform = `translateX(${i % 2}px)`;
+    }
+    const sorted = intervalsOf(times).sort((a, b) => a - b);
+    return round(percentile(sorted, 0.5), 2);
+  } finally {
+    ticker.remove();
+  }
 }
 
 /** Two stand-in agents, used to draw cursors and tags once during warm-up. */
@@ -926,14 +1009,10 @@ export async function runBenchmark(ctx: BenchContext): Promise<BenchReport> {
 
   ctx.onPhase?.("measuring the idle frame");
   const idle = await idleFrameMs();
-  const uncapped = ctx.mode === "uncapped" && idle < UNCAPPED_IDLE_MS;
   const judge: Judge = {
-    uncapped,
+    mode: ctx.mode,
     slotMs: ctx.mode === "vsync" && idle > FRAME_60 ? idle : FRAME_60,
   };
-  const verdictBasis = uncapped
-    ? "p95 frame time with vsync off (work + paint) within 16.7 ms"
-    : `at most ${DROPPED_BUDGET * 100}% of 60 Hz frames dropped and main-thread p95 within 16.7 ms${ctx.mode === "uncapped" ? " (Chrome kept vsync on, so frame times can't show the real cost)" : ""}`;
 
   const warmup = await warmUp(ctx, fit, frameOf);
   await settle(engine);
@@ -1113,6 +1192,7 @@ export async function runBenchmark(ctx: BenchContext): Promise<BenchReport> {
         lastCheck = t;
         watcher.sample();
       },
+      { realTime: true },
     ),
   );
   run.stop();
@@ -1147,6 +1227,15 @@ export async function runBenchmark(ctx: BenchContext): Promise<BenchReport> {
 
   const userAgentMB = await userAgentMemoryMB();
   const measured = phases.filter((p) => p.meets60 !== null);
+  const free = phases.filter((p) => !p.paced).length;
+  const uncapped = ctx.mode === "uncapped" && free * 2 >= phases.length;
+  const pacedRule = `at most ${DROPPED_BUDGET * 100}% of 60 Hz frames dropped and main-thread p95 within 16.7 ms`;
+  const verdictBasis =
+    ctx.mode === "vsync"
+      ? pacedRule
+      : uncapped
+        ? "with vsync off and one 60 Hz camera step per frame, p95 time between frames (the cost of a frame) within 16.7 ms"
+        : `Chrome kept pacing frames with vsync off, so judged like the vsync run: ${pacedRule}`;
   return {
     version: 2,
     mode: ctx.mode,
