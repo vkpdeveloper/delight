@@ -5,21 +5,20 @@
 //! settings, and checkpoint bytes.
 
 use delight_protocol::sync::{
-    ArtboardChanged, AssetChanged, Change, CollectionChanged, ComponentChanged, NodeChanged,
-    PageChanged, Removed, VariableChanged,
+    ArtboardChanged, AssetChanged, Change, CollectionChanged, ComponentChanged, ExceptionChanged,
+    NodeChanged, PageChanged, Removed, VariableChanged,
 };
 use delight_protocol::{
     Actor, ActorId, ActorKind, AgentInfo, AgentSessionId, Artboard, ArtboardId, Asset, AssetId,
-    AssetKind, AssetLicense, ChangeSummary, CheckStatus, CheckSummary, CheckpointId,
-    ClientInfo, ClientKind, CollectionId, ComponentDefinition, ComponentId, CurrentRevisions,
-    ErrorCode, ExceptionId, ExceptionScope, FORMAT_VERSION, HistoryEntry, InstanceData, ModeId,
-    Node, NodeId, NodeKind, OperationId, Page, PageId, PolicyException, Project, ProjectId,
-    PropKey, PropValue, StringValue, TokenRef, Variable, VariableCollection, VariableId,
-    WriteResult,
+    AssetKind, AssetLicense, ChangeSummary, CheckStatus, CheckSummary, CheckpointId, ClientInfo,
+    ClientKind, CollectionId, ComponentDefinition, ComponentId, CurrentRevisions, ErrorCode,
+    ExceptionId, ExceptionScope, FORMAT_VERSION, HistoryEntry, InstanceData, ModeId, Node, NodeId,
+    NodeKind, OperationId, Page, PageId, PolicyException, Project, ProjectId, PropKey, PropValue,
+    StringValue, TokenRef, Variable, VariableCollection, VariableId, WriteResult,
 };
 use delight_store::{
-    Commit, ExceptionChange, NewCheckpoint, OpenOptions, Receipt, SCHEMA_VERSION, Store,
-    Synchronous, UsageKind, sha256_hex,
+    Commit, NewCheckpoint, OpenOptions, Receipt, SCHEMA_VERSION, Store, Synchronous, UsageKind,
+    sha256_hex,
 };
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -63,7 +62,13 @@ fn agent(name: &str, kind: ClientKind, client: &str, model: &str, effort: &str) 
 }
 
 fn amber_falcon() -> Actor {
-    agent("Amber Falcon", ClientKind::Codex, "codex", "gpt-6.3-astra", "high")
+    agent(
+        "Amber Falcon",
+        ClientKind::Codex,
+        "codex",
+        "gpt-6.3-astra",
+        "high",
+    )
 }
 
 fn cobalt_heron() -> Actor {
@@ -263,12 +268,19 @@ fn is_library(change: &Change) -> bool {
             | Change::ComponentRemoved(_)
             | Change::AssetUpserted(_)
             | Change::AssetRemoved(_)
+            | Change::ExceptionUpserted(_)
+            | Change::ExceptionRemoved(_)
     )
 }
 
 /// A commit the way the runtime builds one: next revisions, a receipt and
 /// an attributed history entry.
-fn build_commit(store: &Store, actor: &Actor, changes: Vec<Change>, content: Vec<Vec<u8>>) -> Commit {
+fn build_commit(
+    store: &Store,
+    actor: &Actor,
+    changes: Vec<Change>,
+    content: Vec<Vec<u8>>,
+) -> Commit {
     let current = store.project().unwrap();
     let library = changes.iter().any(is_library);
     let document = changes.iter().any(|change| !is_library(change));
@@ -321,7 +333,6 @@ fn build_commit(store: &Store, actor: &Actor, changes: Vec<Change>, content: Vec
         },
         expected: None,
         changes,
-        exceptions: Vec::new(),
         history: Some(history),
         actors: Vec::new(),
         asset_content: content,
@@ -401,7 +412,12 @@ fn subtree_read_uses_indexes_on_100k_nodes() {
         }
         for parent in level.iter().take(389) {
             for child in 0..10 {
-                changes.push(up_node(&node(&board.id, Some(parent), child, NodeKind::Text)));
+                changes.push(up_node(&node(
+                    &board.id,
+                    Some(parent),
+                    child,
+                    NodeKind::Text,
+                )));
             }
         }
         assert_eq!(changes.len(), 5_001);
@@ -415,7 +431,10 @@ fn subtree_read_uses_indexes_on_100k_nodes() {
 
     let plan = store.subtree_query_plan(&board, None, 3).unwrap();
     println!("subtree plan:\n  {}", plan.join("\n  "));
-    assert!(!scans_nodes(&plan), "the subtree read scans the node table: {plan:?}");
+    assert!(
+        !scans_nodes(&plan),
+        "the subtree read scans the node table: {plan:?}"
+    );
 
     let mut times = Vec::new();
     let mut subtree = None;
@@ -466,7 +485,11 @@ fn commit_and_receipt_land_together_or_not_at_all() {
     let actor = cobalt_heron();
     let page = page(0);
     let board = artboard(&page, 0);
-    let first = write(&mut store, &actor, vec![up_page(&page), up_artboard(&board)]);
+    let first = write(
+        &mut store,
+        &actor,
+        vec![up_page(&page), up_artboard(&board)],
+    );
 
     let stored = store.receipt(&first.receipt.operation_id).unwrap().unwrap();
     assert_eq!(stored, first.receipt);
@@ -484,10 +507,20 @@ fn commit_and_receipt_land_together_or_not_at_all() {
     // time: no node, no receipt, no history, no new revision.
     let orphan = node(&ArtboardId::generate(), None, 0, NodeKind::Frame);
     let fine = node(&board.id, None, 1, NodeKind::Frame);
-    let failing = build_commit(&store, &actor, vec![up_node(&fine), up_node(&orphan)], Vec::new());
+    let failing = build_commit(
+        &store,
+        &actor,
+        vec![up_node(&fine), up_node(&orphan)],
+        Vec::new(),
+    );
     let error = store.commit(&failing).unwrap_err();
     assert_eq!(error.code(), ErrorCode::InvalidRequest, "{error}");
-    assert!(store.receipt(&failing.receipt.operation_id).unwrap().is_none());
+    assert!(
+        store
+            .receipt(&failing.receipt.operation_id)
+            .unwrap()
+            .is_none()
+    );
     assert!(store.node(&fine.id).unwrap().is_none());
     assert_eq!(store.receipt_count().unwrap(), 1);
     assert_eq!(store.history(0, 10).unwrap().len(), 1);
@@ -504,7 +537,16 @@ fn commit_and_receipt_land_together_or_not_at_all() {
     });
     let error = store.commit(&stale).unwrap_err();
     assert_eq!(error.code(), ErrorCode::StaleRevision);
-    assert_eq!(error.protocol().details.current.as_ref().unwrap().document_revision, 1);
+    assert_eq!(
+        error
+            .protocol()
+            .details
+            .current
+            .as_ref()
+            .unwrap()
+            .document_revision,
+        1
+    );
     assert!(store.node(&fine.id).unwrap().is_none());
 
     // The same commit with the right revisions lands, receipt and all.
@@ -516,7 +558,12 @@ fn commit_and_receipt_land_together_or_not_at_all() {
     });
     store.commit(&stale).unwrap();
     assert!(store.node(&fine.id).unwrap().is_some());
-    assert!(store.receipt(&stale.receipt.operation_id).unwrap().is_some());
+    assert!(
+        store
+            .receipt(&stale.receipt.operation_id)
+            .unwrap()
+            .is_some()
+    );
     assert_eq!(store.project().unwrap().document_revision, 2);
 }
 
@@ -533,7 +580,12 @@ fn checkpoint_after_editing_three_of_500_artboards_reuses_the_rest() {
     let surface = color_variable(&colors, "surface", "#ffffff");
     let button = component("Button", "export function Button() { return <button /> }");
     let image = bytes_of(7, 4096);
-    let hero = asset(AssetKind::Image, "hero.png", &image, AssetLicense::Redistributable);
+    let hero = asset(
+        AssetKind::Image,
+        "hero.png",
+        &image,
+        AssetLicense::Redistributable,
+    );
     write_with(
         &mut store,
         &actor,
@@ -646,7 +698,11 @@ fn checkpoint_after_editing_three_of_500_artboards_reuses_the_rest() {
     let old = store.load_checkpoint(&first.id).unwrap();
     assert_eq!(old.artboards.len(), 500);
     assert_eq!(
-        old.library.variables.iter().find(|v| v.id == brand.id).unwrap(),
+        old.library
+            .variables
+            .iter()
+            .find(|v| v.id == brand.id)
+            .unwrap(),
         &brand
     );
     assert_eq!(old.library.components[0], button);
@@ -694,7 +750,12 @@ fn export_while_another_connection_writes_passes_integrity_check() {
         for index in 0..300 {
             let mut changes = Vec::new();
             for child in 0..10 {
-                changes.push(up_node(&node(&board_id, None, 10_000 + index * 10 + child, NodeKind::Text)));
+                changes.push(up_node(&node(
+                    &board_id,
+                    None,
+                    10_000 + index * 10 + child,
+                    NodeKind::Text,
+                )));
             }
             write(&mut other, &actor, changes);
         }
@@ -709,7 +770,11 @@ fn export_while_another_connection_writes_passes_integrity_check() {
         let check = copy.check_integrity().unwrap();
         assert!(check.ok, "{:?}", check.problems);
         assert!(copy.node_count().unwrap() >= 2_000);
-        assert!(!dir.path().join(format!("copy-{copies}.delight.partial")).exists());
+        assert!(
+            !dir.path()
+                .join(format!("copy-{copies}.delight.partial"))
+                .exists()
+        );
         copies += 1;
     }
     writer.join().unwrap();
@@ -749,8 +814,11 @@ fn newer_format_is_refused_without_modification() {
     let conn = rusqlite::Connection::open(&path).unwrap();
     conn.pragma_update(None, "user_version", i64::from(SCHEMA_VERSION))
         .unwrap();
-    conn.execute("UPDATE meta SET value = '2' WHERE key = 'format_version'", [])
-        .unwrap();
+    conn.execute(
+        "UPDATE meta SET value = '2' WHERE key = 'format_version'",
+        [],
+    )
+    .unwrap();
     drop(conn);
     let before = std::fs::read(&path).unwrap();
     let error = Store::open(&path, &OpenOptions::default()).unwrap_err();
@@ -763,8 +831,11 @@ fn newer_format_is_refused_without_modification() {
 fn other_files_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     let text = dir.path().join("notes.delight");
-    std::fs::write(&text, "not a database, just some text that is long enough to have a header")
-        .unwrap();
+    std::fs::write(
+        &text,
+        "not a database, just some text that is long enough to have a header",
+    )
+    .unwrap();
     let error = Store::open(&text, &OpenOptions::default()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::UnsupportedFormat, "{error}");
 
@@ -887,7 +958,11 @@ fn full_disk_is_reported_and_the_write_can_be_retried() {
     let actor = amber_falcon();
     let page = page(0);
     let board = artboard(&page, 0);
-    write(&mut store, &actor, vec![up_page(&page), up_artboard(&board)]);
+    write(
+        &mut store,
+        &actor,
+        vec![up_page(&page), up_artboard(&board)],
+    );
     let size = store.stats().unwrap().page_count * store.stats().unwrap().page_size;
     drop(store);
 
@@ -906,7 +981,12 @@ fn full_disk_is_reported_and_the_write_can_be_retried() {
     let error = store.commit(&commit).unwrap_err();
     assert_eq!(error.code(), ErrorCode::DiskFull, "{error}");
     assert!(error.protocol().details.next_action.is_some());
-    assert!(store.receipt(&commit.receipt.operation_id).unwrap().is_none());
+    assert!(
+        store
+            .receipt(&commit.receipt.operation_id)
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(store.node_count().unwrap(), 0);
     assert_eq!(store.project().unwrap().document_revision, 1);
     drop(store);
@@ -932,9 +1012,24 @@ fn checkpoints_keep_old_library_content_after_changes() {
     let image = bytes_of(1, 2048);
     let font = bytes_of(2, 3000);
     let restricted = bytes_of(3, 1000);
-    let hero = asset(AssetKind::Image, "hero.png", &image, AssetLicense::Redistributable);
-    let inter = asset(AssetKind::Font, "Inter", &font, AssetLicense::Redistributable);
-    let brand_font = asset(AssetKind::Font, "Brand Sans", &restricted, AssetLicense::Restricted);
+    let hero = asset(
+        AssetKind::Image,
+        "hero.png",
+        &image,
+        AssetLicense::Redistributable,
+    );
+    let inter = asset(
+        AssetKind::Font,
+        "Inter",
+        &font,
+        AssetLicense::Redistributable,
+    );
+    let brand_font = asset(
+        AssetKind::Font,
+        "Brand Sans",
+        &restricted,
+        AssetLicense::Restricted,
+    );
     let mut picture = node(&board.id, None, 0, NodeKind::Image);
     picture.props.insert(
         PropKey::new("assetId"),
@@ -963,7 +1058,10 @@ fn checkpoints_keep_old_library_content_after_changes() {
     let fonts = store.fonts().unwrap();
     let brand_status = fonts.iter().find(|f| f.asset.id == brand_font.id).unwrap();
     assert!(brand_status.flagged && !brand_status.embedded);
-    assert_eq!(brand_status.asset.fallback_family.as_deref(), Some("system-ui"));
+    assert_eq!(
+        brand_status.asset.fallback_family.as_deref(),
+        Some("system-ui")
+    );
     assert!(store.content(&brand_font.sha256).unwrap().is_none());
     let inter_status = fonts.iter().find(|f| f.asset.id == inter.id).unwrap();
     assert!(inter_status.embedded && !inter_status.flagged);
@@ -1015,7 +1113,12 @@ fn checkpoints_keep_old_library_content_after_changes() {
     assert_eq!(old.checkpoint.note, "Before the rebrand");
     assert_eq!(old.library.variables, vec![brand]);
     assert_eq!(old.library.components, vec![card]);
-    let old_inter = old.library.assets.iter().find(|a| a.id == inter.id).unwrap();
+    let old_inter = old
+        .library
+        .assets
+        .iter()
+        .find(|a| a.id == inter.id)
+        .unwrap();
     assert_eq!(store.content(&old_inter.sha256).unwrap().unwrap(), font);
     let old_hero = old.library.assets.iter().find(|a| a.id == hero.id).unwrap();
     assert_eq!(store.content(&old_hero.sha256).unwrap().unwrap(), image);
@@ -1040,9 +1143,21 @@ fn history_keeps_agent_attribution() {
     let cobalt = cobalt_heron();
     let page = page(0);
     let board = artboard(&page, 0);
-    write(&mut store, &amber, vec![up_page(&page), up_artboard(&board)]);
-    write(&mut store, &cobalt, vec![up_node(&node(&board.id, None, 0, NodeKind::Frame))]);
-    write(&mut store, &amber, vec![up_node(&node(&board.id, None, 1, NodeKind::Frame))]);
+    write(
+        &mut store,
+        &amber,
+        vec![up_page(&page), up_artboard(&board)],
+    );
+    write(
+        &mut store,
+        &cobalt,
+        vec![up_node(&node(&board.id, None, 0, NodeKind::Frame))],
+    );
+    write(
+        &mut store,
+        &amber,
+        vec![up_node(&node(&board.id, None, 1, NodeKind::Frame))],
+    );
 
     // Amber Falcon redeclares a lower effort: a new actor, the old one kept.
     let mut amber_low = amber.clone();
@@ -1050,7 +1165,11 @@ fn history_keeps_agent_attribution() {
     if let Some(info) = amber_low.agent.as_mut() {
         info.reasoning_effort = "low".into();
     }
-    write(&mut store, &amber_low, vec![up_node(&node(&board.id, None, 2, NodeKind::Frame))]);
+    write(
+        &mut store,
+        &amber_low,
+        vec![up_node(&node(&board.id, None, 2, NodeKind::Frame))],
+    );
     drop(store);
 
     let store = Store::open(&path, &OpenOptions::default()).unwrap();
@@ -1087,7 +1206,11 @@ fn commit_latency_under_both_durability_settings() {
         let actor = amber_falcon();
         let page = page(0);
         let board = artboard(&page, 0);
-        write(&mut store, &actor, vec![up_page(&page), up_artboard(&board)]);
+        write(
+            &mut store,
+            &actor,
+            vec![up_page(&page), up_artboard(&board)],
+        );
         let mut times = Vec::new();
         for index in 0..300 {
             let mut item = node(&board.id, None, index, NodeKind::Frame);
@@ -1175,8 +1298,14 @@ fn reference_lookups_and_cascading_removal() {
     assert_eq!(primary_users[0].kind, UsageKind::Node);
     assert_eq!(primary_users[0].artboard_id.as_ref(), Some(&board.id));
     let badge_users = store.component_usages(&badge.id).unwrap();
-    let kinds: BTreeSet<_> = badge_users.iter().map(|u| format!("{:?}", u.kind)).collect();
-    assert_eq!(kinds, BTreeSet::from(["Component".to_owned(), "Node".to_owned()]));
+    let kinds: BTreeSet<_> = badge_users
+        .iter()
+        .map(|u| format!("{:?}", u.kind))
+        .collect();
+    assert_eq!(
+        kinds,
+        BTreeSet::from(["Component".to_owned(), "Node".to_owned()])
+    );
     assert_eq!(store.instance_count(&badge.id).unwrap(), 1);
 
     let map = store.project_map().unwrap();
@@ -1184,23 +1313,42 @@ fn reference_lookups_and_cascading_removal() {
     assert_eq!(map.artboards, vec![board.clone()]);
     let outline = store.page_outline(&page.id).unwrap();
     assert_eq!(outline.artboards.len(), 1);
-    assert_eq!(store.page_outline(&PageId::generate()).unwrap_err().code(), ErrorCode::NotFound);
+    assert_eq!(
+        store.page_outline(&PageId::generate()).unwrap_err().code(),
+        ErrorCode::NotFound
+    );
 
     // Removing the frame removes its subtree and its references.
-    write(&mut store, &actor, vec![removed(Change::NodeRemoved, frame.id.as_str())]);
+    write(
+        &mut store,
+        &actor,
+        vec![removed(Change::NodeRemoved, frame.id.as_str())],
+    );
     assert_eq!(store.node_count().unwrap(), 0);
     assert_eq!(store.instance_count(&badge.id).unwrap(), 0);
     assert!(store.variable_usages(&primary.id).unwrap().is_empty());
 
     // Removing the collection removes its variables.
-    write(&mut store, &actor, vec![removed(Change::CollectionRemoved, colors.id.as_str())]);
+    write(
+        &mut store,
+        &actor,
+        vec![removed(Change::CollectionRemoved, colors.id.as_str())],
+    );
     let library = store.library().unwrap();
     assert!(library.collections.is_empty() && library.variables.is_empty());
     assert!(store.variable_usages(&base.id).unwrap().is_empty());
 
     // Removing the page removes its artboards and their nodes.
-    write(&mut store, &actor, vec![up_node(&node(&board.id, None, 0, NodeKind::Frame))]);
-    write(&mut store, &actor, vec![removed(Change::PageRemoved, page.id.as_str())]);
+    write(
+        &mut store,
+        &actor,
+        vec![up_node(&node(&board.id, None, 0, NodeKind::Frame))],
+    );
+    write(
+        &mut store,
+        &actor,
+        vec![removed(Change::PageRemoved, page.id.as_str())],
+    );
     assert!(store.pages().unwrap().is_empty());
     assert!(store.artboard(&board.id).unwrap().is_none());
     assert_eq!(store.node_count().unwrap(), 0);
@@ -1226,18 +1374,35 @@ fn exceptions_and_receipt_replay() {
         revision: 1,
         created_at: NOW.into(),
     };
-    let mut commit = build_commit(&store, &actor, vec![up_page(&page), up_artboard(&board)], Vec::new());
-    commit.exceptions = vec![ExceptionChange::Upserted(exception.clone())];
+    let commit = build_commit(
+        &store,
+        &actor,
+        vec![
+            up_page(&page),
+            up_artboard(&board),
+            Change::ExceptionUpserted(ExceptionChanged {
+                exception: exception.clone(),
+            }),
+        ],
+        Vec::new(),
+    );
     store.commit(&commit).unwrap();
     assert_eq!(store.exceptions().unwrap(), vec![exception.clone()]);
 
     // A retry looks the receipt up and returns the stored result.
-    let replay = store.receipt(&commit.receipt.operation_id).unwrap().unwrap();
+    let replay = store
+        .receipt(&commit.receipt.operation_id)
+        .unwrap()
+        .unwrap();
     assert_eq!(replay.result, commit.receipt.result);
     assert_eq!(replay.request_hash, commit.receipt.request_hash);
 
-    let mut remove = build_commit(&store, &actor, Vec::new(), Vec::new());
-    remove.exceptions = vec![ExceptionChange::Removed(exception.id.clone())];
+    let remove = build_commit(
+        &store,
+        &actor,
+        vec![removed(Change::ExceptionRemoved, exception.id.as_str())],
+        Vec::new(),
+    );
     store.commit(&remove).unwrap();
     assert!(store.exceptions().unwrap().is_empty());
 }

@@ -94,7 +94,11 @@ ORDER BY sub.depth, m.parent_id, m.ord";
 
 impl Store {
     /// Runs `sql` and decodes the first column of each row as JSON.
-    pub(crate) fn bodies<T: DeserializeOwned, P: Params>(&self, sql: &str, params: P) -> Result<Vec<T>> {
+    pub(crate) fn bodies<T: DeserializeOwned, P: Params>(
+        &self,
+        sql: &str,
+        params: P,
+    ) -> Result<Vec<T>> {
         let mut stmt = self.conn.prepare_cached(sql)?;
         let texts = stmt
             .query_map(params, |row| row.get::<_, String>(0))?
@@ -172,7 +176,10 @@ impl Store {
     /// One page and a summary of its artboards.
     pub fn page_outline(&self, page_id: &PageId) -> Result<PageOutline> {
         let page = self.page(page_id)?.ok_or_else(|| {
-            StoreError::new(ErrorCode::NotFound, format!("page `{page_id}` does not exist"))
+            StoreError::new(
+                ErrorCode::NotFound,
+                format!("page `{page_id}` does not exist"),
+            )
         })?;
         let artboards = self
             .artboards(page_id)?
@@ -285,8 +292,11 @@ impl Store {
                 let mut stmt = self
                     .conn
                     .prepare(&format!("EXPLAIN QUERY PLAN {SUBTREE_FROM_NODE}"))?;
-                let mut rows =
-                    stmt.query(rusqlite::params![artboard_id.as_str(), depth, root.as_str()])?;
+                let mut rows = stmt.query(rusqlite::params![
+                    artboard_id.as_str(),
+                    depth,
+                    root.as_str()
+                ])?;
                 while let Some(row) = rows.next()? {
                     details.push(row.get::<_, String>(3)?);
                 }
@@ -311,11 +321,11 @@ impl Store {
 
     /// The enforcement level and rule settings.
     pub fn policy(&self) -> Result<Policy> {
-        let enforcement: String =
-            self.conn
-                .query_row("SELECT enforcement FROM policy WHERE singleton = 1", [], |row| {
-                    row.get(0)
-                })?;
+        let enforcement: String = self.conn.query_row(
+            "SELECT enforcement FROM policy WHERE singleton = 1",
+            [],
+            |row| row.get(0),
+        )?;
         let rules: Vec<RuleConfig> =
             self.bodies("SELECT body FROM rules ORDER BY position, rule", [])?;
         Ok(Policy {
@@ -383,10 +393,12 @@ impl Store {
 
     /// How many nodes refer to a component: its instances.
     pub fn instance_count(&self, id: &ComponentId) -> Result<u64> {
-        let count: i64 = self.conn.prepare_cached(
-            "SELECT count(*) FROM refs WHERE target_id = ?1 AND owner_kind = 'node'",
-        )?
-        .query_row([id.as_str()], |row| row.get(0))?;
+        let count: i64 = self
+            .conn
+            .prepare_cached(
+                "SELECT count(*) FROM refs WHERE target_id = ?1 AND owner_kind = 'node'",
+            )?
+            .query_row([id.as_str()], |row| row.get(0))?;
         Ok(from_sql_int(count))
     }
 
@@ -396,7 +408,9 @@ impl Store {
             .conn
             .prepare_cached("SELECT body, embedded FROM assets WHERE kind = 'font' ORDER BY id")?;
         let rows = stmt
-            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)))?
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?))
+            })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         rows.into_iter()
             .map(|(body, embedded)| {

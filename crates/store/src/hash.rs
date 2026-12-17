@@ -17,7 +17,10 @@ pub fn sha256_hex(data: &[u8]) -> String {
 
 /// Whether `value` looks like a lowercase hex SHA-256.
 pub fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 #[cfg(test)]

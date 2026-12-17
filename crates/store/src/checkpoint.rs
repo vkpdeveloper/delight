@@ -13,8 +13,8 @@ use crate::hash::sha256_hex;
 use crate::{Store, from_sql_int, to_sql_int};
 use delight_protocol::sync::ArtboardSnapshot;
 use delight_protocol::{
-    Actor, ArtboardId, Checkpoint, CheckpointId, ErrorCode, FORMAT_VERSION, Library, Page,
-    Policy, PolicyException, Project, ProjectId,
+    Actor, ArtboardId, Checkpoint, CheckpointId, ErrorCode, FORMAT_VERSION, Library, Page, Policy,
+    PolicyException, Project, ProjectId,
 };
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::de::DeserializeOwned;
@@ -270,7 +270,10 @@ fn snapshots<T: DeserializeOwned>(conn: &Connection, entries: &[ManifestEntry]) 
 }
 
 fn not_found(id: &CheckpointId) -> StoreError {
-    StoreError::new(ErrorCode::NotFound, format!("checkpoint `{id}` does not exist"))
+    StoreError::new(
+        ErrorCode::NotFound,
+        format!("checkpoint `{id}` does not exist"),
+    )
 }
 
 /// Sums the second column and collects the first.
@@ -330,7 +333,10 @@ impl Store {
             )
             .optional()?
             .ok_or_else(|| {
-                StoreError::new(ErrorCode::ProjectNotOpen, "this file does not hold a project yet")
+                StoreError::new(
+                    ErrorCode::ProjectNotOpen,
+                    "this file does not hold a project yet",
+                )
             })?;
 
         let previous: Option<String> = tx
@@ -340,9 +346,7 @@ impl Store {
                 |row| row.get(0),
             )
             .optional()?;
-        let previous: Option<Manifest> = previous
-            .map(|hash| snapshot(&tx, &hash))
-            .transpose()?;
+        let previous: Option<Manifest> = previous.map(|hash| snapshot(&tx, &hash)).transpose()?;
 
         let mut builder = Builder {
             conn: &tx,
@@ -358,8 +362,10 @@ impl Store {
             VARIABLE,
             "SELECT id, body FROM variables ORDER BY collection_id, name, id",
         )?;
-        let components =
-            builder.records(COMPONENT, "SELECT id, body FROM components ORDER BY name, id")?;
+        let components = builder.records(
+            COMPONENT,
+            "SELECT id, body FROM components ORDER BY name, id",
+        )?;
         let assets = builder.records(ASSET, "SELECT id, body FROM assets ORDER BY id")?;
         let pages = body_array(&tx, "SELECT body FROM pages ORDER BY ord, id")?;
         let pages = builder.put(PAGES, pages.as_bytes())?;
@@ -675,14 +681,22 @@ mod tests {
             pages: String::new(),
             policy: String::new(),
             exceptions: String::new(),
-            artboards: vec![entry("ab_1", "h1"), entry("ab_2", "h2"), entry("ab_3", "h3")],
+            artboards: vec![
+                entry("ab_1", "h1"),
+                entry("ab_2", "h2"),
+                entry("ab_3", "h3"),
+            ],
             collections: vec![],
             variables: vec![],
             components: vec![],
             assets: vec![],
             blobs: vec![],
         };
-        let current = [entry("ab_1", "h1"), entry("ab_2", "x2"), entry("ab_4", "h4")];
+        let current = [
+            entry("ab_1", "h1"),
+            entry("ab_2", "x2"),
+            entry("ab_4", "h4"),
+        ];
         let changed = changed_artboards(Some(&previous), &current);
         let ids: Vec<&str> = changed.iter().map(ArtboardId::as_str).collect();
         assert_eq!(ids, ["ab_2", "ab_4", "ab_3"]);

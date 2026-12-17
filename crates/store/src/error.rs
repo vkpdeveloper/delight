@@ -60,7 +60,8 @@ impl From<StoreError> for ProtocolError {
     }
 }
 
-const KEEP_INPUT: &str = "Nothing was saved and the pending input is kept; retry once the cause is fixed.";
+const KEEP_INPUT: &str =
+    "Nothing was saved and the pending input is kept; retry once the cause is fixed.";
 
 impl From<rusqlite::Error> for StoreError {
     fn from(error: rusqlite::Error) -> Self {
@@ -97,10 +98,11 @@ impl From<rusqlite::Error> for StoreError {
                 format!("the .delight file is busy: {error}"),
             )
             .with_next_action(format!("Retry shortly. {KEEP_INPUT}")),
-            Sqlite::SystemIoFailure | Sqlite::CannotOpen | Sqlite::NoLargeFileSupport => {
-                Self::new(ErrorCode::Io, format!("could not read or write the file: {error}"))
-                    .with_next_action(KEEP_INPUT)
-            }
+            Sqlite::SystemIoFailure | Sqlite::CannotOpen | Sqlite::NoLargeFileSupport => Self::new(
+                ErrorCode::Io,
+                format!("could not read or write the file: {error}"),
+            )
+            .with_next_action(KEEP_INPUT),
             Sqlite::ConstraintViolation => Self::new(
                 ErrorCode::InvalidRequest,
                 format!("the changes break a stored constraint: {error}"),
@@ -131,7 +133,8 @@ impl From<std::io::Error> for StoreError {
                 format!("permission denied: {error}"),
             )
             .with_next_action(KEEP_INPUT),
-            _ => Self::new(ErrorCode::Io, format!("file error: {error}")).with_next_action(KEEP_INPUT),
+            _ => Self::new(ErrorCode::Io, format!("file error: {error}"))
+                .with_next_action(KEEP_INPUT),
         }
     }
 }
@@ -154,17 +157,26 @@ mod tests {
             rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_NOTADB),
             None,
         );
-        assert_eq!(StoreError::from(not_db).code(), ErrorCode::UnsupportedFormat);
+        assert_eq!(
+            StoreError::from(not_db).code(),
+            ErrorCode::UnsupportedFormat
+        );
 
         let readonly = rusqlite::Error::SqliteFailure(
             rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_READONLY),
             None,
         );
-        assert_eq!(StoreError::from(readonly).code(), ErrorCode::PermissionDenied);
+        assert_eq!(
+            StoreError::from(readonly).code(),
+            ErrorCode::PermissionDenied
+        );
     }
 
     #[test]
     fn stays_small() {
-        assert_eq!(std::mem::size_of::<StoreError>(), std::mem::size_of::<usize>());
+        assert_eq!(
+            std::mem::size_of::<StoreError>(),
+            std::mem::size_of::<usize>()
+        );
     }
 }

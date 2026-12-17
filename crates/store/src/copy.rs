@@ -227,7 +227,11 @@ fn backup_path(path: &Path, version: u32) -> Result<PathBuf> {
 
 /// Copies a file about to be migrated to a backup beside it. Returns the
 /// backup's file name, which is all the file records about it.
-pub(crate) fn backup_before_migration(conn: &Connection, path: &Path, version: u32) -> Result<String> {
+pub(crate) fn backup_before_migration(
+    conn: &Connection,
+    path: &Path,
+    version: u32,
+) -> Result<String> {
     let target = backup_path(path, version)?;
     if let Err(error) = backup_into(conn, &target) {
         let _ = std::fs::remove_file(&target);
@@ -309,7 +313,10 @@ impl Store {
     pub fn export_copy(&self, dest: impl AsRef<Path>) -> Result<ExportReport> {
         let dest = dest.as_ref();
         let started = Instant::now();
-        let same = match (std::fs::canonicalize(&self.path), std::fs::canonicalize(dest)) {
+        let same = match (
+            std::fs::canonicalize(&self.path),
+            std::fs::canonicalize(dest),
+        ) {
             (Ok(own), Ok(other)) => own == other,
             _ => dest == self.path,
         };
@@ -482,11 +489,7 @@ fn read_rows(
     Ok(())
 }
 
-fn copy_tables(
-    old: &Connection,
-    new: &mut Connection,
-    report: &mut RecoveryReport,
-) -> Result<()> {
+fn copy_tables(old: &Connection, new: &mut Connection, report: &mut RecoveryReport) -> Result<()> {
     let tx = new.transaction()?;
     for table in RECOVERED_TABLES {
         let mut rows = Vec::new();

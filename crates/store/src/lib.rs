@@ -27,7 +27,7 @@ mod hash;
 mod read;
 
 pub use checkpoint::{CheckpointState, NewCheckpoint};
-pub use commit::{Commit, ExceptionChange, Receipt};
+pub use commit::{Commit, Receipt};
 pub use copy::{ExportReport, IntegrityReport, RecoveryReport, StoreStats};
 pub use error::{Result, StoreError};
 pub use hash::sha256_hex;
@@ -43,7 +43,10 @@ use std::time::Duration;
 /// have run.
 const MIGRATIONS: &[(&str, &str)] = &[
     ("0001_init", include_str!("../migrations/0001_init.sql")),
-    ("0002_document", include_str!("../migrations/0002_document.sql")),
+    (
+        "0002_document",
+        include_str!("../migrations/0002_document.sql"),
+    ),
 ];
 
 /// The schema version this build writes: the number of migrations.
@@ -120,7 +123,11 @@ impl std::fmt::Debug for Store {
 
 impl Store {
     /// Creates a new `.delight` file for `project`. Fails if the file exists.
-    pub fn create(path: impl AsRef<Path>, project: &Project, options: &OpenOptions) -> Result<Self> {
+    pub fn create(
+        path: impl AsRef<Path>,
+        project: &Project,
+        options: &OpenOptions,
+    ) -> Result<Self> {
         let path = path.as_ref();
         if path.exists() {
             return Err(StoreError::new(
@@ -263,8 +270,7 @@ fn inspect(conn: &Connection) -> Result<u32> {
             "this .delight file uses schema version {version}; this build of Delight reads up to version {SCHEMA_VERSION}"
         )));
     }
-    let application_id: i32 =
-        conn.pragma_query_value(None, "application_id", |row| row.get(0))?;
+    let application_id: i32 = conn.pragma_query_value(None, "application_id", |row| row.get(0))?;
     if application_id != 0 && application_id != APPLICATION_ID {
         return Err(not_delight());
     }

@@ -7,8 +7,8 @@ use crate::{Store, enum_text, from_sql_int, to_sql_int};
 use delight_protocol::sync::Change;
 use delight_protocol::{
     Actor, ActorId, Artboard, Asset, AssetKind, AssetLicense, ComponentDefinition,
-    CurrentRevisions, ErrorCode, ExceptionId, HistoryEntry, Issue, Node, OperationId, Page,
-    Policy, PolicyException, Variable, VariableCollection, WriteResult, validate_id,
+    CurrentRevisions, ErrorCode, HistoryEntry, Issue, Node, OperationId, Page, Policy,
+    PolicyException, Variable, VariableCollection, WriteResult, validate_id,
 };
 use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::Value;
@@ -28,14 +28,6 @@ pub struct Receipt {
     pub result: WriteResult,
 }
 
-/// A change to a recorded rule exception. The sync contract has no change
-/// record for exceptions, so they travel next to the changes.
-#[derive(Clone, Debug, PartialEq)]
-pub enum ExceptionChange {
-    Upserted(PolicyException),
-    Removed(ExceptionId),
-}
-
 /// Everything one write stores, applied together or not at all.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Commit {
@@ -47,7 +39,6 @@ pub struct Commit {
     /// Whole-record upserts and removals, applied in order. Removing a page,
     /// artboard, node or collection also removes what it contains.
     pub changes: Vec<Change>,
-    pub exceptions: Vec<ExceptionChange>,
     /// The attributed history entry for this write.
     pub history: Option<HistoryEntry>,
     /// Actors to record, as they were when they wrote. The history entry's
@@ -81,10 +72,14 @@ impl Store {
                     commit.receipt.operation_id
                 ),
             )
-            .with_next_action("Return the stored receipt for a retry, or use a new operation ID."));
+            .with_next_action(
+                "Return the stored receipt for a retry, or use a new operation ID.",
+            ));
         }
         let project_id: Option<String> = tx
-            .query_row("SELECT id FROM project WHERE singleton = 1", [], |row| row.get(0))
+            .query_row("SELECT id FROM project WHERE singleton = 1", [], |row| {
+                row.get(0)
+            })
             .optional()?;
         match project_id {
             None => {
@@ -120,15 +115,6 @@ impl Store {
         for artboard_id in &touched {
             tx.prepare_cached("DELETE FROM artboard_snapshot_cache WHERE artboard_id = ?1")?
                 .execute([artboard_id])?;
-        }
-        for exception in &commit.exceptions {
-            match exception {
-                ExceptionChange::Upserted(exception) => upsert_exception(&tx, exception)?,
-                ExceptionChange::Removed(id) => {
-                    tx.prepare_cached("DELETE FROM exceptions WHERE id = ?1")?
-                        .execute([id.as_str()])?;
-                }
-            }
         }
         for actor in commit
             .actors
@@ -328,8 +314,7 @@ fn apply_change(
         }
         Change::PageUpserted(changed) => upsert_page(tx, &changed.page)?,
         Change::PageRemoved(removed) => {
-            let mut stmt =
-                tx.prepare_cached("SELECT id FROM artboards WHERE page_id = ?1")?;
+            let mut stmt = tx.prepare_cached("SELECT id FROM artboards WHERE page_id = ?1")?;
             let artboards = stmt
                 .query_map([&removed.id], |row| row.get::<_, String>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -410,6 +395,11 @@ fn apply_change(
                 .execute([&removed.id])?;
         }
         Change::PolicyUpdated(changed) => update_policy(tx, &changed.policy)?,
+        Change::ExceptionUpserted(changed) => upsert_exception(tx, &changed.exception)?,
+        Change::ExceptionRemoved(removed) => {
+            tx.prepare_cached("DELETE FROM exceptions WHERE id = ?1")?
+                .execute([&removed.id])?;
+        }
     }
     Ok(())
 }
@@ -420,7 +410,11 @@ fn upsert_page(tx: &Transaction<'_>, page: &Page) -> Result<()> {
         "INSERT INTO pages (id, ord, body) VALUES (?1, ?2, ?3)
          ON CONFLICT (id) DO UPDATE SET ord = excluded.ord, body = excluded.body",
     )?
-    .execute(params![page.id.as_str(), page.order, serde_json::to_string(page)?])?;
+    .execute(params![
+        page.id.as_str(),
+        page.order,
+        serde_json::to_string(page)?
+    ])?;
     Ok(())
 }
 
