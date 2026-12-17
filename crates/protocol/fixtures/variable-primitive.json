@@ -1,0 +1,19 @@
+{
+  "type": "Variable",
+  "value": {
+    "id": "var_0193f2a4c1d27404",
+    "collectionId": "col_0193f2a4c1d27302",
+    "name": "zinc.900",
+    "type": "color",
+    "tier": "primitive",
+    "values": {
+      "mode_0193f2a4c1d27321": {
+        "kind": "color",
+        "value": "oklch(0.21 0.006 285.885)"
+      }
+    },
+    "cssName": "--zinc-900",
+    "description": "",
+    "revision": 1
+  }
+}

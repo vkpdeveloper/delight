@@ -1,0 +1,10 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "generationChanged",
+    "projectId": "prj_0193f2a4c1d27000",
+    "generation": 4,
+    "checkpointId": "cp_0193f2a4c1d27901",
+    "actorId": "act_0193f2a4c1d27702"
+  }
+}

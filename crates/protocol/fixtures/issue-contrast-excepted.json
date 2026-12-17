@@ -1,0 +1,19 @@
+{
+  "type": "Issue",
+  "value": {
+    "id": "iss_0193f2a4c1d27a02",
+    "projectId": "prj_0193f2a4c1d27000",
+    "source": "render",
+    "rule": "contrast",
+    "severity": "blocking",
+    "status": "excepted",
+    "message": "Plan name text is 3.1:1 against its badge in Dark; 4.5:1 is needed.",
+    "artboardId": "ab_0193f2a4c1d27202",
+    "nodeId": "n_0193f2a4c1d27633",
+    "componentId": "cmp_0193f2a4c1d27504",
+    "revision": 9,
+    "reportedBy": "act_0193f2a4c1d27701",
+    "suggestions": [],
+    "createdAt": "2026-12-17T08:30:12Z"
+  }
+}

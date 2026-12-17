@@ -1,0 +1,12 @@
+{
+  "type": "ClientMessage",
+  "value": {
+    "type": "subscribe",
+    "requestId": "req-2",
+    "subscription": {
+      "kind": "issues",
+      "projectId": "prj_0193f2a4c1d27000",
+      "artboardId": "ab_0193f2a4c1d27201"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "type": "PresenceState",
+  "value": {
+    "actor": {
+      "id": "act_0193f2a4c1d27701",
+      "kind": "agent",
+      "displayName": "Amber Fox",
+      "color": "#e5484d",
+      "agent": {
+        "sessionId": "ses_0193f2a4c1d27801",
+        "client": {
+          "name": "codex-mcp-client",
+          "version": "0.98.0"
+        },
+        "clientKind": "codex",
+        "model": "gpt-6.3-astra",
+        "reasoningEffort": "high"
+      }
+    },
+    "pageId": "pg_0193f2a4c1d27101",
+    "artboardId": "ab_0193f2a4c1d27201",
+    "cursor": {
+      "kind": "node",
+      "artboardId": "ab_0193f2a4c1d27201",
+      "nodeId": "n_0193f2a4c1d27680"
+    },
+    "selection": [],
+    "activity": "writing",
+    "label": "Adding payment method card",
+    "updatedAt": "2026-12-17T08:31:05Z"
+  }
+}

@@ -1,0 +1,634 @@
+{
+  "type": "WriteRequest",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "operationId": "op_fixture.all-ops:1",
+    "expect": {
+      "generation": 3,
+      "artboards": {
+        "ab_0193f2a4c1d27201": 13,
+        "ab_0193f2a4c1d27202": 9
+      },
+      "library": 17,
+      "document": 42
+    },
+    "ops": [
+      {
+        "op": "insertNodes",
+        "parent": {
+          "artboardId": "ab_0193f2a4c1d27201"
+        },
+        "position": {
+          "kind": "start"
+        },
+        "nodes": [
+          {
+            "id": "n_0193f2a4c1d27630",
+            "kind": "frame",
+            "name": "Usage",
+            "props": {
+              "layout": {
+                "kind": "string",
+                "value": "flex"
+              },
+              "direction": {
+                "kind": "string",
+                "value": "column"
+              },
+              "gap": {
+                "kind": "number",
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          },
+          {
+            "id": "n_0193f2a4c1d27631",
+            "parentId": "n_0193f2a4c1d27630",
+            "kind": "text",
+            "name": "Usage title",
+            "props": {
+              "content": {
+                "kind": "string",
+                "value": "Usage this month"
+              },
+              "color": {
+                "kind": "token",
+                "variableId": "var_0193f2a4c1d27412"
+              },
+              "textStyle": {
+                "kind": "token",
+                "variableId": "var_0193f2a4c1d27422"
+              }
+            }
+          },
+          {
+            "id": "n_0193f2a4c1d27632",
+            "parentId": "n_0193f2a4c1d27630",
+            "kind": "instance",
+            "name": "Plan badge",
+            "props": {},
+            "instance": {
+              "componentId": "cmp_0193f2a4c1d27504",
+              "variants": {
+                "variant": "secondary"
+              },
+              "props": {}
+            }
+          },
+          {
+            "parentId": "n_0193f2a4c1d27632",
+            "kind": "text",
+            "name": "Plan name",
+            "props": {
+              "content": {
+                "kind": "string",
+                "value": "Pro"
+              }
+            },
+            "slot": "children"
+          }
+        ]
+      },
+      {
+        "op": "insertTsx",
+        "parent": {
+          "artboardId": "ab_0193f2a4c1d27202"
+        },
+        "position": {
+          "kind": "index",
+          "index": 2
+        },
+        "tsx": "<Input data-name=\"Billing email\" type=\"email\" placeholder=\"billing@acme.com\" />"
+      },
+      {
+        "op": "patchNode",
+        "nodeId": "n_0193f2a4c1d27610",
+        "name": "Plan details",
+        "visible": true,
+        "locked": false,
+        "set": {
+          "gap": {
+            "kind": "token",
+            "variableId": "var_0193f2a4c1d27425"
+          },
+          "lg:paddingLeft": {
+            "kind": "number",
+            "value": 2,
+            "unit": "rem"
+          },
+          "fill": {
+            "kind": "token",
+            "variableId": "var_0193f2a4c1d27411"
+          },
+          "shadow": {
+            "kind": "shadows",
+            "value": [
+              {
+                "x": 0,
+                "y": 4,
+                "blur": 12,
+                "spread": -2,
+                "color": "#0000001f",
+                "inset": false
+              },
+              {
+                "x": 0,
+                "y": 0,
+                "blur": 0,
+                "spread": 1,
+                "color": "#ffffff0d",
+                "inset": true
+              }
+            ]
+          }
+        },
+        "unset": [
+          "md:gap",
+          "opacity"
+        ]
+      },
+      {
+        "op": "moveNodes",
+        "nodeIds": [
+          "n_0193f2a4c1d27632"
+        ],
+        "parent": {
+          "artboardId": "ab_0193f2a4c1d27201",
+          "nodeId": "n_0193f2a4c1d27610"
+        },
+        "position": {
+          "kind": "before",
+          "siblingId": "n_0193f2a4c1d27620"
+        }
+      },
+      {
+        "op": "wrapNodes",
+        "nodeIds": [
+          "n_0193f2a4c1d27640",
+          "n_0193f2a4c1d27641"
+        ],
+        "wrapper": {
+          "kind": "frame",
+          "name": "Actions",
+          "props": {
+            "layout": {
+              "kind": "string",
+              "value": "flex"
+            },
+            "justifyContent": {
+              "kind": "string",
+              "value": "end"
+            },
+            "gap": {
+              "kind": "number",
+              "value": 8,
+              "unit": "px"
+            }
+          }
+        }
+      },
+      {
+        "op": "unwrapNode",
+        "nodeId": "n_0193f2a4c1d27650"
+      },
+      {
+        "op": "replaceTsx",
+        "nodeId": "n_0193f2a4c1d27660",
+        "tsx": "<section data-id=\"n_0193f2a4c1d27660\" data-name=\"Invoices\" className=\"flex flex-col gap-2\">\n  <h2 className=\"text-lg font-semibold\">Invoices</h2>\n  <p className=\"text-sm text-muted-foreground\">No invoices yet.</p>\n</section>"
+      },
+      {
+        "op": "deleteNodes",
+        "nodeIds": [
+          "n_0193f2a4c1d27670"
+        ]
+      },
+      {
+        "op": "duplicateNodes",
+        "nodeIds": [
+          "n_0193f2a4c1d27620"
+        ],
+        "parent": {
+          "artboardId": "ab_0193f2a4c1d27202"
+        },
+        "offset": {
+          "x": 0,
+          "y": 48
+        }
+      },
+      {
+        "op": "setInstance",
+        "nodeId": "n_0193f2a4c1d27620",
+        "componentId": "cmp_0193f2a4c1d27502",
+        "variants": {
+          "size": "sm"
+        },
+        "props": {
+          "disabled": false,
+          "label": "Change plan"
+        },
+        "reset": [
+          "width"
+        ],
+        "resetAll": false
+      },
+      {
+        "op": "unbindProps",
+        "nodeId": "n_0193f2a4c1d27610",
+        "keys": [
+          "fill",
+          "md:gap"
+        ]
+      },
+      {
+        "op": "createArtboard",
+        "id": "ab_0193f2a4c1d27204",
+        "pageId": "pg_0193f2a4c1d27101",
+        "name": "Billing settings / Tablet",
+        "x": 1900,
+        "y": 0,
+        "width": 768,
+        "height": 1024,
+        "modes": {
+          "col_0193f2a4c1d27301": "mode_0193f2a4c1d27311"
+        }
+      },
+      {
+        "op": "updateArtboard",
+        "artboardId": "ab_0193f2a4c1d27201",
+        "name": "Billing settings / Desktop",
+        "height": 1100,
+        "modes": {
+          "col_0193f2a4c1d27301": "mode_0193f2a4c1d27312"
+        },
+        "locked": false
+      },
+      {
+        "op": "moveArtboard",
+        "artboardId": "ab_0193f2a4c1d27202",
+        "pageId": "pg_0193f2a4c1d27101",
+        "position": {
+          "kind": "after",
+          "siblingId": "ab_0193f2a4c1d27201"
+        }
+      },
+      {
+        "op": "duplicateArtboard",
+        "artboardId": "ab_0193f2a4c1d27201",
+        "id": "ab_0193f2a4c1d27205",
+        "pageId": "pg_0193f2a4c1d27101",
+        "name": "Billing settings / Desktop (Dark)",
+        "x": 0,
+        "y": 1200
+      },
+      {
+        "op": "deleteArtboard",
+        "artboardId": "ab_0193f2a4c1d27206"
+      },
+      {
+        "op": "createPage",
+        "id": "pg_0193f2a4c1d27103",
+        "name": "Archive",
+        "position": {
+          "kind": "end"
+        }
+      },
+      {
+        "op": "renamePage",
+        "pageId": "pg_0193f2a4c1d27101",
+        "name": "Settings"
+      },
+      {
+        "op": "movePage",
+        "pageId": "pg_0193f2a4c1d27103",
+        "position": {
+          "kind": "index",
+          "index": 0
+        }
+      },
+      {
+        "op": "duplicatePage",
+        "pageId": "pg_0193f2a4c1d27101",
+        "id": "pg_0193f2a4c1d27104",
+        "name": "Settings copy"
+      },
+      {
+        "op": "deletePage",
+        "pageId": "pg_0193f2a4c1d27104"
+      },
+      {
+        "op": "renameProject",
+        "name": "Acme Billing"
+      },
+      {
+        "op": "createCollection",
+        "id": "col_0193f2a4c1d27304",
+        "name": "Density",
+        "modes": [
+          {
+            "id": "mode_0193f2a4c1d27341",
+            "name": "Comfortable"
+          },
+          {
+            "name": "Compact"
+          }
+        ]
+      },
+      {
+        "op": "updateCollection",
+        "collectionId": "col_0193f2a4c1d27304",
+        "name": "Spacing density",
+        "defaultModeId": "mode_0193f2a4c1d27341"
+      },
+      {
+        "op": "deleteCollection",
+        "collectionId": "col_0193f2a4c1d27305"
+      },
+      {
+        "op": "addMode",
+        "collectionId": "col_0193f2a4c1d27301",
+        "mode": {
+          "id": "mode_0193f2a4c1d27313",
+          "name": "High contrast"
+        }
+      },
+      {
+        "op": "renameMode",
+        "collectionId": "col_0193f2a4c1d27301",
+        "modeId": "mode_0193f2a4c1d27313",
+        "name": "Contrast"
+      },
+      {
+        "op": "removeMode",
+        "collectionId": "col_0193f2a4c1d27301",
+        "modeId": "mode_0193f2a4c1d27313"
+      },
+      {
+        "op": "createVariable",
+        "id": "var_0193f2a4c1d27440",
+        "collectionId": "col_0193f2a4c1d27301",
+        "name": "success",
+        "type": "color",
+        "tier": "semantic",
+        "values": {
+          "mode_0193f2a4c1d27311": {
+            "kind": "color",
+            "value": "oklch(0.627 0.194 149.214)"
+          },
+          "mode_0193f2a4c1d27312": {
+            "kind": "color",
+            "value": "oklch(0.723 0.219 149.579)"
+          }
+        },
+        "cssName": "--success",
+        "description": "Paid and active states."
+      },
+      {
+        "op": "updateVariable",
+        "variableId": "var_0193f2a4c1d27413",
+        "description": "Main actions.",
+        "values": {
+          "mode_0193f2a4c1d27312": {
+            "kind": "alias",
+            "variableId": "var_0193f2a4c1d27402"
+          }
+        }
+      },
+      {
+        "op": "duplicateVariable",
+        "variableId": "var_0193f2a4c1d27440",
+        "id": "var_0193f2a4c1d27441",
+        "name": "success-muted"
+      },
+      {
+        "op": "deleteVariable",
+        "variableId": "var_0193f2a4c1d27441",
+        "replacement": "var_0193f2a4c1d27440"
+      },
+      {
+        "op": "replaceVariable",
+        "from": "var_0193f2a4c1d27414",
+        "to": "var_0193f2a4c1d27415",
+        "artboardIds": [
+          "ab_0193f2a4c1d27201"
+        ]
+      },
+      {
+        "op": "createComponent",
+        "definition": {
+          "id": "cmp_0193f2a4c1d27505",
+          "name": "Badge",
+          "description": "Displays a badge or a component that looks like a badge.",
+          "source": {
+            "registryItem": "@shadcn/badge",
+            "pinnedVersion": "3.5.0",
+            "localRevision": 0
+          },
+          "properties": [],
+          "variants": [
+            {
+              "name": "variant",
+              "options": [
+                {
+                  "name": "default",
+                  "classes": "border-transparent bg-primary text-primary-foreground"
+                },
+                {
+                  "name": "secondary",
+                  "classes": "border-transparent bg-secondary text-secondary-foreground"
+                },
+                {
+                  "name": "outline",
+                  "classes": "text-foreground"
+                }
+              ],
+              "defaultOption": "default"
+            }
+          ],
+          "slots": [
+            {
+              "name": "children",
+              "required": true,
+              "allowedComponents": []
+            }
+          ],
+          "states": [
+            "rest"
+          ],
+          "baseClasses": "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
+          "tsx": "import { cva, type VariantProps } from \"class-variance-authority\";\nimport { cn } from \"@/lib/utils\";\n\nconst badgeVariants = cva(\"inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium\", {\n  variants: {\n    variant: {\n      default: \"border-transparent bg-primary text-primary-foreground\",\n      secondary: \"border-transparent bg-secondary text-secondary-foreground\",\n      outline: \"text-foreground\",\n    },\n  },\n  defaultVariants: { variant: \"default\" },\n});\n\nexport function Badge({ className, variant, ...props }: React.ComponentProps<\"span\"> & VariantProps<typeof badgeVariants>) {\n  return <span data-slot=\"badge\" className={cn(badgeVariants({ variant }), className)} {...props} />;\n}\n",
+          "overrideRules": {
+            "allowed": [],
+            "reserved": [
+              "fill",
+              "color",
+              "radius"
+            ]
+          },
+          "protected": false,
+          "revision": 0
+        }
+      },
+      {
+        "op": "updateComponent",
+        "definition": {
+          "id": "cmp_0193f2a4c1d27504",
+          "name": "Badge",
+          "description": "Displays a badge or a component that looks like a badge.",
+          "source": {
+            "registryItem": "@shadcn/badge",
+            "pinnedVersion": "3.5.0",
+            "localRevision": 1
+          },
+          "properties": [
+            {
+              "name": "count",
+              "type": "number",
+              "required": true,
+              "options": [],
+              "description": "Unread count shown in the badge."
+            }
+          ],
+          "variants": [
+            {
+              "name": "variant",
+              "options": [
+                {
+                  "name": "default",
+                  "classes": "border-transparent bg-primary text-primary-foreground"
+                },
+                {
+                  "name": "secondary",
+                  "classes": "border-transparent bg-secondary text-secondary-foreground"
+                },
+                {
+                  "name": "outline",
+                  "classes": "text-foreground"
+                }
+              ],
+              "defaultOption": "default"
+            }
+          ],
+          "slots": [
+            {
+              "name": "children",
+              "required": true,
+              "allowedComponents": []
+            }
+          ],
+          "states": [
+            "rest"
+          ],
+          "baseClasses": "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
+          "tsx": "import { cva, type VariantProps } from \"class-variance-authority\";\nimport { cn } from \"@/lib/utils\";\n\nconst badgeVariants = cva(\"inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium\", {\n  variants: {\n    variant: {\n      default: \"border-transparent bg-primary text-primary-foreground\",\n      secondary: \"border-transparent bg-secondary text-secondary-foreground\",\n      outline: \"text-foreground\",\n    },\n  },\n  defaultVariants: { variant: \"default\" },\n});\n\nexport function Badge({ className, variant, ...props }: React.ComponentProps<\"span\"> & VariantProps<typeof badgeVariants>) {\n  return <span data-slot=\"badge\" className={cn(badgeVariants({ variant }), className)} {...props} />;\n}\n",
+          "overrideRules": {
+            "allowed": [],
+            "reserved": [
+              "fill",
+              "color",
+              "radius"
+            ]
+          },
+          "protected": false,
+          "revision": 2
+        },
+        "migration": {
+          "variantOptions": {
+            "variant": {
+              "destructive": "secondary"
+            }
+          },
+          "propertyValues": {
+            "count": 0
+          }
+        }
+      },
+      {
+        "op": "deleteComponent",
+        "componentId": "cmp_0193f2a4c1d27505",
+        "replacement": "cmp_0193f2a4c1d27504"
+      },
+      {
+        "op": "addAsset",
+        "asset": {
+          "id": "ast_0193f2a4c1d27d01",
+          "name": "acme-logo.png",
+          "kind": "image",
+          "mime": "image/png",
+          "sha256": "3f8a2c9d1e4b7a6c5d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c",
+          "bytes": 18432,
+          "width": 256,
+          "height": 64,
+          "license": "redistributable"
+        }
+      },
+      {
+        "op": "renameAsset",
+        "assetId": "ast_0193f2a4c1d27d01",
+        "name": "acme-logo-light.png"
+      },
+      {
+        "op": "deleteAsset",
+        "assetId": "ast_0193f2a4c1d27d03"
+      },
+      {
+        "op": "setPolicy",
+        "policy": {
+          "enforcement": "guided",
+          "rules": [
+            {
+              "rule": "valid-structure",
+              "level": "blocking",
+              "allow": []
+            },
+            {
+              "rule": "no-restyle",
+              "level": "warning",
+              "allow": []
+            },
+            {
+              "rule": "no-raw-colors",
+              "level": "warning",
+              "allow": []
+            },
+            {
+              "rule": "no-arbitrary-values",
+              "level": "warning",
+              "allow": [
+                "w-full",
+                "max-w-screen-lg"
+              ]
+            },
+            {
+              "rule": "prefer-library-component",
+              "level": "suggestion",
+              "allow": []
+            },
+            {
+              "rule": "target-size",
+              "level": "off",
+              "allow": []
+            }
+          ]
+        }
+      },
+      {
+        "op": "recordException",
+        "id": "exc_0193f2a4c1d27b01",
+        "rule": "no-arbitrary-values",
+        "scope": {
+          "artboardId": "ab_0193f2a4c1d27201",
+          "nodeId": "n_0193f2a4c1d27610"
+        },
+        "reason": "Marketing asked for a fixed 37px gap on this screen only.",
+        "issueId": "iss_0193f2a4c1d27a01"
+      },
+      {
+        "op": "removeException",
+        "exceptionId": "exc_0193f2a4c1d27b02"
+      }
+    ],
+    "dryRun": true,
+    "label": "Every op, for the contract fixture"
+  }
+}

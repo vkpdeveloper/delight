@@ -1,0 +1,30 @@
+{
+  "type": "Policy",
+  "value": {
+    "enforcement": "strict",
+    "rules": [
+      {
+        "rule": "no-raw-colors",
+        "level": "blocking",
+        "allow": []
+      },
+      {
+        "rule": "no-arbitrary-values",
+        "level": "warning",
+        "allow": [
+          "w-full"
+        ]
+      },
+      {
+        "rule": "prefer-library-component",
+        "level": "suggestion",
+        "allow": []
+      },
+      {
+        "rule": "target-size",
+        "level": "off",
+        "allow": []
+      }
+    ]
+  }
+}

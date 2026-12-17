@@ -1,0 +1,15 @@
+{
+  "type": "ReadOutput",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "artboardId": "ab_0193f2a4c1d27201",
+    "artboardRevision": 13,
+    "tsx": "<Card data-id=\"n_0193f2a4c1d27601\" data-name=\"Plan\" className=\"w-full md:w-160\">\n  <CardHeader data-id=\"n_0193f2a4c1d27602\">\n    <CardTitle data-id=\"n_0193f2a4c1d27603\">Current plan</CardTitle>\n  </CardHeader>\n  <div data-id=\"n_0193f2a4c1d27610\" data-name=\"Plan summary\" className=\"flex w-full flex-col items-start gap-6 overflow-hidden rounded-lg border border-border bg-background py-6 shadow-xs md:flex-row md:items-center md:gap-6\">\n    <Badge data-id=\"n_0193f2a4c1d27632\" variant=\"secondary\">Pro</Badge>\n    <Button data-id=\"n_0193f2a4c1d27620\" variant=\"default\" size=\"lg\" label=\"Upgrade plan\" className=\"w-full md:w-auto\" />\n    <span data-id=\"n_0193f2a4c1d27635\" data-name=\"Paid badge\" aria-label=\"Paid\" className=\"rounded-full bg-[#16a34a] px-2\">Paid</span>\n  </div>\n</Card>",
+    "nodes": [],
+    "outline": [],
+    "truncated": true
+  }
+}

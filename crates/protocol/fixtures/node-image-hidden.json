@@ -1,0 +1,51 @@
+{
+  "type": "Node",
+  "value": {
+    "id": "n_0193f2a4c1d27690",
+    "artboardId": "ab_0193f2a4c1d27201",
+    "order": "Zz",
+    "kind": "image",
+    "name": "Logo",
+    "visible": false,
+    "locked": true,
+    "props": {
+      "assetId": {
+        "kind": "string",
+        "value": "ast_0193f2a4c1d27d01"
+      },
+      "width": {
+        "kind": "number",
+        "value": 128,
+        "unit": "px"
+      },
+      "height": {
+        "kind": "number",
+        "value": 32,
+        "unit": "px"
+      },
+      "objectFit": {
+        "kind": "string",
+        "value": "contain"
+      },
+      "alt": {
+        "kind": "string",
+        "value": "Acme"
+      },
+      "position": {
+        "kind": "string",
+        "value": "absolute"
+      },
+      "x": {
+        "kind": "number",
+        "value": 32,
+        "unit": "px"
+      },
+      "y": {
+        "kind": "number",
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "lastEditedRevision": 0
+  }
+}

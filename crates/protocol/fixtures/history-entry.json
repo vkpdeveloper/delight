@@ -1,0 +1,46 @@
+{
+  "type": "HistoryEntry",
+  "value": {
+    "sequence": 128,
+    "operationId": "op_0193f2a4c1d2e001",
+    "actor": {
+      "id": "act_0193f2a4c1d27701",
+      "kind": "agent",
+      "displayName": "Amber Fox",
+      "color": "#e5484d",
+      "agent": {
+        "sessionId": "ses_0193f2a4c1d27801",
+        "client": {
+          "name": "codex-mcp-client",
+          "version": "0.98.0"
+        },
+        "clientKind": "codex",
+        "model": "gpt-6.3-astra",
+        "reasoningEffort": "high"
+      }
+    },
+    "label": "Adding payment method card",
+    "at": "2026-12-17T08:31:05Z",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "artboards": {
+      "ab_0193f2a4c1d27201": 13
+    },
+    "summary": {
+      "created": 9,
+      "updated": 1,
+      "deleted": 0,
+      "artboardIds": [
+        "ab_0193f2a4c1d27201"
+      ],
+      "componentIds": [
+        "cmp_0193f2a4c1d27501",
+        "cmp_0193f2a4c1d27504",
+        "cmp_0193f2a4c1d27502"
+      ],
+      "variableIds": []
+    },
+    "undoable": true
+  }
+}

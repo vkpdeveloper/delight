@@ -1,0 +1,55 @@
+{
+  "type": "Issue",
+  "value": {
+    "id": "iss_0193f2a4c1d27a01",
+    "projectId": "prj_0193f2a4c1d27000",
+    "source": "delight",
+    "rule": "no-raw-colors",
+    "severity": "warning",
+    "status": "open",
+    "message": "Paid badge fills with the raw color #16a34a instead of a color token.",
+    "pageId": "pg_0193f2a4c1d27101",
+    "artboardId": "ab_0193f2a4c1d27201",
+    "nodeId": "n_0193f2a4c1d27635",
+    "revision": 13,
+    "changeAuthor": "act_0193f2a4c1d27703",
+    "reportedBy": "act_0193f2a4c1d27704",
+    "conditions": {
+      "width": 1280,
+      "modes": {
+        "col_0193f2a4c1d27301": "mode_0193f2a4c1d27312"
+      },
+      "state": "hover"
+    },
+    "suggestions": [
+      {
+        "description": "Use the Badge component with its secondary variant.",
+        "ops": [
+          {
+            "op": "replaceTsx",
+            "nodeId": "n_0193f2a4c1d27635",
+            "tsx": "<Badge data-id=\"n_0193f2a4c1d27635\" data-name=\"Paid badge\" variant=\"secondary\">Paid</Badge>"
+          }
+        ]
+      },
+      {
+        "description": "Bind the fill to the success color.",
+        "ops": [
+          {
+            "op": "patchNode",
+            "nodeId": "n_0193f2a4c1d27635",
+            "set": {
+              "fill": {
+                "kind": "token",
+                "variableId": "var_0193f2a4c1d27440"
+              }
+            },
+            "unset": []
+          }
+        ]
+      }
+    ],
+    "rootCause": "raw-color:#16a34a",
+    "createdAt": "2026-12-17T08:31:05Z"
+  }
+}

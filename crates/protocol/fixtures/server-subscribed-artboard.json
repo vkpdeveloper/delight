@@ -1,0 +1,367 @@
+{
+  "type": "ServerMessage",
+  "value": {
+    "type": "subscribed",
+    "requestId": "req-1",
+    "subscriptionId": "sub_0193f2a4c1d27c01",
+    "seq": 0,
+    "generation": 3,
+    "snapshot": {
+      "kind": "artboard",
+      "artboard": {
+        "id": "ab_0193f2a4c1d27201",
+        "pageId": "pg_0193f2a4c1d27101",
+        "name": "Billing settings / Desktop",
+        "order": "a0",
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 960,
+        "revision": 13,
+        "modes": {
+          "col_0193f2a4c1d27301": "mode_0193f2a4c1d27311"
+        },
+        "locked": false,
+        "lastEditedBy": "act_0193f2a4c1d27701"
+      },
+      "nodes": [
+        {
+          "id": "n_0193f2a4c1d27601",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "order": "a0",
+          "kind": "instance",
+          "name": "Plan",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "widthMode": {
+              "kind": "string",
+              "value": "fill"
+            },
+            "md:width": {
+              "kind": "number",
+              "value": 640,
+              "unit": "px"
+            }
+          },
+          "instance": {
+            "componentId": "cmp_0193f2a4c1d27501",
+            "variants": {},
+            "props": {}
+          },
+          "lastEditedBy": "act_0193f2a4c1d27701",
+          "lastEditedRevision": 12
+        },
+        {
+          "id": "n_0193f2a4c1d27602",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27601",
+          "order": "a0",
+          "kind": "instance",
+          "name": "Header",
+          "visible": true,
+          "locked": false,
+          "props": {},
+          "instance": {
+            "componentId": "cmp_0193f2a4c1d27506",
+            "variants": {},
+            "props": {}
+          },
+          "slot": "children",
+          "lastEditedBy": "act_0193f2a4c1d27701",
+          "lastEditedRevision": 12
+        },
+        {
+          "id": "n_0193f2a4c1d27603",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27602",
+          "order": "a0",
+          "kind": "text",
+          "name": "Title",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "content": {
+              "kind": "string",
+              "value": "Current plan"
+            },
+            "textStyle": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27422"
+            },
+            "fontWeight": {
+              "kind": "number",
+              "value": 600,
+              "unit": "none"
+            },
+            "color": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27412"
+            }
+          },
+          "slot": "children",
+          "lastEditedBy": "act_0193f2a4c1d27702",
+          "lastEditedRevision": 11
+        },
+        {
+          "id": "n_0193f2a4c1d27610",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27601",
+          "order": "a1",
+          "kind": "frame",
+          "name": "Plan summary",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "layout": {
+              "kind": "string",
+              "value": "flex"
+            },
+            "direction": {
+              "kind": "string",
+              "value": "column"
+            },
+            "md:direction": {
+              "kind": "string",
+              "value": "row"
+            },
+            "gap": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27425"
+            },
+            "md:gap": {
+              "kind": "number",
+              "value": 24,
+              "unit": "px"
+            },
+            "paddingTop": {
+              "kind": "number",
+              "value": 1.5,
+              "unit": "rem"
+            },
+            "paddingBottom": {
+              "kind": "number",
+              "value": 1.5,
+              "unit": "rem"
+            },
+            "alignItems": {
+              "kind": "string",
+              "value": "start"
+            },
+            "md:alignItems": {
+              "kind": "string",
+              "value": "center"
+            },
+            "fill": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27411"
+            },
+            "stroke": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27414"
+            },
+            "strokeWidth": {
+              "kind": "number",
+              "value": 1,
+              "unit": "px"
+            },
+            "radius": {
+              "kind": "token",
+              "variableId": "var_0193f2a4c1d27421"
+            },
+            "widthMode": {
+              "kind": "string",
+              "value": "fill"
+            },
+            "clip": {
+              "kind": "bool",
+              "value": true
+            },
+            "opacity": {
+              "kind": "number",
+              "value": 1,
+              "unit": "none"
+            },
+            "shadow": {
+              "kind": "shadows",
+              "value": [
+                {
+                  "x": 0,
+                  "y": 1,
+                  "blur": 2,
+                  "spread": 0,
+                  "color": "#0000000d",
+                  "inset": false
+                }
+              ]
+            }
+          },
+          "slot": "children",
+          "lastEditedBy": "act_0193f2a4c1d27701",
+          "lastEditedRevision": 13
+        },
+        {
+          "id": "n_0193f2a4c1d27632",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27610",
+          "order": "a1",
+          "kind": "instance",
+          "name": "Plan badge",
+          "visible": true,
+          "locked": false,
+          "props": {},
+          "instance": {
+            "componentId": "cmp_0193f2a4c1d27504",
+            "variants": {
+              "variant": "secondary"
+            },
+            "props": {}
+          },
+          "lastEditedBy": "act_0193f2a4c1d27701",
+          "lastEditedRevision": 13
+        },
+        {
+          "id": "n_0193f2a4c1d27633",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27632",
+          "order": "a0",
+          "kind": "text",
+          "name": "Plan name",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "content": {
+              "kind": "string",
+              "value": "Pro"
+            }
+          },
+          "slot": "children",
+          "lastEditedBy": "act_0193f2a4c1d27701",
+          "lastEditedRevision": 13
+        },
+        {
+          "id": "n_0193f2a4c1d27620",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27610",
+          "order": "a2",
+          "kind": "instance",
+          "name": "Upgrade button",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "widthMode": {
+              "kind": "string",
+              "value": "fill"
+            },
+            "md:widthMode": {
+              "kind": "string",
+              "value": "hug"
+            }
+          },
+          "instance": {
+            "componentId": "cmp_0193f2a4c1d27502",
+            "variants": {
+              "size": "lg",
+              "variant": "default"
+            },
+            "props": {
+              "disabled": false,
+              "label": "Upgrade plan"
+            }
+          },
+          "lastEditedBy": "act_0193f2a4c1d27701",
+          "lastEditedRevision": 13
+        },
+        {
+          "id": "n_0193f2a4c1d27635",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "parentId": "n_0193f2a4c1d27610",
+          "order": "a3",
+          "kind": "frame",
+          "name": "Paid badge",
+          "visible": true,
+          "locked": false,
+          "props": {
+            "fill": {
+              "kind": "color",
+              "value": "#16a34a"
+            },
+            "radius": {
+              "kind": "number",
+              "value": 9999,
+              "unit": "px"
+            },
+            "paddingLeft": {
+              "kind": "number",
+              "value": 8,
+              "unit": "px"
+            },
+            "paddingRight": {
+              "kind": "number",
+              "value": 8,
+              "unit": "px"
+            },
+            "tag": {
+              "kind": "string",
+              "value": "span"
+            },
+            "ariaLabel": {
+              "kind": "string",
+              "value": "Paid"
+            }
+          },
+          "lastEditedBy": "act_0193f2a4c1d27703",
+          "lastEditedRevision": 13
+        },
+        {
+          "id": "n_0193f2a4c1d27690",
+          "artboardId": "ab_0193f2a4c1d27201",
+          "order": "Zz",
+          "kind": "image",
+          "name": "Logo",
+          "visible": false,
+          "locked": true,
+          "props": {
+            "assetId": {
+              "kind": "string",
+              "value": "ast_0193f2a4c1d27d01"
+            },
+            "width": {
+              "kind": "number",
+              "value": 128,
+              "unit": "px"
+            },
+            "height": {
+              "kind": "number",
+              "value": 32,
+              "unit": "px"
+            },
+            "objectFit": {
+              "kind": "string",
+              "value": "contain"
+            },
+            "alt": {
+              "kind": "string",
+              "value": "Acme"
+            },
+            "position": {
+              "kind": "string",
+              "value": "absolute"
+            },
+            "x": {
+              "kind": "number",
+              "value": 32,
+              "unit": "px"
+            },
+            "y": {
+              "kind": "number",
+              "value": 24,
+              "unit": "px"
+            }
+          },
+          "lastEditedRevision": 0
+        }
+      ]
+    }
+  }
+}

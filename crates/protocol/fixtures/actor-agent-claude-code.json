@@ -1,0 +1,19 @@
+{
+  "type": "Actor",
+  "value": {
+    "id": "act_0193f2a4c1d27703",
+    "kind": "agent",
+    "displayName": "Jade Heron",
+    "color": "#46a758",
+    "agent": {
+      "sessionId": "ses_0193f2a4c1d27802",
+      "client": {
+        "name": "claude-code",
+        "version": "2.3.1"
+      },
+      "clientKind": "claudeCode",
+      "model": "claude-sonnet-4-5",
+      "reasoningEffort": "medium"
+    }
+  }
+}
