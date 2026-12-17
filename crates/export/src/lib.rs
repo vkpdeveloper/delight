@@ -870,7 +870,7 @@ impl<'a> Exporter<'a> {
             && !own.iter().any(|a| a.name == "label")
             && !attrs.iter().any(|a| a.name == "aria-label")
             && kids.iter().all(|k| !k.visible)
-            && data.props.get("label").is_none()
+            && !data.props.contains_key("label")
             && def
                 .properties
                 .iter()

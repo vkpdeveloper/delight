@@ -223,7 +223,7 @@ impl<'a> Emit<'a, '_> {
                     return Some(format!("{prefix}-full"));
                 }
                 match px_of(n) {
-                    Some(px) if px == 0.0 => Some(format!("{prefix}-0")),
+                    Some(0.0) => Some(format!("{prefix}-0")),
                     Some(px) => {
                         // Whole pixels are whole quarter steps of the 4 px scale.
                         if px > 0.0 && (px - px.round()).abs() < 1e-9 {
@@ -325,8 +325,8 @@ impl<'a> Emit<'a, '_> {
         match width {
             Some(PropValue::Number(n)) => {
                 let class = match px_of(n) {
-                    Some(px) if px == 1.0 => side.to_owned(),
-                    Some(px) if px == 0.0 || px == 2.0 || px == 4.0 || px == 8.0 => {
+                    Some(1.0) => side.to_owned(),
+                    Some(px @ (0.0 | 2.0 | 4.0 | 8.0)) => {
                         format!("{side}-{}", fmt_num(px))
                     }
                     Some(px) => format!("{side}-[{}px]", fmt_num(px)),
