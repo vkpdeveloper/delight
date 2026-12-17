@@ -1,11 +1,6 @@
 // Reading, comparing, parsing and naming property values.
 
-import type {
-  NumberValue,
-  PropValue,
-  Shadow,
-  Unit,
-} from "@delight/protocol";
+import type { NumberValue, PropValue, Shadow, Unit } from "@delight/protocol";
 
 /** Structural equality for plain JSON values. */
 export function valuesEqual(a: unknown, b: unknown): boolean {
@@ -58,7 +53,8 @@ export function formatNumberValue(value: NumberValue): string {
   return `${formatNumber(value.value)}${UNIT_SUFFIX[value.unit]}`;
 }
 
-const NUMBER_INPUT = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(px|rem|em|%|deg|°|ms)?\s*$/;
+const NUMBER_INPUT =
+  /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(px|rem|em|%|deg|°|ms)?\s*$/;
 
 /**
  * Reads what someone typed into a number field. A bare number keeps the
@@ -94,7 +90,8 @@ export function defaultUnit(base: string): Unit {
 }
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-const OKLCH = /^oklch\(\s*[\d.]+%?\s+[\d.]+\s+[\d.]+(?:\s*\/\s*[\d.]+%?)?\s*\)$/;
+const OKLCH =
+  /^oklch\(\s*[\d.]+%?\s+[\d.]+\s+[\d.]+(?:\s*\/\s*[\d.]+%?)?\s*\)$/;
 
 /**
  * Reads a color typed into a field. Accepts `#rgb`, `#rrggbb`, `#rrggbbaa`

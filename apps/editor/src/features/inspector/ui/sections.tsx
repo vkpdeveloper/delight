@@ -26,14 +26,8 @@ export function LayoutSection() {
       <PropField base="y" />
       <PropField base="widthMode" />
       <PropField base="heightMode" />
-      <PropField
-        base="width"
-        placeholder={fixedWidth ? undefined : "Auto"}
-      />
-      <PropField
-        base="height"
-        placeholder={fixedHeight ? undefined : "Auto"}
-      />
+      <PropField base="width" placeholder={fixedWidth ? undefined : "Auto"} />
+      <PropField base="height" placeholder={fixedHeight ? undefined : "Auto"} />
       <PropField base="minWidth" prefix="Min" min={0} />
       <PropField base="maxWidth" prefix="Max" min={0} />
       <PropField base="minHeight" prefix="Min" min={0} />

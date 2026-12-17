@@ -81,9 +81,9 @@ describe("Inspector", () => {
     if (!(binding instanceof HTMLElement)) throw new Error("no binding");
     expect(within(binding).getByText("action.primary")).toBeTruthy();
     expect(binding.textContent).toContain("action.primary → indigo.600");
-    expect(
-      binding.querySelector('[data-mode="Light"]')?.textContent,
-    ).toContain("#4f46e5");
+    expect(binding.querySelector('[data-mode="Light"]')?.textContent).toContain(
+      "#4f46e5",
+    );
     expect(binding.querySelector('[data-mode="Dark"]')?.textContent).toContain(
       "#a5b4fc",
     );

@@ -194,7 +194,7 @@ export function PropField({
         step={step}
         min={min}
         max={max}
-        onCommit={set}
+        onCommit={(next) => set({ kind: "number", ...next })}
       />
     );
   } else if (spec.value === "color") {

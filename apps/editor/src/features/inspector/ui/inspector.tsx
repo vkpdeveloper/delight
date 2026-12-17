@@ -107,9 +107,7 @@ export function Inspector({
   const groups = every(nodes, "group");
   const title = single?.name ?? `${nodes.length} layers`;
   const subtitle =
-    single === undefined
-      ? "Multiple selection"
-      : KIND_LABELS[single.kind];
+    single === undefined ? "Multiple selection" : KIND_LABELS[single.kind];
   const selectionKey = nodes.map((node) => node.id).join(",");
 
   return (

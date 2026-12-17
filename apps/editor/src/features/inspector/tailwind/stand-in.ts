@@ -191,11 +191,9 @@ function spacingClass(
   }
   if (value.kind !== "number") return undefined;
   if (value.unit === "px" && value.value === 1) return `${prefix}-px`;
-  if (
-    value.unit === "px" &&
-    Number.isInteger(value.value) &&
-    value.value >= 0
-  ) {
+  // Whole and half steps only (2 px apart); anything finer is written as
+  // the exact length so 15 px never reads as a scale step.
+  if (value.unit === "px" && value.value >= 0 && value.value % 2 === 0) {
     return `${prefix}-${formatNumber(value.value / 4)}`;
   }
   return `${prefix}-[${cssLength(value)}]`;
@@ -553,10 +551,7 @@ function readOther(name: string, library: Library): Read {
   return { problem: "No property matches this class" };
 }
 
-function fromClasses(
-  classes: string,
-  context: TailwindContext,
-): TailwindParse {
+function fromClasses(classes: string, context: TailwindContext): TailwindParse {
   const props: Record<string, PropValue> = {};
   const problems: TailwindProblem[] = [];
   const setBy: Record<string, string> = {};
