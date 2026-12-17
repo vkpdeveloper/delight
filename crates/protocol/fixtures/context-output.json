@@ -87,10 +87,7 @@
       {
         "rule": "no-arbitrary-values",
         "level": "warning",
-        "allow": [
-          "w-full",
-          "max-w-screen-lg"
-        ]
+        "allow": ["w-full", "max-w-screen-lg"]
       },
       {
         "rule": "prefer-library-component",

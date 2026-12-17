@@ -54,14 +54,14 @@ This covers every top bar item the spec asks for: project, page and save state i
 
 ### Delight shell sizes (proposed)
 
-| Region | Size | Notes |
-| --- | --- | --- |
-| Island inset | 8px from the window edge and between islands | The canvas shows through the gaps |
-| Left island | 248px, resizable 220 to 360 | Collapses to a drawer under 1024px |
-| Right island | 264px, resizable 240 to 340 | Collapses to a drawer under 1024px |
-| Island header | 44px | Project, page and save state on the left; presence, history, preview and share on the right |
-| Tool dock | 40px tall pill, 32px buttons | Bottom center, 12px above the window edge |
-| Canvas | the whole window | Never covered by more than one drawer at a time |
+| Region        | Size                                         | Notes                                                                                       |
+| ------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Island inset  | 8px from the window edge and between islands | The canvas shows through the gaps                                                           |
+| Left island   | 248px, resizable 220 to 360                  | Collapses to a drawer under 1024px                                                          |
+| Right island  | 264px, resizable 240 to 340                  | Collapses to a drawer under 1024px                                                          |
+| Island header | 44px                                         | Project, page and save state on the left; presence, history, preview and share on the right |
+| Tool dock     | 40px tall pill, 32px buttons                 | Bottom center, 12px above the window edge                                                   |
+| Canvas        | the whole window                             | Never covered by more than one drawer at a time                                             |
 
 Breakpoints for the editor chrome (not for artboards): drawers below 1024px; below 640px the islands become one bottom sheet and the dock stays.
 
@@ -77,50 +77,50 @@ All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc w
 
 ### Light editor theme (proposed)
 
-| Role | Value | Use |
-| --- | --- | --- |
-| Canvas | #F1F0EC | Behind artboards, and the projects home background |
-| Island | #FFFFFF | Panels, popovers, menus, dock |
-| Field | #F6F5F2 | Inputs and selects at rest |
-| Hover | #F0EFEB | Row and ghost button hover |
-| Segment track | #EDECE8 | Segmented controls, the track behind the active item |
-| Border | #E6E4DF | The one hairline color |
-| Text | #1C1B19 | Main text and values (17:1 on white) |
-| Muted text | #6B6862 | Labels, section icons, placeholders (5.5:1 on white) |
-| Faint text | #8A877F | Disabled text and decorative hints only |
-| Iris | #5452D1 | Selection, focus ring, primary button, active tool, links (6:1 with white) |
-| Iris soft | #EEEEFC | Selected layer row, active tool background |
-| Destructive | #DC2626 | Delete and error text |
+| Role          | Value   | Use                                                                        |
+| ------------- | ------- | -------------------------------------------------------------------------- |
+| Canvas        | #F1F0EC | Behind artboards, and the projects home background                         |
+| Island        | #FFFFFF | Panels, popovers, menus, dock                                              |
+| Field         | #F6F5F2 | Inputs and selects at rest                                                 |
+| Hover         | #F0EFEB | Row and ghost button hover                                                 |
+| Segment track | #EDECE8 | Segmented controls, the track behind the active item                       |
+| Border        | #E6E4DF | The one hairline color                                                     |
+| Text          | #1C1B19 | Main text and values (17:1 on white)                                       |
+| Muted text    | #6B6862 | Labels, section icons, placeholders (5.5:1 on white)                       |
+| Faint text    | #8A877F | Disabled text and decorative hints only                                    |
+| Iris          | #5452D1 | Selection, focus ring, primary button, active tool, links (6:1 with white) |
+| Iris soft     | #EEEEFC | Selected layer row, active tool background                                 |
+| Destructive   | #DC2626 | Delete and error text                                                      |
 
 ### Dark editor theme (proposed)
 
-| Role | Value |
-| --- | --- |
-| Canvas | #161615 |
-| Island | #1F1F1D |
-| Raised (popovers, menus) | #262624 |
-| Field | #2A2A27 |
-| Hover | #2C2C29 |
-| Segment track | #2A2A27 |
-| Border | #34332F |
-| Text | #EDECE8 |
-| Muted text | #A3A19B |
-| Faint text | #77756F |
-| Iris | #8F8CF7, with #17162B text on it |
-| Iris soft | #26254A |
-| Destructive | #F87171 |
+| Role                     | Value                            |
+| ------------------------ | -------------------------------- |
+| Canvas                   | #161615                          |
+| Island                   | #1F1F1D                          |
+| Raised (popovers, menus) | #262624                          |
+| Field                    | #2A2A27                          |
+| Hover                    | #2C2C29                          |
+| Segment track            | #2A2A27                          |
+| Border                   | #34332F                          |
+| Text                     | #EDECE8                          |
+| Muted text               | #A3A19B                          |
+| Faint text               | #77756F                          |
+| Iris                     | #8F8CF7, with #17162B text on it |
+| Iris soft                | #26254A                          |
+| Destructive              | #F87171                          |
 
 ### Agent colors (proposed)
 
 Delight allows up to six agents, so each agent gets its own color. Iris is kept for the person’s own selection, so no agent ever uses it, and a person can always tell their selection from an agent’s work.
 
-| Agent | Light | Dark |
-| --- | --- | --- |
-| Agent 1 | Teal #0F766E | #2DD4BF |
-| Agent 2 | Amber #B45309 | #FBBF24 |
-| Agent 3 | Rose #BE123C | #FB7185 |
-| Agent 4 | Sky #0369A1 | #38BDF8 |
-| Agent 5 | Green #15803D | #4ADE80 |
+| Agent   | Light           | Dark    |
+| ------- | --------------- | ------- |
+| Agent 1 | Teal #0F766E    | #2DD4BF |
+| Agent 2 | Amber #B45309   | #FBBF24 |
+| Agent 3 | Rose #BE123C    | #FB7185 |
+| Agent 4 | Sky #0369A1     | #38BDF8 |
+| Agent 5 | Green #15803D   | #4ADE80 |
 | Agent 6 | Fuchsia #A21CAF | #E879F9 |
 
 The light values carry white text at 4.5:1 or better, so they work as avatar and tag fills. In dark, tags use the color as fill with #161615 text.
@@ -141,15 +141,15 @@ Delight has exactly two editor themes, Light and Dark. Changing the editor theme
 
 ### Scale (proposed)
 
-| Token | Size / line height | Weight | Use |
-| --- | --- | --- | --- |
-| text-2xs | 11 / 14 | 500 | Field prefix letters, badges, shortcut hints |
-| text-xs | 12 / 16 | 400 and 500 | Field values, artboard names, captions |
-| text-sm | 13 / 18 | 400 and 500 | Panel body: layer rows, menus, buttons, tabs, section titles (500) |
-| text-base | 14 / 20 | 400 | Dialog body, comments, activity sentences |
-| text-lg | 16 / 24 | 600 | Dialog titles |
-| text-xl | 20 / 28 | 600 | Projects home headings |
-| text-2xl | 28 / 34 | 600 | Empty states and first run |
+| Token     | Size / line height | Weight      | Use                                                                |
+| --------- | ------------------ | ----------- | ------------------------------------------------------------------ |
+| text-2xs  | 11 / 14            | 500         | Field prefix letters, badges, shortcut hints                       |
+| text-xs   | 12 / 16            | 400 and 500 | Field values, artboard names, captions                             |
+| text-sm   | 13 / 18            | 400 and 500 | Panel body: layer rows, menus, buttons, tabs, section titles (500) |
+| text-base | 14 / 20            | 400         | Dialog body, comments, activity sentences                          |
+| text-lg   | 16 / 24            | 600         | Dialog titles                                                      |
+| text-xl   | 20 / 28            | 600         | Projects home headings                                             |
+| text-2xl  | 28 / 34            | 600         | Empty states and first run                                         |
 
 Section titles in the inspector (Layout, Fill) are 13px medium in the main text color, so the panel reads as a clear list of headings with quieter muted labels under them.
 
@@ -161,23 +161,23 @@ A 4px base grid (1 = 4, 2 = 8, 3 = 12, 4 = 16, 5 = 20, 6 = 24, 8 = 32). Inside i
 
 ### Control heights (proposed)
 
-| Control | Height |
-| --- | --- |
-| Inspector field, select, segmented control | 28px |
-| Layer row, menu item | 30px |
-| Button (editor default) | 28px |
-| Dock button | 32px |
-| Island header | 44px |
+| Control                                    | Height |
+| ------------------------------------------ | ------ |
+| Inspector field, select, segmented control | 28px   |
+| Layer row, menu item                       | 30px   |
+| Button (editor default)                    | 28px   |
+| Dock button                                | 32px   |
+| Island header                              | 44px   |
 
 ### Radii (proposed)
 
-| Token | Value | Use |
-| --- | --- | --- |
-| radius-sm | 4px | Checkboxes, swatches, small badges |
-| radius-md | 6px | Fields, buttons, menu items, layer rows |
-| radius-lg | 10px | Popovers, menus, tooltips, cards |
-| radius-xl | 12px | Islands |
-| radius-2xl | 16px | Dialogs and sheets |
+| Token       | Value  | Use                                                      |
+| ----------- | ------ | -------------------------------------------------------- |
+| radius-sm   | 4px    | Checkboxes, swatches, small badges                       |
+| radius-md   | 6px    | Fields, buttons, menu items, layer rows                  |
+| radius-lg   | 10px   | Popovers, menus, tooltips, cards                         |
+| radius-xl   | 12px   | Islands                                                  |
+| radius-2xl  | 16px   | Dialogs and sheets                                       |
 | radius-full | 9999px | Tool dock, people avatars, cursor name pills, agent tags |
 
 Agent avatars use radius-md on a square, so agents and people never look alike.
@@ -206,33 +206,33 @@ Shadows are soft and few. Artboards never get one.
 
 The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui on Base UI primitives, and CVA for variants. Components are restyled only through tokens and CVA variants, never with one-off classes, because the spec’s shadcn lint rules ban restyling, raw colors, arbitrary values, inline styles, unknown classes and non-static class names.
 
-| Delight element | shadcn / Base UI component | Notes |
-| --- | --- | --- |
-| Layers, Library, Assets; Design, Activity, Issues | `Tabs` with `variant="segmented"` | 28px, segment track, active item white with shadow-raised |
-| X, Y, W, H, gap and padding fields | `Input` with a prefix slot (`InputGroup`) | Prefix letter in muted text; drag the prefix to scrub; tabular numbers |
-| Fit or Fixed, blend mode | `Select` | 28px |
-| Layer tree | `Collapsible` rows in a virtualized list | 30px rows; selected row in iris soft; search expands only matching branches |
-| Tool dock | `ToggleGroup` in a pill, `Tooltip` with the shortcut | Single select, 32px items, active item iris soft with iris icon |
-| Alignment grid, direction | `ToggleGroup` |  |
-| Radius, opacity | `Slider` beside an `Input` |  |
-| Checkboxes such as Clip content | `Checkbox` with a `Kbd` hint |  |
-| Right-click and layer menus | `ContextMenu`, `DropdownMenu` with `Kbd` on the right | Highlighted item in hover color, never a solid fill |
-| Color and token picker | `Popover` | Token names shown, never raw hex, in Guided and Strict modes |
-| Share, New project | `Button` (default = iris) | One primary button per view |
-| Secondary actions | `Button variant="secondary"` and `variant="ghost"` |  |
-| Presence | `Avatar` group | People round, agents rounded square, agent dot while working |
-| Panels | `ResizablePanelGroup` inside islands | `Sheet` drawers in the agent pane; bottom `Drawer` on phone |
-| Long panels | `ScrollArea` |  |
-| Comments | `Popover` with avatars, time, reply `Textarea` |  |
-| Follow bar | Small pill at top center with Stop and Esc hint | Ends on any manual pan, zoom or select |
-| Agent tag on the artboard | Custom, built on `Badge` | See the agent section |
-| Activity tab | List of agent steps | See the agent section |
-| Issues | Inspector tab with a list of findings | Each finding can focus its layer |
-| Version history, checkpoints | `Sheet` list; Preview, Compare, Restore; `AlertDialog` to confirm restore | Restore offers “Use current library” or “Preserve appearance” |
-| Save state | Quiet text in the left island header | Saved, Saving…, or a clear failure with Retry |
-| Status | `Badge` |  |
-| Confirmations | `Dialog`, `AlertDialog` |  |
-| Notifications | `Sonner` toasts, bottom center above the dock | Short, no icons unless an error |
+| Delight element                                   | shadcn / Base UI component                                                | Notes                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Layers, Library, Assets; Design, Activity, Issues | `Tabs` with `variant="segmented"`                                         | 28px, segment track, active item white with shadow-raised                   |
+| X, Y, W, H, gap and padding fields                | `Input` with a prefix slot (`InputGroup`)                                 | Prefix letter in muted text; drag the prefix to scrub; tabular numbers      |
+| Fit or Fixed, blend mode                          | `Select`                                                                  | 28px                                                                        |
+| Layer tree                                        | `Collapsible` rows in a virtualized list                                  | 30px rows; selected row in iris soft; search expands only matching branches |
+| Tool dock                                         | `ToggleGroup` in a pill, `Tooltip` with the shortcut                      | Single select, 32px items, active item iris soft with iris icon             |
+| Alignment grid, direction                         | `ToggleGroup`                                                             |                                                                             |
+| Radius, opacity                                   | `Slider` beside an `Input`                                                |                                                                             |
+| Checkboxes such as Clip content                   | `Checkbox` with a `Kbd` hint                                              |                                                                             |
+| Right-click and layer menus                       | `ContextMenu`, `DropdownMenu` with `Kbd` on the right                     | Highlighted item in hover color, never a solid fill                         |
+| Color and token picker                            | `Popover`                                                                 | Token names shown, never raw hex, in Guided and Strict modes                |
+| Share, New project                                | `Button` (default = iris)                                                 | One primary button per view                                                 |
+| Secondary actions                                 | `Button variant="secondary"` and `variant="ghost"`                        |                                                                             |
+| Presence                                          | `Avatar` group                                                            | People round, agents rounded square, agent dot while working                |
+| Panels                                            | `ResizablePanelGroup` inside islands                                      | `Sheet` drawers in the agent pane; bottom `Drawer` on phone                 |
+| Long panels                                       | `ScrollArea`                                                              |                                                                             |
+| Comments                                          | `Popover` with avatars, time, reply `Textarea`                            |                                                                             |
+| Follow bar                                        | Small pill at top center with Stop and Esc hint                           | Ends on any manual pan, zoom or select                                      |
+| Agent tag on the artboard                         | Custom, built on `Badge`                                                  | See the agent section                                                       |
+| Activity tab                                      | List of agent steps                                                       | See the agent section                                                       |
+| Issues                                            | Inspector tab with a list of findings                                     | Each finding can focus its layer                                            |
+| Version history, checkpoints                      | `Sheet` list; Preview, Compare, Restore; `AlertDialog` to confirm restore | Restore offers “Use current library” or “Preserve appearance”               |
+| Save state                                        | Quiet text in the left island header                                      | Saved, Saving…, or a clear failure with Retry                               |
+| Status                                            | `Badge`                                                                   |                                                                             |
+| Confirmations                                     | `Dialog`, `AlertDialog`                                                   |                                                                             |
+| Notifications                                     | `Sonner` toasts, bottom center above the dock                             | Short, no icons unless an error                                             |
 
 ### Button variants (CVA, proposed)
 
@@ -281,16 +281,16 @@ Throughout, the person’s own viewport never moves unless they choose Follow.
 
 ### Motion values (proposed)
 
-| Motion | Duration | Easing |
-| --- | --- | --- |
-| Hover and press color changes | 120ms | ease-out |
-| Popover, menu, tooltip open | 150ms, fade and 4px rise | Delight ease; close at 100ms |
-| Island or drawer slide | 220ms | Delight ease, cubic-bezier(0.2, 0.8, 0.2, 1) |
-| Agent outline appears | immediate | none |
-| Agent content fade-in | 200ms | ease-out |
-| Agent outline fade-out | 200ms, after about 600ms idle | ease-in |
-| Agent working dots | a soft three-dot breathe, 1.4s per cycle | ease-in-out |
-| Selection, handles, guides | no animation | none |
+| Motion                        | Duration                                 | Easing                                       |
+| ----------------------------- | ---------------------------------------- | -------------------------------------------- |
+| Hover and press color changes | 120ms                                    | ease-out                                     |
+| Popover, menu, tooltip open   | 150ms, fade and 4px rise                 | Delight ease; close at 100ms                 |
+| Island or drawer slide        | 220ms                                    | Delight ease, cubic-bezier(0.2, 0.8, 0.2, 1) |
+| Agent outline appears         | immediate                                | none                                         |
+| Agent content fade-in         | 200ms                                    | ease-out                                     |
+| Agent outline fade-out        | 200ms, after about 600ms idle            | ease-in                                      |
+| Agent working dots            | a soft three-dot breathe, 1.4s per cycle | ease-in-out                                  |
+| Selection, handles, guides    | no animation                             | none                                         |
 
 Direct manipulation (drag, resize, pan, zoom) is never animated: it follows the pointer on the next frame. With `prefers-reduced-motion`, fades become instant and the working dots hold still. A preference in the editor also turns agent animation off.
 
@@ -312,19 +312,19 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
 
 :root {
   /* shadcn names */
-  --background: #f1f0ec;          /* canvas */
+  --background: #f1f0ec; /* canvas */
   --foreground: #1c1b19;
-  --card: #ffffff;                /* islands */
+  --card: #ffffff; /* islands */
   --card-foreground: #1c1b19;
   --popover: #ffffff;
   --popover-foreground: #1c1b19;
-  --primary: #5452d1;             /* Delight iris */
+  --primary: #5452d1; /* Delight iris */
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
   --secondary-foreground: #1c1b19;
   --muted: #edece8;
   --muted-foreground: #6b6862;
-  --accent: #f0efeb;              /* hover */
+  --accent: #f0efeb; /* hover */
   --accent-foreground: #1c1b19;
   --destructive: #dc2626;
   --border: #e6e4df;
@@ -441,8 +441,10 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
 
   --spacing: 4px;
 
-  --shadow-island: 0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06);
-  --shadow-popover: 0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12);
+  --shadow-island:
+    0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06);
+  --shadow-popover:
+    0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12);
   --shadow-raised: 0 1px 2px rgb(28 27 25 / 0.08);
 
   --ease-delight: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -450,13 +452,22 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --animate-agent-dots: agent-dots 1.4s ease-in-out infinite;
 
   @keyframes agent-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
   @keyframes agent-dots {
-    0%, 100% { opacity: 0.35; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 }
 
@@ -481,7 +492,8 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        secondary: "bg-secondary text-secondary-foreground ring-1 ring-border hover:bg-accent",
+        secondary:
+          "bg-secondary text-secondary-foreground ring-1 ring-border hover:bg-accent",
         ghost: "text-foreground hover:bg-accent",
         destructive: "text-destructive hover:bg-destructive/10",
         link: "text-iris underline-offset-4 hover:underline",
@@ -543,16 +555,16 @@ This section is kept open for Kuru’s own performance requirements. The targets
 
 ### Targets from the Delight spec (confirmed)
 
-| Area | Target |
-| --- | --- |
-| Small server gate | 1 GB RAM total, 1 vCPU, local disk; 6 active external agents; 100,000 stored nodes per project; 8 hours after warmup |
-| Write acknowledgement | p95 under 100 ms for ordinary writes; zero lost acknowledged writes or silent conflicts |
-| Mac mini stretch | 100 active agents, at least 100,000 nodes per project, 24 hours, p95 under 50 ms |
-| Live updates | Commit-to-paint p95 under 100 ms locally |
-| Server memory | Under 512 MiB resident at steady state, no out-of-memory, no swapping, no growth after warmup |
-| CPU | Queue drains after bursts; a quiet project does no periodic redraws or whole-project scans |
-| Browser | 100,000-node page and a dense artboard at 60 fps pan and zoom on a declared reference desktop |
-| History | 200 checkpoints: report bytes, recovery time and growth compared with full copies |
+| Area                  | Target                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Small server gate     | 1 GB RAM total, 1 vCPU, local disk; 6 active external agents; 100,000 stored nodes per project; 8 hours after warmup |
+| Write acknowledgement | p95 under 100 ms for ordinary writes; zero lost acknowledged writes or silent conflicts                              |
+| Mac mini stretch      | 100 active agents, at least 100,000 nodes per project, 24 hours, p95 under 50 ms                                     |
+| Live updates          | Commit-to-paint p95 under 100 ms locally                                                                             |
+| Server memory         | Under 512 MiB resident at steady state, no out-of-memory, no swapping, no growth after warmup                        |
+| CPU                   | Queue drains after bursts; a quiet project does no periodic redraws or whole-project scans                           |
+| Browser               | 100,000-node page and a dense artboard at 60 fps pan and zoom on a declared reference desktop                        |
+| History               | 200 checkpoints: report bytes, recovery time and growth compared with full copies                                    |
 
 The synthetic load is one write batch every 2 seconds per client, a context read every 10 seconds, a named checkpoint every 10 minutes and a synchronized burst every minute. The write mix is 70% property or text edits, 20% subtree inserts of 10 to 50 nodes, 10% moves, duplicates and deletes.
 
