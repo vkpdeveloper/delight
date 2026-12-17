@@ -1,0 +1,129 @@
+{
+  "family": "Card",
+  "registryItem": "@shadcn/card",
+  "dependencies": [
+    "react"
+  ],
+  "registryDependencies": [
+    "utils"
+  ],
+  "parts": [
+    {
+      "name": "Card",
+      "description": "A surface that groups related content.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterCardHeader",
+            "cmp_starterCardContent",
+            "cmp_starterCardFooter"
+          ]
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+      "container": true
+    },
+    {
+      "name": "CardHeader",
+      "description": "The top of a card, with its title, description and action.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterCardTitle",
+            "cmp_starterCardDescription",
+            "cmp_starterCardAction"
+          ]
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
+      "container": true
+    },
+    {
+      "name": "CardTitle",
+      "description": "The card's heading.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "leading-none font-semibold"
+    },
+    {
+      "name": "CardDescription",
+      "description": "A short line under the card's title.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "text-sm text-muted-foreground"
+    },
+    {
+      "name": "CardAction",
+      "description": "A control at the top right of the card, such as a button.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "col-start-2 row-span-2 row-start-1 self-start justify-self-end"
+    },
+    {
+      "name": "CardContent",
+      "description": "The main body of a card.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "px-6",
+      "container": true
+    },
+    {
+      "name": "CardFooter",
+      "description": "The bottom of a card, usually with actions.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "flex items-center px-6 [.border-t]:pt-6",
+      "container": true
+    }
+  ]
+}

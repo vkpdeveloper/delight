@@ -1,0 +1,38 @@
+{
+  "family": "Label",
+  "registryItem": "@shadcn/label",
+  "dependencies": [
+    "react"
+  ],
+  "registryDependencies": [
+    "utils"
+  ],
+  "parts": [
+    {
+      "name": "Label",
+      "description": "Names a form control.",
+      "properties": [
+        {
+          "name": "htmlFor",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "options": [],
+          "description": "ID of the control this label names."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest",
+        "disabled"
+      ],
+      "baseClasses": "flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50"
+    }
+  ]
+}
