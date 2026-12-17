@@ -1,0 +1,86 @@
+{
+  "family": "Radio Group",
+  "registryItem": "@shadcn/radio-group",
+  "foundation": "base-ui",
+  "dependencies": [
+    "@base-ui/react",
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "utils"
+  ],
+  "parts": [
+    {
+      "name": "RadioGroup",
+      "description": "A set of options where only one can be picked.",
+      "properties": [
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "options": [],
+          "description": "Value picked when the group first renders."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest",
+        "disabled"
+      ],
+      "baseClasses": "grid gap-3"
+    },
+    {
+      "name": "RadioGroupItem",
+      "description": "One option of a radio group.",
+      "properties": [
+        {
+          "name": "value",
+          "type": "string",
+          "defaultValue": "option",
+          "required": true,
+          "options": [],
+          "description": "Value the group takes when this option is picked."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focus-visible",
+        "checked",
+        "disabled"
+      ],
+      "baseClasses": "relative aspect-square size-4 shrink-0 rounded-full border border-input text-primary shadow-xs transition-[color,box-shadow] outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+    }
+  ]
+}

@@ -194,6 +194,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-starter"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "delight-store"
 version = "0.1.0"
 dependencies = [

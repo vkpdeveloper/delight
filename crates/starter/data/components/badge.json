@@ -1,0 +1,62 @@
+{
+  "family": "Badge",
+  "registryItem": "@shadcn/badge",
+  "dependencies": [
+    "class-variance-authority",
+    "react"
+  ],
+  "registryDependencies": [
+    "utils"
+  ],
+  "parts": [
+    {
+      "name": "Badge",
+      "description": "A small label for a status or a count.",
+      "properties": [
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Badge",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        }
+      ],
+      "variants": [
+        {
+          "name": "variant",
+          "options": [
+            {
+              "name": "default",
+              "classes": "border-transparent bg-primary text-primary-foreground"
+            },
+            {
+              "name": "secondary",
+              "classes": "border-transparent bg-secondary text-secondary-foreground"
+            },
+            {
+              "name": "destructive",
+              "classes": "border-transparent bg-destructive text-destructive-foreground focus-visible:ring-destructive/20"
+            },
+            {
+              "name": "outline",
+              "classes": "text-foreground"
+            }
+          ],
+          "defaultOption": "default"
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] [&>svg]:pointer-events-none [&>svg]:size-3 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+    }
+  ]
+}

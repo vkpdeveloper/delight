@@ -1,0 +1,242 @@
+{
+  "family": "Select",
+  "registryItem": "@shadcn/select",
+  "foundation": "base-ui",
+  "dependencies": [
+    "@base-ui/react",
+    "class-variance-authority",
+    "lucide-react"
+  ],
+  "registryDependencies": [
+    "utils"
+  ],
+  "parts": [
+    {
+      "name": "Select",
+      "description": "Picks one value from a list that opens below a trigger.",
+      "properties": [
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "options": [],
+          "description": "Value picked when the select first renders."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterSelectTrigger",
+            "cmp_starterSelectContent"
+          ]
+        }
+      ],
+      "states": [
+        "rest",
+        "open",
+        "disabled"
+      ]
+    },
+    {
+      "name": "SelectTrigger",
+      "description": "The button that shows the picked value and opens the list.",
+      "properties": [
+        {
+          "name": "invalid",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Marks the select as invalid for assistive technology and styling."
+        }
+      ],
+      "variants": [
+        {
+          "name": "size",
+          "options": [
+            {
+              "name": "default",
+              "classes": "h-9"
+            },
+            {
+              "name": "sm",
+              "classes": "h-8"
+            }
+          ],
+          "defaultOption": "default"
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterSelectValue"
+          ]
+        }
+      ],
+      "states": [
+        "rest",
+        "hover",
+        "focus-visible",
+        "open",
+        "disabled",
+        "invalid"
+      ],
+      "baseClasses": "flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+    },
+    {
+      "name": "SelectValue",
+      "description": "The picked value, or the placeholder when nothing is picked.",
+      "properties": [
+        {
+          "name": "placeholder",
+          "type": "string",
+          "defaultValue": "Select an option",
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "flex-1 text-left"
+    },
+    {
+      "name": "SelectContent",
+      "description": "The list of options.",
+      "properties": [
+        {
+          "name": "sideOffset",
+          "type": "number",
+          "defaultValue": 4,
+          "required": false,
+          "options": [],
+          "description": "Gap between the trigger and the list, in pixels."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterSelectGroup",
+            "cmp_starterSelectItem",
+            "cmp_starterSelectSeparator"
+          ]
+        }
+      ],
+      "states": [
+        "rest",
+        "open"
+      ],
+      "baseClasses": "relative z-50 max-h-(--available-height) min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md transition-[transform,scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+    },
+    {
+      "name": "SelectGroup",
+      "description": "Groups related options under a label.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterSelectLabel",
+            "cmp_starterSelectItem",
+            "cmp_starterSelectSeparator"
+          ]
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "scroll-my-1"
+    },
+    {
+      "name": "SelectLabel",
+      "description": "Names a group of options.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "px-2 py-1.5 text-xs text-muted-foreground"
+    },
+    {
+      "name": "SelectItem",
+      "description": "One option.",
+      "properties": [
+        {
+          "name": "value",
+          "type": "string",
+          "defaultValue": "option",
+          "required": true,
+          "options": [],
+          "description": "Value the select takes when this option is picked."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Option",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest",
+        "highlighted",
+        "selected",
+        "disabled"
+      ],
+      "baseClasses": "relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+    },
+    {
+      "name": "SelectSeparator",
+      "description": "A line between options.",
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "pointer-events-none -mx-1 my-1 h-px bg-border"
+    }
+  ]
+}

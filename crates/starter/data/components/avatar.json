@@ -1,0 +1,110 @@
+{
+  "family": "Avatar",
+  "registryItem": "@shadcn/avatar",
+  "foundation": "base-ui",
+  "dependencies": [
+    "@base-ui/react",
+    "class-variance-authority"
+  ],
+  "registryDependencies": [
+    "utils"
+  ],
+  "parts": [
+    {
+      "name": "Avatar",
+      "description": "A picture of a person or team, with a fallback while it loads.",
+      "variants": [
+        {
+          "name": "size",
+          "options": [
+            {
+              "name": "sm",
+              "classes": "size-6"
+            },
+            {
+              "name": "default",
+              "classes": "size-8"
+            },
+            {
+              "name": "lg",
+              "classes": "size-10"
+            }
+          ],
+          "defaultOption": "default"
+        },
+        {
+          "name": "shape",
+          "options": [
+            {
+              "name": "circle",
+              "classes": "rounded-full"
+            },
+            {
+              "name": "square",
+              "classes": "rounded-md"
+            }
+          ],
+          "defaultOption": "circle"
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterAvatarImage",
+            "cmp_starterAvatarFallback"
+          ]
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "relative flex shrink-0 overflow-hidden"
+    },
+    {
+      "name": "AvatarImage",
+      "description": "The picture.",
+      "properties": [
+        {
+          "name": "src",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "options": [],
+          "description": "Address of the picture."
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "options": [],
+          "description": "Text read out in place of the picture."
+        }
+      ],
+      "states": [
+        "rest",
+        "loading",
+        "loaded",
+        "error"
+      ],
+      "baseClasses": "aspect-square size-full object-cover"
+    },
+    {
+      "name": "AvatarFallback",
+      "description": "What shows until the picture loads, usually initials.",
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": [
+        "rest"
+      ],
+      "baseClasses": "flex size-full items-center justify-center bg-muted text-xs text-muted-foreground"
+    }
+  ]
+}
