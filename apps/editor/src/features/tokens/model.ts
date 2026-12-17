@@ -176,10 +176,18 @@ export function resolve(
   }
 }
 
-/** Variables a value refers to: an alias target or type-style fields. */
+/**
+ * Variables a value refers to: an alias target, type-style fields, or the
+ * color tokens of shadow layers.
+ */
 export function referencesOf(value: VariableValue): VariableId[] {
   if (value.kind === "alias") {
     return [value.variableId];
+  }
+  if (value.kind === "shadow") {
+    return value.value.flatMap((shadow) =>
+      shadow.colorToken ? [shadow.colorToken.variableId] : [],
+    );
   }
   if (value.kind === "typography") {
     return [
@@ -284,6 +292,27 @@ export function variablesOfTypes(
 
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CSS_NAME = /^--[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The literal color a shadow keeps beside its color token: the token's value
+ * in its collection's default mode, as the contract asks writers to keep it.
+ */
+export function shadowFallbackColor(
+  index: LibraryIndex,
+  variableId: VariableId,
+): string | undefined {
+  const target = index.variables.get(variableId);
+  const collection = target
+    ? index.collections.get(target.collectionId)
+    : undefined;
+  if (!collection) {
+    return undefined;
+  }
+  const resolved = resolve(index, variableId, collection.defaultModeId);
+  return resolved.ok && resolved.value.kind === "color"
+    ? resolved.value.value
+    : undefined;
+}
 
 /** The public CSS custom property a name maps to by default. */
 export function deriveCssName(name: string): string {
@@ -684,6 +713,32 @@ export function validateValue(
           code: "type_mismatch",
           message: `${field.label} can't use a ${typeLabel(target.type).toLowerCase()} token.`,
           path: chainPath([fieldPath, target.name]),
+        };
+      }
+    }
+  }
+  if (value.kind === "shadow") {
+    for (const [layer, shadow] of value.value.entries()) {
+      if (!shadow.colorToken) {
+        continue;
+      }
+      const target = index.variables.get(shadow.colorToken.variableId);
+      const layerPath = `${variable.name}.shadows[${layer}].color`;
+      if (!target) {
+        return {
+          code: "unresolved_alias",
+          message: "The shadow's color token doesn't exist.",
+          path: chainPath([
+            layerPath,
+            `${shadow.colorToken.variableId} (missing)`,
+          ]),
+        };
+      }
+      if (target.type !== "color") {
+        return {
+          code: "type_mismatch",
+          message: `A shadow's color can't use a ${typeLabel(target.type).toLowerCase()} token.`,
+          path: chainPath([layerPath, target.name]),
         };
       }
     }
