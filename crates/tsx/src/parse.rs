@@ -104,7 +104,7 @@ impl Literal {
 /// A child before it becomes a draft.
 enum Item {
     Text(String, Location),
-    Node(NodeDraft),
+    Node(Box<NodeDraft>),
     /// `<Slot name="…">` and what fills it.
     Slot(String, Vec<Item>),
 }
@@ -228,7 +228,8 @@ impl Parser<'_> {
                     draft.location = location;
                     drafts.push(draft);
                 }
-                Item::Node(mut draft) => {
+                Item::Node(draft) => {
+                    let mut draft = *draft;
                     draft.slot = slot.map(str::to_owned);
                     drafts.push(draft);
                 }
@@ -264,7 +265,7 @@ impl Parser<'_> {
                         };
                         items.push(self.slot(element, info)?);
                     } else {
-                        items.push(Item::Node(self.element(element)?));
+                        items.push(Item::Node(Box::new(self.element(element)?)));
                     }
                 }
                 JSXChild::Fragment(fragment) => {
