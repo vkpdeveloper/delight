@@ -1,0 +1,9 @@
+# Written by `bun run export`.
+src/delight/
+src/components/
+src/lib/
+public/
+delight-export.json
+
+node_modules/
+dist/
