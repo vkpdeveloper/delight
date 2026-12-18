@@ -37,6 +37,7 @@ import {
   useLiveVersion,
   useLiveView,
 } from "./context";
+import { LiveIssuesSlot } from "./issues-slot";
 import type { LiveView } from "./session";
 
 const NO_NODES: readonly Node[] = [];
@@ -382,4 +383,5 @@ export const LIVE_SLOTS: ShellSlots = {
   inspector: InspectorSlot,
   activity: LiveAttributionSlot,
   presence: PresenceSlot,
+  issues: LiveIssuesSlot,
 };

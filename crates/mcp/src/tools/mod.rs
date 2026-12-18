@@ -226,16 +226,18 @@ impl<B: Backend> McpTools<B> {
             return Err(error);
         };
         let previous = session.actor(project).cloned();
-        let others = self.backend.agents(project)?;
-        let actor = assign_identity(
-            &declaration,
-            session.session_id(),
-            session.client(),
-            previous.as_ref(),
-            &others,
-        );
+        let actor = self
+            .backend
+            .claim_agent(project, previous.as_ref(), &|others| {
+                assign_identity(
+                    &declaration,
+                    session.session_id(),
+                    session.client(),
+                    previous.as_ref(),
+                    others,
+                )
+            })?;
         if previous.as_ref() != Some(&actor) {
-            self.backend.register_agent(project, &actor)?;
             session.set_actor(project.clone(), actor.clone());
         }
         Ok(actor)
