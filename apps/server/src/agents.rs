@@ -227,13 +227,24 @@ impl AgentStore {
             return None;
         }
         let hash = sha256_hex(token);
+        let find = |agents: &[Agent]| {
+            agents
+                .iter()
+                .find(|a| a.revoked_at.is_none() && constant_eq(&a.token_sha256, &hash))
+                .cloned()
+        };
         let mut state = lock(&self.state);
         self.refresh(&mut state, false);
-        state
-            .agents
-            .iter()
-            .find(|a| a.revoked_at.is_none() && constant_eq(&a.token_sha256, &hash))
-            .cloned()
+        if let Some(agent) = find(&state.agents) {
+            return Some(agent);
+        }
+        // `delight pair` in another process may have added this token since
+        // the last read, inside the once-a-second window: look at the file
+        // again (a stat, and a read only if it changed) before refusing.
+        if FileStamp::current(&self.path) != state.stamp {
+            self.refresh(&mut state, true);
+        }
+        find(&state.agents)
     }
 
     pub fn list(&self) -> Vec<Agent> {
@@ -384,6 +395,21 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o077, 0);
+    }
+
+    #[test]
+    fn a_token_paired_by_another_process_works_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        let server = AgentStore::new(path.clone());
+        // The server has just read the (empty) list, so the once-a-second
+        // reload wouldn't look again yet.
+        assert_eq!(server.active_count(), 0);
+        let paired = AgentStore::new(path)
+            .pair("Container agent", Vec::new())
+            .unwrap();
+        let found = server.authenticate(&paired.token).unwrap();
+        assert_eq!(found.id, paired.agent.id);
     }
 
     #[test]
