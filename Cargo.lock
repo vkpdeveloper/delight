@@ -345,6 +345,7 @@ name = "delight-runtime"
 version = "0.1.0"
 dependencies = [
  "delight-engine",
+ "delight-export",
  "delight-history",
  "delight-mcp",
  "delight-protocol",

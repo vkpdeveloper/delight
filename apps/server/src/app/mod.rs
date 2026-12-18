@@ -6,9 +6,11 @@
 //! - [`live`] connects each editor tab to the sync hub and runs its writes.
 //! - [`lifecycle`] reports and shuts the runtime down.
 //! - [`history`] serves the editor's version history (W2-05).
+//! - [`assets`] serves asset bytes to the editor and to exports.
 //!
 //! Each later area gets its own file here and one line below.
 
+mod assets;
 mod attribution;
 mod history;
 mod issues;
@@ -87,6 +89,7 @@ pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
 /// the person from the `Viewer` extension and the runtime from the `App`.
 fn routes(app: &Arc<App>) -> Router<Arc<AppState>> {
     Router::new()
+        .merge(assets::routes(app.clone()))
         .merge(attribution::routes(app.clone()))
         .merge(history::routes(app.clone()))
         .merge(crate::cli::start::routes())

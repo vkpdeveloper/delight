@@ -6,6 +6,7 @@ description = "Delight's runtime: the write engine on the .delight store, the MC
 
 [dependencies]
 delight-engine = { path = "../engine" }
+delight-export = { path = "../export" }
 delight-history = { path = "../history" }
 delight-mcp = { path = "../mcp" }
 delight-protocol = { path = "../protocol" }
