@@ -56,9 +56,7 @@ export interface UndoHost {
 
 /** Something that is a page, an artboard or a layer, by kind and ID. */
 export type EntityKey =
-  | `page:${string}`
-  | `artboard:${string}`
-  | `node:${string}`;
+  `page:${string}` | `artboard:${string}` | `node:${string}`;
 
 export type EntityRecord =
   | { kind: "page"; value: Page }
