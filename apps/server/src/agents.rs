@@ -135,7 +135,7 @@ impl AgentStore {
                 state.agents = agents;
                 state.modified = modified;
             }
-            Err(err) => tracing::warn!(error = %err.message, "couldn't read the agent list"),
+            Err(err) => tracing::warn!(error = %err.message(), "couldn't read the agent list"),
         }
     }
 
@@ -160,7 +160,7 @@ impl AgentStore {
         let projects = projects
             .iter()
             .map(String::as_str)
-            .map(crate::projects::file_name)
+            .map(crate::files::file_name)
             .collect::<Result<Vec<_>>>()?;
         let mut state = lock(&self.state);
         let (mut agents, _) = self.read_file()?;

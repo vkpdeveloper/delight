@@ -3,10 +3,9 @@ use delight_server::{
     access::create_signin_link,
     agents::{AgentStore, connect_examples},
     config::{self, Command, Config},
-    engine::memory::MemoryEngine,
 };
 use serde_json::json;
-use std::{process::ExitCode, sync::Arc};
+use std::process::ExitCode;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
@@ -71,7 +70,7 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
             Err(err) => {
-                eprintln!("{}", err.message);
+                eprintln!("{}", err.message());
                 ExitCode::FAILURE
             }
         },
@@ -81,7 +80,7 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
             Err(err) => {
-                eprintln!("{}", err.message);
+                eprintln!("{}", err.message());
                 ExitCode::FAILURE
             }
         },
@@ -93,7 +92,7 @@ fn pair(config: &Config, name: &str, projects: Vec<String>, as_json: bool) -> Ex
     let paired = match store.pair(name, projects) {
         Ok(paired) => paired,
         Err(err) => {
-            eprintln!("{}", err.message);
+            eprintln!("{}", err.message());
             return ExitCode::FAILURE;
         }
     };
@@ -155,8 +154,7 @@ fn serve(mut config: Config) -> ExitCode {
         if let Ok(addr) = listener.local_addr() {
             config.addr = addr;
         }
-        let engine = Arc::new(MemoryEngine::new());
-        let state = match AppState::new(config, engine) {
+        let state = match AppState::new(config) {
             Ok(state) => state,
             Err(err) => {
                 eprintln!("Couldn't use the projects folder: {err}");
@@ -199,10 +197,10 @@ fn banner(state: &AppState) {
     eprintln!("  Projects  {}", config.projects_dir.display());
     eprintln!("  Access    {access}");
     eprintln!("  Agents    {agents} paired");
-    if !state.projects.durable() {
+    if !state.lifecycle.durable() {
         eprintln!(
-            "  Engine    {}: changes are kept only while the server runs",
-            state.projects.engine_name()
+            "  Backend   {}: changes are written to the projects folder a moment after each save",
+            state.lifecycle.name()
         );
     }
     if !delight_server::editor::embedded() {

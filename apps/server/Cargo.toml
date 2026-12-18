@@ -13,6 +13,7 @@ name = "delight"
 path = "src/main.rs"
 
 [dependencies]
+delight-protocol = { path = "../../crates/protocol" }
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal", "io-util"] }
 rust-embed = { version = "8", features = ["mime-guess"] }

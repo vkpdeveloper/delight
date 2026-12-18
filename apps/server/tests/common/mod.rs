@@ -1,10 +1,10 @@
 //! Test helpers: an in-process server, a small HTTP client, an MCP client and
-//! a WebSocket client. Also used by `examples/latency.rs`.
+//! a client for the live channel. Also used by `examples/latency.rs`.
 #![allow(dead_code)]
 
-use delight_server::{AppState, config::Config, engine::memory::MemoryEngine};
+use delight_server::{AppState, config::Config};
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -18,6 +18,7 @@ use tokio_tungstenite::{
 };
 
 pub const WAIT: Duration = Duration::from_secs(10);
+pub const MCP_VERSION: &str = "2025-06-18";
 
 pub struct TestServer {
     pub addr: SocketAddr,
@@ -32,13 +33,23 @@ impl TestServer {
         Self::with(|_| {}).await
     }
 
+    /// A server on the in-memory stand-in, with `adjust` applied to its config.
     pub async fn with(adjust: impl FnOnce(&mut Config)) -> Self {
+        Self::build(adjust, |config| AppState::new(config).expect("state")).await
+    }
+
+    /// A server whose state comes from `make`, for example with other
+    /// boundaries through `AppState::with`.
+    pub async fn build(
+        adjust: impl FnOnce(&mut Config),
+        make: impl FnOnce(Config) -> Arc<AppState>,
+    ) -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
         let mut config = Config::local(dir.path().join("projects"), dir.path().join("data"));
         adjust(&mut config);
         let listener = TcpListener::bind(config.addr).await.expect("bind");
         config.addr = listener.local_addr().expect("addr");
-        let state = AppState::new(config, Arc::new(MemoryEngine::new())).expect("state");
+        let state = make(config);
         let (stop, stopped) = oneshot::channel::<()>();
         let task = tokio::spawn(delight_server::serve(listener, state.clone(), async move {
             let _ = stopped.await;
@@ -189,13 +200,26 @@ pub async fn post_json(
     request(addr, "POST", path, &all, Some(body.to_string().as_bytes())).await
 }
 
+pub fn initialize(id: i64, client: &str, version: &str) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": MCP_VERSION,
+            "capabilities": {},
+            "clientInfo": { "name": client, "version": version },
+        },
+    })
+}
+
 /// A minimal MCP client over Streamable HTTP.
 pub struct Mcp {
     pub addr: SocketAddr,
     pub token: String,
     pub session: Option<String>,
     pub protocol: String,
-    pub extra_headers: Vec<(String, String)>,
+    pub instructions: String,
     next_id: i64,
 }
 
@@ -205,34 +229,35 @@ impl Mcp {
             addr,
             token: token.to_string(),
             session: None,
-            protocol: "2025-06-18".into(),
-            extra_headers: Vec::new(),
+            protocol: MCP_VERSION.into(),
+            instructions: String::new(),
             next_id: 1,
         }
     }
 
-    /// Initializes a session as `client`, with optional `_meta`.
-    pub async fn connect(addr: SocketAddr, token: &str, client: &str, meta: Value) -> Self {
+    /// Initializes a session as `client`.
+    pub async fn connect(addr: SocketAddr, token: &str, client: &str) -> Self {
+        Self::connect_as(addr, token, client, "1.0.0").await
+    }
+
+    pub async fn connect_as(addr: SocketAddr, token: &str, client: &str, version: &str) -> Self {
         let mut mcp = Self::new(addr, token);
-        let reply = mcp
-            .send(&json!({
-                "jsonrpc": "2.0",
-                "id": 0,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2025-06-18",
-                    "capabilities": {},
-                    "clientInfo": { "name": client, "version": "1.0.0" },
-                    "_meta": meta,
-                },
-            }))
-            .await;
+        let reply = mcp.send(&initialize(0, client, version)).await;
         assert_eq!(reply.status, 200, "initialize failed: {}", reply.text());
         mcp.session = reply.header("mcp-session-id").map(str::to_string);
         assert!(
             mcp.session.is_some(),
             "initialize should return a session ID"
         );
+        let body = reply.json();
+        mcp.protocol = body["result"]["protocolVersion"]
+            .as_str()
+            .unwrap_or(MCP_VERSION)
+            .to_string();
+        mcp.instructions = body["result"]["instructions"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
         let done = mcp
             .send(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }))
             .await;
@@ -250,9 +275,6 @@ impl Mcp {
             headers.push(("Mcp-Session-Id", session.as_str()));
             headers.push(("MCP-Protocol-Version", self.protocol.as_str()));
         }
-        for (k, v) in &self.extra_headers {
-            headers.push((k.as_str(), v.as_str()));
-        }
         post_json(self.addr, "/mcp", &headers, body).await
     }
 
@@ -268,20 +290,29 @@ impl Mcp {
         body
     }
 
-    /// Calls a tool. Returns whether it failed and its structured result.
+    /// Calls a tool. Returns whether it failed, and its structured result or,
+    /// for a failure, the `{ "error": ProtocolError }` from its text.
     pub async fn call(&mut self, tool: &str, args: Value) -> (bool, Value) {
         let body = self
             .rpc("tools/call", json!({ "name": tool, "arguments": args }))
             .await;
         let result = &body["result"];
-        assert!(
-            result["content"][0]["text"].is_string(),
-            "missing text content: {body}"
-        );
-        (
-            result["isError"].as_bool().unwrap_or(false),
-            result["structuredContent"].clone(),
-        )
+        let text = result["content"][0]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("missing text content: {body}"));
+        let failed = result["isError"].as_bool().unwrap_or(false);
+        if failed {
+            let error: Value = serde_json::from_str(text).expect("error text is JSON");
+            (true, error)
+        } else {
+            let structured = result["structuredContent"].clone();
+            assert_eq!(
+                serde_json::from_str::<Value>(text).expect("text is JSON"),
+                structured,
+                "text and structured content should match"
+            );
+            (false, structured)
+        }
     }
 
     /// Calls a tool that must succeed.
@@ -291,31 +322,168 @@ impl Mcp {
         value
     }
 
-    /// Calls a tool that must fail, and returns its error code.
-    pub async fn fails(&mut self, tool: &str, args: Value) -> String {
+    /// Calls a tool that must fail, and returns its error.
+    pub async fn error(&mut self, tool: &str, args: Value) -> Value {
         let (failed, value) = self.call(tool, args.clone()).await;
         assert!(failed, "{tool} {args} should have failed: {value}");
-        value["error"]["code"]
+        value["error"].clone()
+    }
+
+    /// Calls a tool that must fail, and returns its error code.
+    pub async fn fails(&mut self, tool: &str, args: Value) -> String {
+        self.error(tool, args).await["code"]
             .as_str()
             .unwrap_or_default()
             .to_string()
     }
+
+    /// Declares this agent in `project` and returns the `context` output.
+    pub async fn declare(&mut self, project: &str, model: &str, effort: &str) -> Value {
+        self.ok(
+            "context",
+            json!({
+                "projectId": project,
+                "agent": { "model": model, "reasoningEffort": effort },
+            }),
+        )
+        .await
+    }
+
+    /// Creates a project and returns its ID.
+    pub async fn create_project(&mut self, name: &str) -> String {
+        let created = self
+            .ok("project", json!({ "action": "create", "name": name }))
+            .await;
+        created["projects"][0]["project"]["id"]
+            .as_str()
+            .expect("project id")
+            .to_string()
+    }
+}
+
+/// The parts of a project a test writes to.
+#[derive(Debug, Clone)]
+pub struct Board {
+    pub project: String,
+    pub page: String,
+    pub artboard: String,
+    pub revision: u64,
+}
+
+/// Creates a project, declares the agent in it and adds one artboard.
+pub async fn project_with_artboard(mcp: &mut Mcp, name: &str) -> Board {
+    let project = mcp.create_project(name).await;
+    let context = mcp.declare(&project, "test-model", "low").await;
+    let page = context["pages"][0]["page"]["id"]
+        .as_str()
+        .expect("page id")
+        .to_string();
+    let document = context["project"]["documentRevision"]
+        .as_u64()
+        .expect("document revision");
+    let canvas = mcp
+        .ok(
+            "canvas",
+            json!({
+                "projectId": project,
+                "operationId": format!("setup-{}", unique()),
+                "expect": { "generation": 0, "document": document },
+                "ops": [{
+                    "op": "createArtboard", "pageId": page, "name": "Home",
+                    "x": 0, "y": 0, "width": 1440, "height": 900,
+                }],
+            }),
+        )
+        .await;
+    let result = &canvas["result"];
+    let artboard = result["created"][0]["id"]
+        .as_str()
+        .expect("artboard id")
+        .to_string();
+    let revision = result["artboards"][&artboard].as_u64().unwrap_or(1);
+    Board {
+        project,
+        page,
+        artboard,
+        revision,
+    }
+}
+
+fn unique() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!(
+        "{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// A `write` that adds one text node at the end of the artboard.
+pub fn add_text(board: &Board, operation_id: &str, text: &str) -> Value {
+    let mut artboards = Map::new();
+    artboards.insert(board.artboard.clone(), json!(board.revision));
+    json!({
+        "projectId": board.project,
+        "operationId": operation_id,
+        "expect": { "generation": 0, "artboards": artboards },
+        "ops": [{
+            "op": "insertNodes",
+            "parent": { "artboardId": board.artboard },
+            "position": { "kind": "end" },
+            "nodes": [{
+                "kind": "text",
+                "name": "Text",
+                "props": { "content": { "kind": "string", "value": text } },
+            }],
+        }],
+        "label": "Adding text",
+    })
+}
+
+/// Sends `add_text` and moves the board to the new revision.
+pub async fn write_text(mcp: &mut Mcp, board: &mut Board, operation_id: &str, text: &str) -> Value {
+    let result = mcp.ok("write", add_text(board, operation_id, text)).await;
+    board.revision = result["artboards"][&board.artboard]
+        .as_u64()
+        .expect("new artboard revision");
+    result
 }
 
 pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-/// A WebSocket client for the editor channel.
+/// A client for the editor's live channel.
 pub struct Ws {
     pub socket: Socket,
+    pub welcome: Value,
 }
 
 impl Ws {
-    pub async fn connect(addr: SocketAddr, query: &str) -> Self {
-        Self::connect_with(addr, query, &[]).await
+    /// Connects, says `hello` and waits for `welcome`.
+    pub async fn connect(addr: SocketAddr) -> Self {
+        Self::connect_with(addr, &[]).await
     }
 
-    pub async fn connect_with(addr: SocketAddr, query: &str, headers: &[(&str, &str)]) -> Self {
-        let mut request = format!("ws://{addr}/ws{query}")
+    pub async fn connect_with(addr: SocketAddr, headers: &[(&str, &str)]) -> Self {
+        let mut socket = Self::open(addr, headers).await;
+        send(
+            &mut socket,
+            json!({ "type": "hello", "protocolVersion": 1, "clientId": "tab-1" }),
+        )
+        .await;
+        let mut ws = Self {
+            socket,
+            welcome: Value::Null,
+        };
+        let welcome = ws.next().await;
+        assert_eq!(welcome["type"], "welcome", "{welcome}");
+        ws.welcome = welcome;
+        ws
+    }
+
+    /// Opens the socket without saying `hello`.
+    pub async fn open(addr: SocketAddr, headers: &[(&str, &str)]) -> Socket {
+        let mut request = format!("ws://{addr}/ws")
             .into_client_request()
             .expect("request");
         for (key, value) in headers {
@@ -328,33 +496,18 @@ impl Ws {
         let (socket, _) = tokio_tungstenite::connect_async(request)
             .await
             .expect("ws connect");
-        let mut ws = Self { socket };
-        let hello = ws.next().await;
-        assert_eq!(hello["type"], "hello");
-        ws
+        socket
     }
 
     pub async fn send(&mut self, value: Value) {
-        self.socket
-            .send(Message::Text(value.to_string().into()))
-            .await
-            .expect("ws send");
+        send(&mut self.socket, value).await;
     }
 
     /// The next JSON message, skipping pings.
     pub async fn next(&mut self) -> Value {
-        loop {
-            let message = tokio::time::timeout(WAIT, self.socket.next())
-                .await
-                .expect("ws message in time")
-                .expect("ws open")
-                .expect("ws read");
-            match message {
-                Message::Text(text) => return serde_json::from_str(text.as_str()).expect("json"),
-                Message::Close(_) => panic!("the server closed the socket"),
-                _ => continue,
-            }
-        }
+        next(&mut self.socket)
+            .await
+            .expect("the server closed the socket")
     }
 
     /// The next message of a given type, skipping others.
@@ -367,42 +520,41 @@ impl Ws {
         }
     }
 
-    /// Runs a tool over the socket and waits for its result.
-    pub async fn call(&mut self, id: i64, tool: &str, args: Value) -> Value {
-        self.send(json!({ "type": "call", "id": id, "tool": tool, "args": args }))
-            .await;
+    /// Subscribes and returns `subscribed`.
+    pub async fn subscribe(&mut self, request_id: &str, subscription: Value) -> Value {
+        self.send(
+            json!({ "type": "subscribe", "requestId": request_id, "subscription": subscription }),
+        )
+        .await;
         loop {
-            let message = self.next_of("result").await;
-            if message["id"] == id {
+            let message = self.next().await;
+            if message["requestId"] == request_id {
+                assert_eq!(message["type"], "subscribed", "{message}");
                 return message;
             }
         }
     }
 }
 
-/// Creates a project and an artboard over MCP. Returns (project ID, artboard revision).
-pub async fn project_with_artboard(mcp: &mut Mcp, name: &str, artboard: &str) -> (String, u64) {
-    let created = mcp
-        .ok("project", json!({ "action": "create", "name": name }))
-        .await;
-    let project = created["project"]["id"]
-        .as_str()
-        .expect("project id")
-        .to_string();
-    let out = mcp
-        .ok(
-            "write",
-            json!({
-                "project": project,
-                "scope": "project",
-                "revision": 0,
-                "operationId": format!("setup-{artboard}"),
-                "ops": [{ "op": "insert", "node": { "id": artboard, "kind": "artboard", "name": "Home" } }],
-            }),
-        )
-        .await;
-    let revision = out["artboards"][0]["revision"]
-        .as_u64()
-        .expect("artboard revision");
-    (project, revision)
+pub async fn send(socket: &mut Socket, value: Value) {
+    socket
+        .send(Message::Text(value.to_string().into()))
+        .await
+        .expect("ws send");
+}
+
+/// The next JSON message, or `None` once the server closes the socket.
+pub async fn next(socket: &mut Socket) -> Option<Value> {
+    loop {
+        let message = tokio::time::timeout(WAIT, socket.next())
+            .await
+            .expect("ws message in time")?;
+        match message {
+            Ok(Message::Text(text)) => {
+                return Some(serde_json::from_str(text.as_str()).expect("json"));
+            }
+            Ok(Message::Close(_)) | Err(_) => return None,
+            Ok(_) => continue,
+        }
+    }
 }

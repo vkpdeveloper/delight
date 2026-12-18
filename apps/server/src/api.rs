@@ -28,7 +28,7 @@ pub async fn session(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
     }))
 }
 
-/// Addresses, engine and limits. Holds no secrets.
+/// Addresses, backend and limits. Holds no secrets.
 pub async fn runtime(State(state): State<Arc<AppState>>) -> Json<Value> {
     let config = &state.config;
     let limits = &config.limits;
@@ -36,11 +36,11 @@ pub async fn runtime(State(state): State<Arc<AppState>>) -> Json<Value> {
         "version": env!("CARGO_PKG_VERSION"),
         "editorUrl": config.editor_url(),
         "mcpUrl": config.mcp_url(),
-        "projectsDir": state.projects.dir().display().to_string(),
+        "projectsDir": config.projects_dir.display().to_string(),
         "remote": config.remote,
         "publicUrl": config.public_url,
-        "engine": { "name": state.projects.engine_name(), "durable": state.projects.durable() },
-        "protocols": { "mcp": crate::mcp::PROTOCOL_VERSIONS, "live": crate::live::PROTOCOL },
+        "backend": { "name": state.lifecycle.name(), "durable": state.lifecycle.durable() },
+        "protocols": { "mcp": crate::mcp::PROTOCOL_VERSIONS, "live": crate::live::PROTOCOL_VERSION },
         "connect": connect_examples(&config.mcp_url()),
         "agents": { "paired": state.agents.active_count(), "connected": state.mcp.summary() },
         "limits": {
@@ -51,32 +51,6 @@ pub async fn runtime(State(state): State<Arc<AppState>>) -> Json<Value> {
             "maxResultBytes": limits.max_result_bytes,
         },
     }))
-}
-
-pub async fn list_projects(State(state): State<Arc<AppState>>) -> Result<Json<Value>> {
-    let projects = state.projects.list().await?;
-    Ok(Json(json!({ "projects": projects })))
-}
-
-#[derive(Deserialize)]
-pub struct NewProject {
-    name: Option<String>,
-    file: Option<String>,
-}
-
-pub async fn create_project(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<NewProject>,
-) -> Result<Response> {
-    let name = body.name.as_deref().unwrap_or("Untitled");
-    let handle = state.projects.create(name, body.file.as_deref()).await?;
-    let info = handle.info();
-    let url = format!("{}/p/{}", state.config.base_url(), info.id);
-    Ok((
-        StatusCode::CREATED,
-        Json(json!({ "project": info, "file": handle.file, "editorUrl": url })),
-    )
-        .into_response())
 }
 
 pub async fn list_agents(State(state): State<Arc<AppState>>) -> Result<Json<Value>> {
@@ -138,9 +112,8 @@ pub async fn metrics(State(state): State<Arc<AppState>>) -> Json<Value> {
         "uptimeSecs": state.metrics.uptime().as_secs(),
         "latency": state.metrics.snapshot(),
         "residentBytes": resident_bytes(),
-        "openProjects": state.projects.open_handles().len(),
-        "projectMemoryBytes": state.projects.memory_bytes(),
-        "viewers": state.live.count(),
+        "viewers": state.sockets.count(),
         "mcpSessions": state.mcp.count(),
+        "backend": state.lifecycle.stats(),
     }))
 }

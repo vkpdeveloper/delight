@@ -1,6 +1,6 @@
 //! Write-acknowledgement latency under load, end to end over HTTP.
 //!
-//! Starts the runtime in this process with the in-memory stand-in engine, pairs
+//! Starts the runtime in this process with the in-memory stand-in, pairs
 //! agents, and has each one send a stream of writes over MCP while editors
 //! watch over WebSocket and one editor stops reading altogether. Two phases:
 //! every agent on its own project, then every agent on one shared project.
@@ -126,34 +126,40 @@ fn summary(values: &mut [u64]) -> (f64, f64, f64, f64) {
     )
 }
 
+fn number(value: u64) -> Value {
+    json!({ "kind": "number", "value": value as f64, "unit": "px" })
+}
+
+fn color(rng: &mut Rng) -> Value {
+    json!({ "kind": "color", "value": format!("#{:06x}", rng.below(0xffffff)) })
+}
+
 fn node(rng: &mut Rng, agent: usize, n: u64) -> Value {
-    let kind = if rng.below(3) == 0 { "text" } else { "frame" };
-    let text = if kind == "text" {
-        "Ship it with confidence"
-    } else {
-        ""
-    };
+    let text = rng.below(3) == 0;
+    let mut props = json!({
+        "x": number(rng.below(1440)),
+        "y": number(rng.below(4000)),
+        "width": number(40 + rng.below(600)),
+        "height": number(20 + rng.below(400)),
+        "background": color(rng),
+        "radius": number(rng.below(24)),
+    });
+    if text {
+        props["content"] = json!({ "kind": "string", "value": "Ship it with confidence" });
+    }
     json!({
-        "kind": kind,
+        "kind": if text { "text" } else { "frame" },
         "name": format!("Agent {agent} node {n}"),
-        "props": {
-            "x": rng.below(1440), "y": rng.below(4000), "width": 40 + rng.below(600), "height": 20 + rng.below(400),
-            "fill": format!("#{:06x}", rng.below(0xffffff)),
-            "radius": rng.below(24),
-            "text": text,
-        }
+        "props": props,
     })
 }
 
 /// One agent writing to its own artboard until `stop` turns true.
-#[allow(clippy::too_many_arguments)]
 async fn agent(
     addr: std::net::SocketAddr,
     token: String,
     index: usize,
-    project: String,
-    artboard: String,
-    mut revision: u64,
+    target: Target,
     stop: watch::Receiver<bool>,
     samples: Shared,
     sent: Sent,
@@ -163,13 +169,11 @@ async fn agent(
     } else {
         "codex-mcp-client"
     };
-    let mut mcp = Mcp::connect(
-        addr,
-        &token,
-        client,
-        json!({ "model": "load-test", "reasoningEffort": "low" }),
-    )
-    .await;
+    let mut mcp = Mcp::connect(addr, &token, client).await;
+    mcp.declare(&target.project, "load-test", "low").await;
+    let artboard = target.artboard;
+    let mut revision = target.revision;
+    let parent = json!({ "artboardId": artboard });
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15 ^ ((index as u64 + 1) * 0x1000_0001));
     let mut nodes: Vec<String> = Vec::new();
     let mut counter = 0u64;
@@ -177,37 +181,42 @@ async fn agent(
     while !*stop.borrow() {
         let roll = rng.below(100);
         let insert = nodes.is_empty() || ((70..90).contains(&roll) && nodes.len() < 3000);
-        let ops: Vec<Value> = if insert {
+        let op = if insert {
             let count = 10 + rng.below(41);
-            (0..count)
+            let new: Vec<Value> = (0..count)
                 .map(|_| {
                     counter += 1;
-                    json!({ "op": "insert", "parent": artboard, "node": node(&mut rng, index, counter) })
+                    node(&mut rng, index, counter)
                 })
-                .collect()
+                .collect();
+            json!({ "op": "insertNodes", "parent": parent, "position": { "kind": "end" }, "nodes": new })
         } else if roll < 90 {
             let id = &nodes[rng.below(nodes.len() as u64) as usize];
-            vec![json!({ "op": "patch", "id": id, "props": {
-                "x": rng.below(1440), "y": rng.below(4000), "fill": format!("#{:06x}", rng.below(0xffffff)),
-            } })]
+            json!({ "op": "patchNode", "nodeId": id, "set": {
+                "x": number(rng.below(1440)), "y": number(rng.below(4000)), "background": color(&mut rng),
+            } })
         } else if roll < 95 {
             let at = rng.below(nodes.len() as u64) as usize;
             let id = nodes.swap_remove(at);
-            vec![json!({ "op": "delete", "id": id })]
+            json!({ "op": "deleteNodes", "nodeIds": [id] })
         } else {
             let id = &nodes[rng.below(nodes.len() as u64) as usize];
-            vec![json!({ "op": "move", "id": id, "parent": artboard, "index": 0 })]
+            json!({ "op": "moveNodes", "nodeIds": [id], "parent": parent, "position": { "kind": "start" } })
         };
         seq += 1;
         let operation_id = format!("load-{index}-{seq}");
+        let mut expected = serde_json::Map::new();
+        expected.insert(artboard.clone(), json!(revision));
         let started = Instant::now();
         sent.lock().unwrap().insert(operation_id.clone(), started);
         let (failed, value) = mcp
             .call(
                 "write",
                 json!({
-                    "project": project, "scope": format!("artboard:{artboard}"), "revision": revision,
-                    "operationId": operation_id, "ops": ops,
+                    "projectId": target.project,
+                    "operationId": operation_id,
+                    "expect": { "generation": 0, "artboards": expected },
+                    "ops": [op],
                 }),
             )
             .await;
@@ -219,28 +228,44 @@ async fn agent(
                 .to_string();
             samples.lock().unwrap().errors.push(code);
             // Pick up the current revision and carry on.
-            if let Some(current) = value["error"]["details"]["currentRevision"].as_u64() {
+            if let Some(current) = value["error"]["current"]["artboards"][&artboard].as_u64() {
                 revision = current;
             }
             continue;
         }
         samples.lock().unwrap().write_us.push(elapsed);
-        revision = value["revision"].as_u64().unwrap_or(revision);
+        revision = value["artboards"][&artboard].as_u64().unwrap_or(revision);
         if let Some(created) = value["created"].as_array() {
-            nodes.extend(created.iter().filter_map(Value::as_str).map(str::to_string));
+            nodes.extend(
+                created
+                    .iter()
+                    .filter(|c| c["kind"] == "node")
+                    .filter_map(|c| c["id"].as_str())
+                    .map(str::to_string),
+            );
         }
     }
+}
+
+/// Subscribes an editor to the artboard it watches.
+async fn watch_artboard(ws: &mut Ws, target: &Target) {
+    ws.subscribe(
+        "board",
+        json!({ "kind": "artboard", "projectId": target.project, "artboardId": target.artboard }),
+    )
+    .await;
 }
 
 /// An editor that reads everything and times patch delivery.
 async fn viewer(
     addr: std::net::SocketAddr,
-    project: String,
+    target: Target,
     mut stop: watch::Receiver<bool>,
     samples: Shared,
     sent: Sent,
 ) {
-    let mut ws = Ws::connect(addr, &format!("?project={project}")).await;
+    let mut ws = Ws::connect(addr).await;
+    watch_artboard(&mut ws, &target).await;
     loop {
         let message = tokio::select! {
             _ = stop.changed() => break,
@@ -272,6 +297,49 @@ async fn viewer(
     }
 }
 
+/// Where one agent writes.
+#[derive(Clone)]
+struct Target {
+    project: String,
+    artboard: String,
+    revision: u64,
+}
+
+/// Adds `count` artboards to `project` and returns them.
+async fn artboards(setup: &mut Mcp, project: &str, count: usize) -> Vec<Target> {
+    let context = setup.declare(project, "load-test", "low").await;
+    let page = context["pages"][0]["page"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let mut document = context["project"]["documentRevision"].as_u64().unwrap();
+    let mut targets = Vec::new();
+    for i in 0..count {
+        let canvas = setup
+            .ok(
+                "canvas",
+                json!({
+                    "projectId": project,
+                    "operationId": format!("setup-{project}-{i}"),
+                    "expect": { "generation": 0, "document": document },
+                    "ops": [{ "op": "createArtboard", "pageId": page, "name": format!("Agent {i}"),
+                              "x": (i * 1600) as f64, "y": 0.0, "width": 1440.0, "height": 4000.0 }],
+                }),
+            )
+            .await;
+        let result = &canvas["result"];
+        document = result["documentRevision"].as_u64().unwrap();
+        let artboard = result["created"][0]["id"].as_str().unwrap().to_string();
+        let revision = result["artboards"][&artboard].as_u64().unwrap_or(1);
+        targets.push(Target {
+            project: project.to_string(),
+            artboard,
+            revision,
+        });
+    }
+    targets
+}
+
 struct Report {
     name: &'static str,
     writes: usize,
@@ -292,70 +360,42 @@ async fn phase(options: &Options, shared_project: bool, seconds: u64) -> Report 
     };
     let server = TestServer::start().await;
     let token = server.pair("Load");
-    let mut setup = Mcp::connect(server.addr, &token, "setup", json!({})).await;
-    let mut targets = Vec::new();
-    if shared_project {
-        let created = setup
-            .ok(
-                "project",
-                json!({ "action": "create", "name": "Shared load" }),
-            )
-            .await;
-        let project = created["project"]["id"].as_str().unwrap().to_string();
-        let mut project_revision = 0;
-        for i in 0..options.agents {
-            let artboard = format!("ab_{i}");
-            let out = setup
-                .ok(
-                    "write",
-                    json!({
-                        "project": project, "scope": "project", "revision": project_revision,
-                        "operationId": format!("setup-{artboard}"),
-                        "ops": [{ "op": "insert", "node": { "id": artboard, "kind": "artboard", "name": artboard } }],
-                    }),
-                )
-                .await;
-            project_revision = out["projectRevision"].as_u64().unwrap();
-            targets.push((
-                project.clone(),
-                artboard,
-                out["artboards"][0]["revision"].as_u64().unwrap(),
-            ));
-        }
+    let mut setup = Mcp::connect(server.addr, &token, "setup").await;
+    let targets = if shared_project {
+        let project = setup.create_project("Shared load").await;
+        artboards(&mut setup, &project, options.agents).await
     } else {
+        let mut targets = Vec::new();
         for i in 0..options.agents {
-            let artboard = format!("ab_{i}");
-            let (project, revision) =
-                project_with_artboard(&mut setup, &format!("Load {i}"), &artboard).await;
-            targets.push((project, artboard, revision));
+            let project = setup.create_project(&format!("Load {i}")).await;
+            targets.extend(artboards(&mut setup, &project, 1).await);
         }
-    }
+        targets
+    };
 
     let samples: Shared = Arc::default();
     let sent: Sent = Arc::default();
     let (stop, stopped) = watch::channel(false);
     let mut tasks = Vec::new();
     for i in 0..options.viewers {
-        let project = targets[i % targets.len()].0.clone();
         tasks.push(tokio::spawn(viewer(
             server.addr,
-            project,
+            targets[i % targets.len()].clone(),
             stopped.clone(),
             samples.clone(),
             sent.clone(),
         )));
     }
     // An editor that never reads. It must not slow anyone down.
-    let stalled = Ws::connect(server.addr, &format!("?project={}", targets[0].0)).await;
+    let mut stalled = Ws::connect(server.addr).await;
+    watch_artboard(&mut stalled, &targets[0]).await;
     let started = Instant::now();
-    for (i, (project, artboard, revision)) in targets.into_iter().enumerate() {
+    for (i, target) in targets.into_iter().enumerate() {
         tasks.push(tokio::spawn(agent(
             server.addr,
             token.clone(),
             i,
-            project,
-            artboard,
-            revision,
+            target,
             stopped.clone(),
             samples.clone(),
             sent.clone(),
@@ -369,10 +409,12 @@ async fn phase(options: &Options, shared_project: bool, seconds: u64) -> Report 
     let elapsed = started.elapsed().as_secs_f64();
     drop(stalled);
 
-    let server_p95 = server.state.metrics.snapshot()["call.write"]["p95Ms"]
+    let server_p95 = server.state.metrics.snapshot()["write"]["p95Ms"]
         .as_f64()
         .unwrap_or(0.0);
-    let open = server.state.projects.open_handles().len();
+    let open = server.state.lifecycle.stats()["openProjects"]
+        .as_array()
+        .map_or(0, Vec::len);
     let rss = delight_server::metrics::resident_bytes();
     server.stop().await;
     let mut samples = samples.lock().unwrap();
@@ -407,7 +449,7 @@ fn main() {
     let failed = runtime.block_on(async {
         println!(
             "Delight write latency: {} agents, {} viewers plus one stalled viewer, {} s, \
-             in-memory stand-in engine (not the SQLite engine yet)",
+             in-memory stand-in backend",
             options.agents, options.viewers, options.seconds,
         );
         let half = (options.seconds / 2).max(1);

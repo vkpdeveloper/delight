@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# End-to-end smoke check of a release build: pairing, the MCP endpoint, a write,
-# host checks, memory and a clean shutdown. Needs only bash and curl.
+# End-to-end smoke check of a release build: pairing, the MCP endpoint, agent
+# identity, a write, host checks, memory and a clean shutdown that saves.
+# Needs only bash, curl, sed and grep.
 #
 #   bash apps/server/scripts/smoke.sh
 #
@@ -82,7 +83,7 @@ status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
 [ "$(status -H 'Host: evil.example' "$BASE/health")" = "403" ] || fail "an unknown Host should get 403"
 pass "refuses unknown host names"
-[ "$(status -X POST -H 'Origin: https://evil.example' -H 'Content-Type: application/json' --data '{}' "$BASE/api/projects")" = "403" ] \
+[ "$(status -X POST -H 'Origin: https://evil.example' -H 'Content-Type: application/json' --data '{"name":"x"}' "$BASE/api/agents")" = "403" ] \
   || fail "a cross-site Origin should get 403"
 pass "refuses cross-site requests"
 [ "$(status -X POST -H 'Content-Type: application/json' --data '{}' "$BASE/mcp")" = "401" ] \
@@ -97,46 +98,76 @@ mcp() {
     ${SESSION:+-H "MCP-Protocol-Version: 2025-06-18"} --data "$1" "$BASE/mcp"
 }
 
+# The value of the last `"key":"..."` or `"key":number` in a reply. Tool
+# results repeat their output as structured content after the text, so the
+# last match is the unescaped one.
+field() { sed -nE "s/.*\"$2\":\"?([^\",}]+)\"?.*/\1/p" <<<"$1"; }
+call() {
+  mcp '{"jsonrpc":"2.0","id":'"$1"',"method":"tools/call","params":{"name":"'"$2"'","arguments":'"$3"'}}'
+}
+
 SESSION=""
-INIT="$(mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-code","version":"1.0.0"},"_meta":{"model":"smoke-model","reasoningEffort":"low"}}}')"
+INIT="$(mcp '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-code","version":"1.0.0"}}}')"
 SESSION="$(grep -i '^mcp-session-id:' "$WORK/headers" | awk '{print $2}' | tr -d '\r')"
 [ -n "$SESSION" ] || fail "initialize should return an Mcp-Session-Id"
-printf '%s' "$INIT" | grep -q '"protocolVersion":"2025-06-18"' || fail "initialize should agree on 2025-06-18"
+grep -q '"protocolVersion":"2025-06-18"' <<<"$INIT" || fail "initialize should agree on 2025-06-18"
+grep -q '"instructions":"' <<<"$INIT" || fail "initialize should return the server instructions"
 pass "initialized an MCP session"
 
 mcp '{"jsonrpc":"2.0","method":"notifications/initialized"}' >/dev/null
 grep -q ' 202' "$WORK/headers" || fail "notifications should get 202"
 
 TOOLS="$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/list"}')"
-COUNT="$(printf '%s' "$TOOLS" | grep -o '"inputSchema"' | wc -l | tr -d ' ')"
+COUNT="$(grep -o '"inputSchema"' <<<"$TOOLS" | wc -l | tr -d ' ')"
 [ "$COUNT" = "15" ] || fail "tools/list should list 15 tools, got $COUNT"
 pass "lists 15 tools"
 
-CREATED="$(mcp '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"project","arguments":{"action":"create","name":"Smoke"}}}')"
-PROJECT="$(printf '%s' "$CREATED" | sed -E 's/.*"project":\{[^}]*"id":"([^"]+)".*/\1/')"
-[ -n "$PROJECT" ] && [ "$PROJECT" != "$CREATED" ] || fail "project create should return an ID"
-[ -f "$WORK/projects/smoke.delight" ] || fail "project create should make smoke.delight"
+CREATED="$(call 3 project '{"action":"create","name":"Smoke"}')"
+PROJECT="$(grep -o 'prj_[A-Za-z0-9]*' <<<"$CREATED" | awk 'NR == 1' || true)"
+[ -n "$PROJECT" ] || fail "project create should return an ID: $CREATED"
+[ -f "$WORK/projects/smoke.delight.json" ] || fail "project create should make smoke.delight.json"
 pass "created project $PROJECT"
 
-WRITE='{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"write","arguments":{"project":"'"$PROJECT"'","scope":"project","revision":0,"operationId":"smoke-1","ops":[{"op":"insert","node":{"id":"ab_home","kind":"artboard","name":"Home"}}]}}}'
-START=$(date +%s)
-WROTE="$(mcp "$WRITE")"
-printf '%s' "$WROTE" | grep -q '"isError":false' || fail "the write should succeed: $WROTE"
-AGAIN="$(mcp "$WRITE")"
-printf '%s' "$AGAIN" | grep -q '"replayed":true' || fail "repeating an operationId should replay the first result"
-pass "wrote an artboard, and a repeat was replayed"
+EARLY="$(call 4 canvas '{"projectId":"'"$PROJECT"'","ops":[{"op":"renameProject","name":"Early"}]}')"
+grep -q 'agent_identity_required' <<<"$EARLY" || fail "a change before context should ask for the agent's identity"
+pass "asks an agent to declare itself before changing anything"
 
-STALE="$(mcp '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"write","arguments":{"project":"'"$PROJECT"'","scope":"project","revision":0,"operationId":"smoke-2","ops":[{"op":"insert","node":{"kind":"artboard"}}]}}}')"
-printf '%s' "$STALE" | grep -q 'stale_revision' || fail "a stale revision should be refused"
+CONTEXT="$(call 5 context '{"projectId":"'"$PROJECT"'","agent":{"model":"smoke-model","reasoningEffort":"low"}}')"
+grep -q '"clientKind":"claudeCode"' <<<"$CONTEXT" || fail "context should name the client: $CONTEXT"
+PAGE="$(grep -o 'pg_[A-Za-z0-9]*' <<<"$CONTEXT" | awk 'NR == 1' || true)"
+DOCUMENT="$(field "$CONTEXT" documentRevision)"
+[ -n "$PAGE" ] && [ -n "$DOCUMENT" ] || fail "context should return the page and document revision"
+pass "declared the agent: claude-code, smoke-model, low"
+
+CANVAS="$(call 6 canvas '{"projectId":"'"$PROJECT"'","operationId":"smoke-board","expect":{"generation":0,"document":'"$DOCUMENT"'},"ops":[{"op":"createArtboard","pageId":"'"$PAGE"'","name":"Home","x":0,"y":0,"width":1440,"height":900}]}')"
+ARTBOARD="$(grep -o 'ab_[A-Za-z0-9]*' <<<"$CANVAS" | awk 'NR == 1' || true)"
+[ -n "$ARTBOARD" ] || fail "canvas should create an artboard: $CANVAS"
+pass "created artboard $ARTBOARD"
+
+write_args() {
+  printf '%s' '{"projectId":"'"$PROJECT"'","operationId":"'"$1"'","expect":{"generation":0,"artboards":{"'"$ARTBOARD"'":1}},"ops":[{"op":"insertNodes","parent":{"artboardId":"'"$ARTBOARD"'"},"position":{"kind":"end"},"nodes":[{"kind":"text","name":"Title","props":{"content":{"kind":"string","value":"Smoke text"}}}]}],"label":"Adding a title"}'
+}
+START=$(date +%s)
+WROTE="$(call 7 write "$(write_args smoke-1)")"
+grep -q '"isError":false' <<<"$WROTE" || fail "the write should succeed: $WROTE"
+AGAIN="$(call 8 write "$(write_args smoke-1)")"
+grep -q '"replayed":true' <<<"$AGAIN" || fail "repeating an operationId should replay the first result"
+pass "wrote a node, and a repeat was replayed"
+
+STALE="$(call 9 write "$(write_args smoke-2)")"
+grep -q 'stale_revision' <<<"$STALE" || fail "a stale revision should be refused: $STALE"
 pass "refuses a stale revision"
 
-READ="$(mcp '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"read","arguments":{"project":"'"$PROJECT"'","artboard":"ab_home"}}}')"
-printf '%s' "$READ" | grep -q '"name":"Home"' || fail "read should return the artboard"
-pass "read it back"
+READ="$(call 10 read '{"projectId":"'"$PROJECT"'","artboardId":"'"$ARTBOARD"'","format":"nodes"}')"
+grep -q 'Smoke text' <<<"$READ" || fail "read should return the new node"
+grep -q '"lastEditedBy":"act_' <<<"$READ" || fail "the node should name the agent that wrote it"
+pass "read it back, attributed to the agent"
 
 RUNTIME="$(curl -s "$BASE/api/runtime")"
-printf '%s' "$RUNTIME" | grep -q '"model":"smoke-model"' || fail "the runtime should list the connected agent's model"
-printf '%s' "$RUNTIME" | grep -q "dlt_" && fail "the runtime page should hold no tokens"
+grep -q '"name":"claude-code"' <<<"$RUNTIME" || fail "the runtime should list the connected client"
+grep -q "dlt_" <<<"$RUNTIME" && fail "the runtime page should hold no tokens"
+METRICS="$(curl -s "$BASE/api/metrics")"
+grep -q '"model":"smoke-model"' <<<"$METRICS" || fail "metrics should list the active agent's model"
 pass "shows the connected agent without secrets"
 
 RSS_KB="$(ps -o rss= -p "$PID" | tr -d ' ')"
@@ -149,4 +180,6 @@ if ! wait "$PID"; then
 fi
 PID=""
 pass "stopped cleanly"
+grep -q 'Smoke text' "$WORK/projects/smoke.delight.json" || fail "shutting down should save the project"
+pass "saved the project on shutdown"
 echo "Smoke check passed."

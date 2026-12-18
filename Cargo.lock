@@ -194,6 +194,7 @@ name = "delight-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "delight-protocol",
  "futures-util",
  "rust-embed",
  "serde",

@@ -306,7 +306,7 @@ pub fn create_signin_link(config: &Config) -> Result<String, Error> {
 }
 
 fn refuse(message: &str) -> Response {
-    Error::new(ErrorCode::Forbidden, message).into_response()
+    Error::new(ErrorCode::PermissionDenied, message).into_response()
 }
 
 /// Checks Host and Origin on every request and adds protective headers.

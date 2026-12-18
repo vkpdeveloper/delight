@@ -6,20 +6,25 @@
 //! - `/ws` carries live patches and presence to the editor ([`live`]).
 //! - `/api` holds the editor's HTTP API ([`api`]).
 //!
-//! Project contents live behind the [`engine::Engine`] trait. Each open project
-//! has one worker and a short serialized queue ([`projects`]).
+//! The runtime speaks the shared contracts in `delight-protocol` and hands
+//! the work to three traits in [`boundary`]: a [`boundary::ToolHandler`] for
+//! MCP tool calls, a [`boundary::SyncHub`] for live messages and a
+//! [`boundary::Lifecycle`] for housekeeping. Until the real crates are wired
+//! in, [`standin::Standin`] implements all three in memory.
 
 pub mod access;
+pub mod actors;
 pub mod agents;
 pub mod api;
+pub mod boundary;
 pub mod config;
 pub mod editor;
-pub mod engine;
 pub mod error;
+pub mod files;
 pub mod live;
 pub mod mcp;
 pub mod metrics;
-pub mod projects;
+pub mod standin;
 pub mod util;
 
 use axum::{
@@ -30,43 +35,52 @@ use axum::{
 };
 use std::{future::Future, sync::Arc, time::Duration};
 
-const PRESENCE_SWEEP: Duration = Duration::from_secs(5);
-const REAP_EVERY: Duration = Duration::from_secs(15);
+const TICK_EVERY: Duration = Duration::from_secs(5);
+const SWEEP_EVERY: Duration = Duration::from_secs(15);
 
 pub struct AppState {
     pub config: Arc<config::Config>,
     pub access: Arc<access::Access>,
     pub agents: Arc<agents::AgentStore>,
-    pub projects: Arc<projects::Registry>,
     pub mcp: Arc<mcp::Sessions>,
-    pub live: Arc<live::Hub>,
+    pub sockets: Arc<live::Sockets>,
+    pub tools: Arc<dyn boundary::ToolHandler>,
+    pub hub: Arc<dyn boundary::SyncHub>,
+    pub lifecycle: Arc<dyn boundary::Lifecycle>,
     pub metrics: Arc<metrics::Metrics>,
 }
 
 impl AppState {
-    /// Builds the server state. `config.addr` should be the address actually bound.
-    pub fn new(
+    /// Builds the server state on the in-memory stand-in.
+    /// `config.addr` should be the address actually bound.
+    pub fn new(config: config::Config) -> std::io::Result<Arc<Self>> {
+        let metrics = Arc::new(metrics::Metrics::new());
+        let standin = standin::Standin::new(&config, metrics.clone());
+        Self::with(config, standin.clone(), standin.clone(), standin, metrics)
+    }
+
+    /// Builds the server state on the given boundaries.
+    pub fn with(
         config: config::Config,
-        engine: Arc<dyn engine::Engine>,
+        tools: Arc<dyn boundary::ToolHandler>,
+        hub: Arc<dyn boundary::SyncHub>,
+        lifecycle: Arc<dyn boundary::Lifecycle>,
+        metrics: Arc<metrics::Metrics>,
     ) -> std::io::Result<Arc<Self>> {
         std::fs::create_dir_all(&config.projects_dir)?;
         let config = Arc::new(config);
         let limits = config.limits.clone();
-        let metrics = Arc::new(metrics::Metrics::new());
         Ok(Arc::new(Self {
             access: Arc::new(access::Access::new(config.clone())),
             agents: Arc::new(agents::AgentStore::new(config.agents_path())),
-            projects: Arc::new(projects::Registry::new(
-                engine,
-                config.projects_dir.clone(),
-                limits.clone(),
-                metrics.clone(),
-            )),
             mcp: Arc::new(mcp::Sessions::new(
                 limits.max_mcp_sessions,
                 limits.mcp_session_idle,
             )),
-            live: Arc::new(live::Hub::new(limits.max_viewers)),
+            sockets: Arc::new(live::Sockets::new(limits.max_viewers)),
+            tools,
+            hub,
+            lifecycle,
             metrics,
             config,
         }))
@@ -76,10 +90,6 @@ impl AppState {
 pub fn router(state: Arc<AppState>) -> Router {
     let signed_in = Router::new()
         .route("/api/runtime", get(api::runtime))
-        .route(
-            "/api/projects",
-            get(api::list_projects).post(api::create_project),
-        )
         .route("/api/agents", get(api::list_agents).post(api::pair_agent))
         .route("/api/agents/{id}", delete(api::revoke_agent))
         .route("/api/metrics", get(api::metrics))
@@ -103,42 +113,38 @@ pub fn router(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-/// Closes idle projects and expired sessions, and clears stale presence.
+/// Ticks the backend and ends MCP sessions that went quiet.
 async fn housekeeping(state: Arc<AppState>) {
-    let mut tick = tokio::time::interval(PRESENCE_SWEEP);
+    let mut tick = tokio::time::interval(TICK_EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut last_reap = tokio::time::Instant::now();
+    let mut last_sweep = tokio::time::Instant::now();
     loop {
         tick.tick().await;
-        for handle in state.projects.open_handles() {
-            handle.sweep_presence();
-        }
-        if last_reap.elapsed() >= REAP_EVERY {
-            last_reap = tokio::time::Instant::now();
-            state.mcp.sweep();
-            let closed = state.projects.reap();
-            if closed > 0 {
-                tracing::debug!(closed, "closed idle projects");
+        state.lifecycle.tick();
+        if last_sweep.elapsed() >= SWEEP_EVERY {
+            last_sweep = tokio::time::Instant::now();
+            for session in state.mcp.sweep() {
+                state.tools.session_closed(&session);
             }
         }
     }
 }
 
-/// Serves until `shutdown` resolves, then closes every project.
+/// Serves until `shutdown` resolves, then lets the backend save and stop.
 pub async fn serve(
     listener: tokio::net::TcpListener,
     state: Arc<AppState>,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
     let housekeeping = tokio::spawn(housekeeping(state.clone()));
-    let live = state.live.clone();
+    let sockets = state.sockets.clone();
     let result = axum::serve(listener, router(state.clone()))
         .with_graceful_shutdown(async move {
             shutdown.await;
-            live.shutdown();
+            sockets.shutdown();
         })
         .await;
     housekeeping.abort();
-    state.projects.shutdown().await;
+    state.lifecycle.shutdown().await;
     result
 }
