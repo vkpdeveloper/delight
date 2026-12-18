@@ -1,3 +1,11 @@
+import { standInData } from "@/data/stand-in";
+import { EditorProvider } from "@/shell/context";
+import { EditorShell } from "@/shell/editor-shell";
+
 export default function App() {
-  return <h1>Delight</h1>;
+  return (
+    <EditorProvider data={standInData}>
+      <EditorShell />
+    </EditorProvider>
+  );
 }

@@ -1,0 +1,126 @@
+{
+  "family": "Tooltip",
+  "registryItem": "@shadcn/tooltip",
+  "foundation": "base-ui",
+  "dependencies": ["@base-ui/react", "class-variance-authority"],
+  "registryDependencies": ["utils", "button"],
+  "parts": [
+    {
+      "name": "Tooltip",
+      "description": "A short hint that shows when the pointer rests on or focus reaches its trigger.",
+      "properties": [
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": "Whether the hint starts open."
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "defaultValue": 0,
+          "required": false,
+          "options": [],
+          "description": "Wait before the hint opens, in milliseconds."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": [
+            "cmp_starterTooltipTrigger",
+            "cmp_starterTooltipContent"
+          ]
+        }
+      ],
+      "states": ["rest", "open"]
+    },
+    {
+      "name": "TooltipTrigger",
+      "description": "The control the hint describes.",
+      "properties": [
+        {
+          "name": "label",
+          "type": "string",
+          "defaultValue": "Hover",
+          "required": false,
+          "options": [],
+          "description": "Visible text, used when no children are given."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "defaultValue": "outline",
+          "required": false,
+          "options": [
+            "default",
+            "secondary",
+            "outline",
+            "ghost",
+            "destructive",
+            "link"
+          ],
+          "description": "Button variant the control renders with."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "defaultValue": "default",
+          "required": false,
+          "options": ["default", "sm", "lg", "icon"],
+          "description": "Button size the control renders with."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "options": [],
+          "description": ""
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest", "hover", "focus-visible", "pressed", "disabled"]
+    },
+    {
+      "name": "TooltipContent",
+      "description": "The hint itself.",
+      "properties": [
+        {
+          "name": "side",
+          "type": "enum",
+          "defaultValue": "top",
+          "required": false,
+          "options": ["top", "right", "bottom", "left"],
+          "description": "Side of the trigger the hint opens on."
+        },
+        {
+          "name": "sideOffset",
+          "type": "number",
+          "defaultValue": 4,
+          "required": false,
+          "options": [],
+          "description": "Gap between the trigger and the hint, in pixels."
+        }
+      ],
+      "slots": [
+        {
+          "name": "children",
+          "required": false,
+          "allowedComponents": []
+        }
+      ],
+      "states": ["rest", "open"],
+      "baseClasses": "z-50 w-fit max-w-xs origin-(--transform-origin) rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background transition-[transform,scale,opacity] duration-100 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+    }
+  ]
+}

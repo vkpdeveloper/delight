@@ -1,0 +1,42 @@
+{
+  "type": "ExportOutput",
+  "value": {
+    "checkpointId": "cp_0193f2a4c1d27901",
+    "files": [
+      {
+        "path": "src/billing-settings.tsx",
+        "bytes": 1840,
+        "sha256": "b7e2c1a90f3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7",
+        "contents": "export function BillingSettings() {\n  return (\n    <section className=\"flex flex-col gap-6 p-8\">\n      <h1 className=\"text-2xl font-semibold\">Billing</h1>\n    </section>\n  );\n}\n"
+      }
+    ],
+    "manifest": {
+      "dependencies": ["react@19.2.0", "tailwindcss@4.1.0"],
+      "components": [],
+      "missingFonts": [],
+      "unverified": [],
+      "lossy": [],
+      "nodeRefs": [
+        {
+          "nodeId": "n_0193f2a4c1d27610",
+          "name": "Plan summary",
+          "kind": "frame",
+          "file": "src/billing-settings.tsx",
+          "line": 3,
+          "column": 5,
+          "element": "section"
+        },
+        {
+          "nodeId": "n_0193f2a4c1d27611",
+          "name": "Title",
+          "kind": "text",
+          "file": "src/billing-settings.tsx",
+          "line": 4,
+          "column": 7,
+          "element": "h1"
+        }
+      ]
+    },
+    "openIssues": []
+  }
+}

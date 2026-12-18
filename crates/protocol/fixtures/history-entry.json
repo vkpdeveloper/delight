@@ -31,9 +31,7 @@
       "created": 9,
       "updated": 1,
       "deleted": 0,
-      "artboardIds": [
-        "ab_0193f2a4c1d27201"
-      ],
+      "artboardIds": ["ab_0193f2a4c1d27201"],
       "componentIds": [
         "cmp_0193f2a4c1d27501",
         "cmp_0193f2a4c1d27504",

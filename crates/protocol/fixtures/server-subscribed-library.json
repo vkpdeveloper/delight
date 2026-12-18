@@ -108,18 +108,12 @@
                 "allowedComponents": []
               }
             ],
-            "states": [
-              "rest"
-            ],
+            "states": ["rest"],
             "baseClasses": "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
             "tsx": "import { cva, type VariantProps } from \"class-variance-authority\";\nimport { cn } from \"@/lib/utils\";\n\nconst badgeVariants = cva(\"inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium\", {\n  variants: {\n    variant: {\n      default: \"border-transparent bg-primary text-primary-foreground\",\n      secondary: \"border-transparent bg-secondary text-secondary-foreground\",\n      outline: \"text-foreground\",\n    },\n  },\n  defaultVariants: { variant: \"default\" },\n});\n\nexport function Badge({ className, variant, ...props }: React.ComponentProps<\"span\"> & VariantProps<typeof badgeVariants>) {\n  return <span data-slot=\"badge\" className={cn(badgeVariants({ variant }), className)} {...props} />;\n}\n",
             "overrideRules": {
               "allowed": [],
-              "reserved": [
-                "fill",
-                "color",
-                "radius"
-              ]
+              "reserved": ["fill", "color", "radius"]
             },
             "protected": false,
             "revision": 1
@@ -159,10 +153,7 @@
           {
             "rule": "no-arbitrary-values",
             "level": "warning",
-            "allow": [
-              "w-full",
-              "max-w-screen-lg"
-            ]
+            "allow": ["w-full", "max-w-screen-lg"]
           },
           {
             "rule": "prefer-library-component",
@@ -175,7 +166,21 @@
             "allow": []
           }
         ]
-      }
+      },
+      "exceptions": [
+        {
+          "id": "exc_0193f2a4c1d27b01",
+          "rule": "no-arbitrary-values",
+          "scope": {
+            "artboardId": "ab_0193f2a4c1d27201",
+            "nodeId": "n_0193f2a4c1d27610"
+          },
+          "reason": "Marketing asked for a fixed 37px gap on this screen only.",
+          "actorId": "act_0193f2a4c1d27701",
+          "revision": 17,
+          "createdAt": "2026-12-17T08:31:05Z"
+        }
+      ]
     }
   }
 }
