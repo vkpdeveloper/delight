@@ -170,8 +170,12 @@ test("copy a reference, open Issues and follow without a second window", async (
     page.getByRole("option", { name: /Follow Layout Checker/ }),
   ).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Following Layout Checker")).toBeVisible();
+  await expect(
+    page.getByText("Following Layout Checker", { exact: true }),
+  ).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Following Layout Checker")).toBeHidden();
+  await expect(
+    page.getByText("Following Layout Checker", { exact: true }),
+  ).toBeHidden();
 });
