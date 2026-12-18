@@ -70,6 +70,7 @@ export function PresenceCursor({
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
   const details = useDetailsDisclosure();
+  const labelRef = useRef<HTMLButtonElement>(null);
 
   const paint = useCallback((position: Point) => {
     positionRef.current = position;
@@ -154,6 +155,7 @@ export function PresenceCursor({
           />
         </svg>
         <button
+          ref={labelRef}
           aria-label={name}
           className={cn(
             "pointer-events-auto absolute flex flex-col items-start whitespace-nowrap px-2 py-0.5 text-left font-medium text-xs shadow-sm outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
@@ -193,17 +195,7 @@ export function PresenceCursor({
           )}
         </button>
         {details.open && !leaving ? (
-          <ActorDetails
-            actor={actor}
-            className="left-3"
-            id={details.id}
-            style={{
-              top:
-                LABEL_OFFSET.y +
-                labelOffset +
-                (writeLabel === undefined ? 26 : 42),
-            }}
-          />
+          <ActorDetails actor={actor} anchor={labelRef} id={details.id} />
         ) : null}
       </motion.div>
     </div>
