@@ -259,7 +259,7 @@ fn wal_first_page(path: &Path) -> Option<[u8; 100]> {
 /// bytes), continuing from `sum`.
 fn wal_checksum(big_endian: bool, data: &[u8], sum: (u32, u32)) -> (u32, u32) {
     let (mut s0, mut s1) = sum;
-    for pair in data.chunks_exact(8) {
+    for pair in data.as_chunks::<8>().0 {
         let word = |at: usize| {
             let bytes = [pair[at], pair[at + 1], pair[at + 2], pair[at + 3]];
             if big_endian {

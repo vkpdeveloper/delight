@@ -78,14 +78,21 @@ test("the start screen lists, opens, duplicates and creates projects", async ({
       file.endsWith(".delight"),
     ).length;
     await recent.getByRole("button", { name: "Duplicate" }).click();
+    // Wait for the copy itself: "Export copy" buttons also say "copy".
+    await expect
+      .poll(
+        () =>
+          readdirSync(server.projectsDir).filter((file) =>
+            file.endsWith(".delight"),
+          ).length,
+      )
+      .toBe(before + 1);
     await expect(
-      page.getByRole("region", { name: "Recent" }).getByText(/copy/).first(),
+      page
+        .getByRole("region", { name: "Recent" })
+        .getByText(/ copy$/)
+        .first(),
     ).toBeVisible();
-    expect(
-      readdirSync(server.projectsDir).filter((file) =>
-        file.endsWith(".delight"),
-      ).length,
-    ).toBe(before + 1);
 
     // A new project opens in the editor and is remembered.
     await page.getByRole("button", { name: "New project" }).click();

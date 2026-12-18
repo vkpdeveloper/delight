@@ -795,7 +795,11 @@ impl Backend for Runtime {
         actor: Option<&Actor>,
     ) -> BackendResult<ProjectSummary> {
         let handle = self.handle(project)?;
-        let generation = handle.read(|doc| delight_engine::DocumentRead::project(doc).generation);
+        // A rename changes the document, so it names the revision it read.
+        let (generation, document) = handle.read(|doc| {
+            let project = delight_engine::DocumentRead::project(doc);
+            (project.generation, project.document_revision)
+        });
         let request = WriteRequest {
             project_id: project.clone(),
             operation_id: OperationId::generate(),
@@ -803,7 +807,7 @@ impl Backend for Runtime {
                 generation,
                 artboards: BTreeMap::new(),
                 library: None,
-                document: None,
+                document: Some(document),
             },
             ops: vec![Op::RenameProject(RenameProject {
                 name: name.to_owned(),
