@@ -37,19 +37,19 @@ once. The connect examples the server shows read the token from
 
 ## Options
 
-| Flag | Environment | Default |
-| --- | --- | --- |
-| `--projects DIR` | `DELIGHT_PROJECTS` | `~/Delight` |
-| `--addr HOST:PORT` | `DELIGHT_ADDR` | `127.0.0.1:7410` |
-| `--remote` | `DELIGHT_REMOTE=1` | off |
-| `--public-url URL` | `DELIGHT_PUBLIC_URL` | none |
-| `--allowed-host HOST` | `DELIGHT_ALLOWED_HOSTS` | loopback names |
-| `--allowed-origin ORIGIN` | `DELIGHT_ALLOWED_ORIGINS` | same origin |
-| `--data-dir DIR` | `DELIGHT_DATA_DIR` | platform data folder |
-| `--require-signin` | `DELIGHT_REQUIRE_SIGNIN=1` | off |
-| `--max-open-projects N` | | 32 |
-| `--idle-timeout SECS` | | 600 |
-| `--cache-mib N` | | 256 |
+| Flag                      | Environment                | Default              |
+| ------------------------- | -------------------------- | -------------------- |
+| `--projects DIR`          | `DELIGHT_PROJECTS`         | `~/Delight`          |
+| `--addr HOST:PORT`        | `DELIGHT_ADDR`             | `127.0.0.1:7410`     |
+| `--remote`                | `DELIGHT_REMOTE=1`         | off                  |
+| `--public-url URL`        | `DELIGHT_PUBLIC_URL`       | none                 |
+| `--allowed-host HOST`     | `DELIGHT_ALLOWED_HOSTS`    | loopback names       |
+| `--allowed-origin ORIGIN` | `DELIGHT_ALLOWED_ORIGINS`  | same origin          |
+| `--data-dir DIR`          | `DELIGHT_DATA_DIR`         | platform data folder |
+| `--require-signin`        | `DELIGHT_REQUIRE_SIGNIN=1` | off                  |
+| `--max-open-projects N`   |                            | 32                   |
+| `--idle-timeout SECS`     |                            | 600                  |
+| `--cache-mib N`           |                            | 256                  |
 
 Logs go to stderr; set `DELIGHT_LOG=debug` for more.
 
