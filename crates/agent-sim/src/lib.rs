@@ -7,11 +7,14 @@
 //!   and how long to run.
 //! - [`run::run`] runs every agent at once against one project and reports
 //!   how long each write took to be acknowledged (p50, p95, p99).
+//! - [`trace`] is the load harness's synthetic trace (`trace run`,
+//!   `trace verify`, `trace summary`), driven by `perf/load/run.sh`.
 
 pub mod http;
 pub mod mcp;
 pub mod run;
 pub mod script;
+pub mod trace;
 
 /// Something went wrong talking to the runtime.
 #[derive(Debug)]
