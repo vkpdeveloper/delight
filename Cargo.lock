@@ -333,6 +333,9 @@ name = "delight-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "delight-engine",
+ "delight-issues",
+ "delight-lint",
  "delight-mcp",
  "delight-protocol",
  "delight-runtime",

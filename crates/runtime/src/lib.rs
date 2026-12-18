@@ -13,9 +13,12 @@
 //!   the patch.
 //! - Checkpoints live in the store; compare, restore and recover run W1-18's
 //!   history logic over them.
+//! - [`checks`] is where the design checks attach (W2-03): the engine's
+//!   checker, the issues each commit rechecks, and `lint run`.
 //! - [`seed`] makes new projects, including the Atom project the tests and
 //!   the `seed_atom` example use.
 
+pub mod checks;
 pub mod doc;
 pub mod history;
 pub mod project;
@@ -23,6 +26,7 @@ pub mod runtime;
 pub mod seed;
 pub mod tsx;
 
+pub use checks::{Apply, Checks, FollowUp, Later};
 pub use doc::{Actors, StoreDoc};
 pub use project::OpenProject;
 pub use runtime::{EXTENSION, Runtime, RuntimeConfig, system_actor};
