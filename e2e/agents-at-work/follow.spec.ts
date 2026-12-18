@@ -65,12 +65,13 @@ test("follow keeps an agent's work in view until the person moves", async ({
     await canvas.focus();
     for (let step = 0; step < 4; step += 1) await page.keyboard.press("+");
 
-    // Follow from the agent's cursor.
+    // Follow from the agent's cursor. Zoomed in, its label is off screen,
+    // so the click goes to the label itself rather than to a screen point.
     const cursor = page.getByTestId(`presence-cursor-${actorId}`);
     const label = cursor.locator("button");
     const name =
       (await label.locator("span span").first().textContent())?.trim() ?? "";
-    await label.click();
+    await label.dispatchEvent("click");
     await expect(pill).toBeVisible();
 
     const far = newId("n");

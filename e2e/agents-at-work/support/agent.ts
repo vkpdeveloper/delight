@@ -10,6 +10,14 @@ import type { DelightServer } from "../../support/server";
 
 const PROTOCOL = "2025-06-18";
 
+/** How often a write that lost the race to another agent is tried. */
+const MAX_WRITE_TRIES = 10;
+
+function isStale(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /stale_revision|stale_generation|conflict/.test(text);
+}
+
 export type Json = Record<string, unknown>;
 
 /** The seeded Atom project and its Billing artboard (from `seed_atom`). */
@@ -219,15 +227,16 @@ export class WorkingAgent {
         ops,
         label,
       })) as unknown as WriteResult;
-    let result: WriteResult;
-    try {
-      result = await attempt();
-    } catch (error) {
-      // Another agent wrote first: catch up and try once more.
-      await this.declare();
-      result = await attempt().catch(() => {
-        throw error;
-      });
+    let result: WriteResult | undefined;
+    for (let tries = 1; result === undefined; tries += 1) {
+      try {
+        result = await attempt();
+      } catch (error) {
+        // Another agent wrote first: catch up and try again, the way an
+        // agent that loses the race does.
+        if (tries >= MAX_WRITE_TRIES || !isStale(error)) throw error;
+        await this.declare();
+      }
     }
     this.generation = result.generation;
     const revision = result.artboards[artboardId];
@@ -338,9 +347,10 @@ export function runAgentSim(
   child.stderr?.on("data", (chunk: Buffer) => output.push(chunk.toString()));
   const done = new Promise<string>((resolve, reject) => {
     child.once("error", reject);
-    child.once("exit", (code) => {
+    child.once("exit", (code, signal) => {
       const text = output.join("");
-      if (code === 0) resolve(text);
+      // Stopped by the spec once it has what it needs.
+      if (code === 0 || signal !== null) resolve(text);
       else reject(new Error(`agent-sim exited with ${code}:\n${text}`));
     });
   });

@@ -116,7 +116,9 @@ export function PresenceCursor({
     <div
       aria-hidden={leaving ? true : undefined}
       className={cn(
-        "absolute top-0 left-0 will-change-transform transition-opacity ease-out",
+        // Sized to the arrow, so the cursor has a box of its own: everything
+        // inside is placed absolutely from its tip.
+        "absolute top-0 left-0 size-4 will-change-transform transition-opacity ease-out",
         leaving ? "opacity-0" : "opacity-100",
       )}
       data-actor-id={actorId}
