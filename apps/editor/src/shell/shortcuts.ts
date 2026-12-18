@@ -102,3 +102,15 @@ export function isInsideWidget(target: EventTarget | null): boolean {
     target.closest('[role="menu"],[role="listbox"],[role="dialog"]') !== null
   );
 }
+
+/**
+ * True when the target sits in a dialog, menu or list that is closing or
+ * closed. Focus can linger there while it fades out; keys pressed then are
+ * meant for the editor, not for the widget that is going away.
+ */
+export function isInsideClosingWidget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest("[data-ending-style],[data-closed]") !== null
+  );
+}
