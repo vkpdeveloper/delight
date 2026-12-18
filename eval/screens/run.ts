@@ -3,7 +3,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 
 function required(name: string): string {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by eval/scripts/screens.sh
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set; run eval/scripts/screens.sh.`);
   return value;

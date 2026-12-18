@@ -552,6 +552,7 @@ function pass(ok: boolean | undefined): string {
 async function collect(path: string): Promise<void> {
   const dir = runDir(path);
   const run = env(path);
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by whoever runs the evaluation, not a turbo task
   const date = process.env.EVAL_DATE ?? new Date().toISOString().slice(0, 10);
   const out = join(ROOT, "eval", "results", date, path);
   mkdirSync(join(out, "artboards"), { recursive: true });
@@ -593,7 +594,9 @@ async function collect(path: string): Promise<void> {
       agentActors.set(checkpoint.author.id, checkpoint.author);
     }
   }
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by whoever runs the evaluation, not a turbo task
   const model = process.env.EVAL_MODEL ?? "gpt-6.3-astra";
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by whoever runs the evaluation, not a turbo task
   const effort = process.env.EVAL_EFFORT ?? "high";
   const agents = [...agentActors.values()].map((actor) => ({
     id: actor.id,
