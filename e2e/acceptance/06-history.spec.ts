@@ -47,6 +47,8 @@ function sha(bytes: Buffer): string {
 test("6 history: a checkpoint keeps its image, modes, tokens and component through changes and a restart", async ({
   page,
 }) => {
+  // Exports, a restart and a comparison: more than the default budget.
+  test.setTimeout(8 * 60_000);
   const server = await Instance.start();
   try {
     const project = ATOM.project;

@@ -55,6 +55,8 @@ test("9 handoff: the export builds, works, matches Preview and carries its open 
   page,
   browser,
 }) => {
+  // Building the export and four screen comparisons take a while.
+  test.setTimeout(8 * 60_000);
   const server = await Instance.start();
   let site: { url: string; close(): Promise<void> } | undefined;
   let dispose = () => {};

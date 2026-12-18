@@ -169,9 +169,38 @@ export function styleOf(locator: Locator, property: string): Promise<string> {
   );
 }
 
-/** The element itself, or the first descendant that paints a background. */
+/**
+ * Reads a computed style once the element has stopped moving: running
+ * transitions and animations in its subtree have finished, and two reads a
+ * moment apart agree. A color read mid-transition comes back interpolated.
+ */
+async function settledStyle(
+  locator: Locator,
+  read: (element: Element) => string,
+): Promise<string> {
+  let last: string | undefined;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await locator.evaluate(async (element) => {
+      const running = element
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => undefined));
+      await Promise.all(running);
+    });
+    const value = await locator.evaluate(read);
+    if (value === last) return value;
+    last = value;
+    await locator.page().waitForTimeout(150);
+  }
+  return last ?? "";
+}
+
+/** The element's own paint, or its first painted descendant's. */
 export async function paintOf(locator: Locator): Promise<string> {
-  return locator.evaluate((element) => {
+  return settledStyle(locator, (element) => {
     const clear = (value: string) =>
       value === "rgba(0, 0, 0, 0)" || value === "transparent" || value === "";
     const own = getComputedStyle(element).backgroundColor;
@@ -186,7 +215,7 @@ export async function paintOf(locator: Locator): Promise<string> {
 
 /** The element itself, or the first descendant with rounded corners. */
 export async function radiusOf(locator: Locator): Promise<string> {
-  return locator.evaluate((element) => {
+  return settledStyle(locator, (element) => {
     const own = getComputedStyle(element).borderTopLeftRadius;
     if (own && own !== "0px") return own;
     for (const child of element.querySelectorAll("*")) {

@@ -1,9 +1,9 @@
 // Scenario 10, the release decision: a team (the person, a Codex agent and
 // a Claude Code agent) designs a Checkout screen, proves which library
-// decisions it uses, and saves it. After further changes, the saved version
-// is exported as a project file and reopened on a second instance (another
-// server on another port and directory, standing in for a second machine),
-// where another agent carries on.
+// decisions it uses, and saves it. After further changes, the project is
+// exported as a file with its history and opened on a second instance
+// (another server on another port and directory, standing in for a second
+// machine), where the saved version is reopened and another agent carries on.
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,6 +39,8 @@ test("10 release decision: a team designs Checkout, proves its library use, and 
   page,
   browser,
 }) => {
+  // Two servers, an export and an agent run: more than the default budget.
+  test.setTimeout(8 * 60_000);
   const first = await Instance.start({ label: "first" });
   let second: Instance | undefined;
   const carried = mkdtempSync(join(tmpdir(), "delight-carried-"));
@@ -164,11 +166,11 @@ test("10 release decision: a team designs Checkout, proves its library use, and 
     );
     expect(labelOf(await claude.node(project, checkout, orderId))).toBe("Buy now");
 
-    // Version 1 leaves as a project file and opens on a second instance.
+    // The project leaves as a file, history and all, and opens on a second
+    // instance, where version 1 is reopened and the work carries on.
     const out = await codex.exportProject({
       projectId: project,
       kind: "delight",
-      checkpointId: v1,
     });
     const files = await exportBytes(first, out);
     const file = [...files].find(([path]) => path.endsWith(".delight"));
@@ -187,6 +189,13 @@ test("10 release decision: a team designs Checkout, proves its library use, and 
     expect(reopened, `${fileName} is listed on the second instance`).toBeDefined();
     const there = reopened?.project.id ?? "";
     await host.context(there);
+    const carriedV1 = (await host.checkpoints(there)).find((c) => c.id === v1);
+    mustHold(
+      carriedV1 !== undefined,
+      "broken historical dependency",
+      "Checkout v1 did not travel with the project file to the second instance.",
+    );
+    await host.restore(there, v1);
     const order = await host.node(there, checkout, orderId);
     mustHold(
       order !== undefined && labelOf(order) === "Place order",
@@ -196,6 +205,8 @@ test("10 release decision: a team designs Checkout, proves its library use, and 
     expect((await host.readNodes(there, checkout)).map((n) => n.id)).toEqual(
       expect.arrayContaining([mainId, titleId, personId]),
     );
+    // Reopening the old version elsewhere leaves the first machine as it was.
+    expect(labelOf(await claude.node(project, checkout, orderId))).toBe("Buy now");
 
     // The person opens it on the second instance and sees version 1.
     const elsewhere = await browser.newContext({

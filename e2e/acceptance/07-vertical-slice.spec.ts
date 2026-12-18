@@ -49,6 +49,8 @@ function snapshot(nodes: NodeRecord[]): Map<string, string> {
 test("7 vertical slice: agent and person edit, the browser closes, the server crashes, a restore brings it back", async ({
   browser,
 }) => {
+  // Two agent runs, a crash and a restart: more than the default budget.
+  test.setTimeout(8 * 60_000);
   const server = await Instance.start();
   try {
     const project = ATOM.project;
@@ -91,7 +93,9 @@ test("7 vertical slice: agent and person edit, the browser closes, the server cr
     await page.getByRole("button", { name: "Open tokens", exact: true }).click();
     const collections = page.locator('[aria-label="Collections"]');
     await expect(collections).toBeVisible();
-    await collections.getByRole("button", { name: /^Density\b/ }).click();
+    const density = collections.getByRole("button", { name: /^Density/ });
+    await density.click();
+    await expect(density).toHaveAttribute("aria-current", "true");
     await page
       .getByRole("button", { name: /^Edit radius in Comfortable/ })
       .click();

@@ -272,6 +272,8 @@ test.describe("8 stage exits", () => {
   test("a copied file works in a clean folder offline, tokens keep their limits, and the export builds", async ({
     browser,
   }) => {
+    // A second server and a production build of the export take a while.
+    test.setTimeout(8 * 60_000);
     const original = await Instance.start();
     const clean = mkdtempSync(join(tmpdir(), "delight-clean-"));
     let copy: Instance | undefined;
