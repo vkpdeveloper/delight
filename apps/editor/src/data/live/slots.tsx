@@ -36,6 +36,7 @@ import {
   useLiveVersion,
   useLiveView,
 } from "./context";
+import { LiveHistorySlot } from "./history";
 import { LiveIssuesSlot } from "./issues-slot";
 import type { LiveView } from "./session";
 
@@ -382,4 +383,5 @@ export const LIVE_SLOTS: ShellSlots = {
   inspector: InspectorSlot,
   presence: PresenceSlot,
   issues: LiveIssuesSlot,
+  history: LiveHistorySlot,
 };

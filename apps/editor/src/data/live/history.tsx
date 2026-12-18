@@ -19,17 +19,10 @@ import {
 } from "@/features/history";
 import { compareOrder } from "@/features/preview/tree";
 import { useEditor } from "@/shell/context";
-import type { ShellLayout } from "@/shell/layout";
 import { SaveState } from "@/shell/save-state";
+import type { HistorySlotProps } from "@/shell/slots";
 import { useLiveSession } from "./context";
 import type { LiveSession, LiveView } from "./session";
-
-/** The props the shell passes to its `history` slot. */
-export interface LiveHistorySlotProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  layout: ShellLayout;
-}
 
 function byOrder(a: Node, b: Node): number {
   const order = compareOrder(a.order, b.order);
@@ -102,7 +95,7 @@ export function LiveHistorySlot({
   open,
   onOpenChange,
   layout,
-}: LiveHistorySlotProps) {
+}: HistorySlotProps) {
   const session = useLiveSession();
   const { actions } = useEditor();
   // Read before the editor rewrites the address bar to the current page.
