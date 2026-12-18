@@ -167,9 +167,11 @@ function ShellFrame() {
 
   return (
     <TooltipProvider>
+      {/* Clip, not hide: closed drawers wait just past the edge, and a
+          clipped box can't be scrolled to them by focus or script. */}
       <div
         data-layout={layout}
-        className="relative isolate h-dvh w-full overflow-hidden bg-canvas"
+        className="relative isolate h-dvh w-full overflow-clip bg-canvas"
       >
         <a
           href="#canvas"

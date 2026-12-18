@@ -26,23 +26,39 @@ export function selected(page: Page): Locator {
   return canvasNode(page, ATOM.button);
 }
 
-/** Ctrl on Linux and Windows, Cmd on a Mac, as the shell reads it. */
-export const MOD = process.platform === "darwin" ? "Meta" : "Control";
-
-/** Neither the page nor the shell scrolls sideways. */
-export async function expectNoSidewaysScroll(page: Page): Promise<void> {
-  const widths = await page.evaluate(() => ({
-    inner: window.innerWidth,
-    document: document.documentElement.scrollWidth,
-    body: document.body.scrollWidth,
-    shell:
-      document.querySelector<HTMLElement>("[data-layout]")?.scrollWidth ?? 0,
-  }));
-  expect(widths.document, "page scroll width").toBeLessThanOrEqual(
-    widths.inner,
+/**
+ * The modifier the shell reads for its shortcuts. It goes by the browser's
+ * user agent, not the machine, so ask the page.
+ */
+export async function modKey(page: Page): Promise<"Meta" | "Control"> {
+  const mac = await page.evaluate(() =>
+    /Mac|iPhone|iPad|iPod/.test(navigator.userAgent),
   );
-  expect(widths.body, "body scroll width").toBeLessThanOrEqual(widths.inner);
-  expect(widths.shell, "shell scroll width").toBeLessThanOrEqual(widths.inner);
+  return mac ? "Meta" : "Control";
+}
+
+/**
+ * Nothing scrolls sideways: not the page, and not the shell. Closed drawers
+ * wait past the window's edge, so the shell's content is wider than the
+ * window; it is clipped, so it must never have scrolled to show them.
+ */
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const state = await page.evaluate(() => {
+    const shell = document.querySelector<HTMLElement>("[data-layout]");
+    return {
+      inner: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      pageScroll: window.scrollX,
+      shellScroll: shell?.scrollLeft ?? 0,
+      shellOverflow: shell ? getComputedStyle(shell).overflowX : "",
+    };
+  });
+  expect(state.document, "page scroll width").toBeLessThanOrEqual(state.inner);
+  expect(state.body, "body scroll width").toBeLessThanOrEqual(state.inner);
+  expect(state.pageScroll, "page scrolled sideways").toBe(0);
+  expect(state.shellScroll, "shell scrolled sideways").toBe(0);
+  expect(state.shellOverflow, "shell clips its overflow").toBe("clip");
 }
 
 /** Every control in the top bar sits inside the window. */

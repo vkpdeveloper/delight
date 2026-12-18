@@ -12,7 +12,7 @@ import {
   expectBarInWindow,
   expectInSight,
   expectNoSidewaysScroll,
-  MOD,
+  modKey,
   selected,
   variantField,
   variantOf,
@@ -162,7 +162,7 @@ test("copy a reference, open Issues and follow without a second window", async (
 
   // Follow an agent from the command menu.
   await focusCanvas(page);
-  await page.keyboard.press(`${MOD}+KeyK`);
+  await page.keyboard.press(`${await modKey(page)}+KeyK`);
   const search = page.getByLabel("Search commands and layers");
   await expect(search).toBeVisible();
   await search.fill("Follow Layout Checker");
