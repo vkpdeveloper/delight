@@ -84,8 +84,7 @@ async function dismissFocusTooltip(page: Page): Promise<void> {
     page.evaluate(() => {
       const active = document.activeElement;
       return (
-        active !== null &&
-        active.hasAttribute("data-popup-open") &&
+        active?.hasAttribute("data-popup-open") === true &&
         !active.hasAttribute("aria-haspopup")
       );
     });
