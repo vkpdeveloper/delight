@@ -21,7 +21,7 @@ use crate::{AppState, config::Config, metrics::Metrics};
 use axum::Router;
 use delight_mcp::{AgentSession, McpTools};
 use delight_protocol::AgentSessionId;
-use delight_runtime::{Runtime, RuntimeConfig};
+use delight_runtime::Runtime;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -44,7 +44,8 @@ impl App {
     /// Opens the runtime over the configured projects folder. Starts the
     /// hub's frame ticker when called inside a Tokio runtime.
     pub fn new(config: &Config, metrics: Arc<Metrics>) -> std::io::Result<Arc<Self>> {
-        let runtime = Runtime::new(RuntimeConfig::new(config.projects_dir.clone()))?;
+        let runtime = Runtime::new(crate::cli::resources::runtime_config(config))?;
+        let _ = crate::cli::resources::spawn_upkeep(runtime.clone(), &config.limits);
         issues::attach(&runtime);
         let ticker = tokio::runtime::Handle::try_current()
             .ok()
@@ -87,5 +88,6 @@ fn routes(app: &Arc<App>) -> Router<Arc<AppState>> {
     Router::new()
         .merge(attribution::routes(app.clone()))
         .merge(history::routes(app.clone()))
+        .merge(crate::cli::start::routes())
         .merge(render::routes(app.clone()))
 }

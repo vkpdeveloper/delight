@@ -1,0 +1,19 @@
+# One agent reopens the copied Atom project and edits it: adds a linked
+# Button to Profile and relabels it a few times. Used by check-offline.sh
+# and container-smoke.sh.
+
+name = "reopen and edit a copied project"
+note = "W2-08 acceptance: the binary reopens and edits a project file on its own."
+project = "prj_atom0000001"
+duration_secs = 20
+max_writes = 5
+pause_ms = 50
+
+[[agents]]
+client_name = "delight-packaging-check"
+client_version = "1.0.0"
+model = "scripted"
+reasoning_effort = "low"
+client_kind = "other"
+artboard = "ab_profile0001"
+parent = "n_profilemain1"

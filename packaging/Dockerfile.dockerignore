@@ -1,0 +1,15 @@
+# Used by `docker build -f packaging/Dockerfile .` so the build context stays
+# small and the editor is always built fresh inside the image.
+.git
+**/node_modules
+**/dist
+**/.turbo
+target
+perf-results
+eval/results
+**/test-results
+**/playwright-report
+**/*.delight
+**/*.delight-wal
+**/*.delight-shm
+.DS_Store

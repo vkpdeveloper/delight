@@ -23,4 +23,10 @@ describe("matchRoute", () => {
     expect(matchRoute("/")).toEqual({ kind: "stand-in" });
     expect(matchRoute("/p/not-a-project")).toEqual({ kind: "stand-in" });
   });
+
+  it("opens the start screen at /start, and at / when asked", () => {
+    expect(matchRoute("/start")).toEqual({ kind: "start" });
+    expect(matchRoute("/", "", "start")).toEqual({ kind: "start" });
+    expect(matchRoute("/stand-in", "", "start")).toEqual({ kind: "stand-in" });
+  });
 });
