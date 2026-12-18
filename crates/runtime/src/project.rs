@@ -124,10 +124,10 @@ impl OpenProject {
         lock(&self.queue.state).closed = true;
         self.queue.ready.notify_all();
         let worker = lock(&self.worker).take();
-        if let Some(worker) = worker {
-            if worker.thread().id() != std::thread::current().id() {
-                let _ = worker.join();
-            }
+        if let Some(worker) = worker
+            && worker.thread().id() != std::thread::current().id()
+        {
+            let _ = worker.join();
         }
     }
 }

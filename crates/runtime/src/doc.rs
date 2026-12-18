@@ -218,11 +218,10 @@ impl StoreDoc {
                     if let Change::ArtboardRemoved(removed) = change {
                         artboards.insert(ArtboardId(removed.id.clone()));
                     }
-                    if let Change::NodeRemoved(removed) = change {
-                        if let Some(artboard) = self.removed_nodes.get(&NodeId(removed.id.clone()))
-                        {
-                            artboards.insert(artboard.clone());
-                        }
+                    if let Change::NodeRemoved(removed) = change
+                        && let Some(artboard) = self.removed_nodes.get(&NodeId(removed.id.clone()))
+                    {
+                        artboards.insert(artboard.clone());
                     }
                     if let Change::ComponentRemoved(removed) = change {
                         components.insert(ComponentId(removed.id.clone()));

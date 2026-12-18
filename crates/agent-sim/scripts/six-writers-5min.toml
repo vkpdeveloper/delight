@@ -2,6 +2,12 @@
 # minutes, two per artboard, and agent-sim reports write acknowledgement times.
 # This is a short check of the write path, not a performance gate.
 #
+# Two agents share each artboard and each knows only the revision of its own
+# last write, so most first attempts follow the other agent's commit and are
+# refused as stale, then retried. That is the script, not the runtime: the
+# report gives the runtime's acknowledgement (ack) and, separately, the time
+# from first attempt to commit with that retry included.
+#
 #   export DELIGHT_DIR=$(mktemp -d)
 #   cargo run -p delight-runtime --example seed_atom -- "$DELIGHT_DIR"
 #   cargo build --release -p delight-server

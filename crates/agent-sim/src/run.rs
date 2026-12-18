@@ -21,8 +21,12 @@ pub struct AgentReport {
     pub model: String,
     pub reasoning_effort: String,
     pub node_id: String,
-    /// Acknowledgement time of each committed write, in milliseconds.
+    /// Acknowledgement time of each committed write's final attempt, in
+    /// milliseconds: what the runtime took.
     pub acks_ms: Vec<f64>,
+    /// Time from each write's first attempt to its commit, retries after
+    /// losing a race included, in milliseconds: what the agent waited.
+    pub commits_ms: Vec<f64>,
     /// Writes refused because another agent got there first, then retried.
     pub retries: u64,
     pub failures: u64,
@@ -58,6 +62,17 @@ impl Report {
         all
     }
 
+    /// Every committed write's time from first attempt to commit, sorted.
+    pub fn commits(&self) -> Vec<f64> {
+        let mut all: Vec<f64> = self
+            .agents
+            .iter()
+            .flat_map(|agent| agent.commits_ms.iter().copied())
+            .collect();
+        all.sort_by(f64::total_cmp);
+        all
+    }
+
     pub fn committed(&self) -> usize {
         self.agents.iter().map(|agent| agent.acks_ms.len()).sum()
     }
@@ -68,6 +83,7 @@ impl Report {
 
     pub fn json(&self) -> Value {
         let acks = self.acks();
+        let commits = self.commits();
         json!({
             "name": self.name,
             "seconds": self.elapsed.as_secs_f64(),
@@ -81,12 +97,19 @@ impl Report {
                 "p99": percentile(&acks, 99.0),
                 "max": acks.last().copied().unwrap_or(0.0),
             },
+            "commitMs": {
+                "p50": percentile(&commits, 50.0),
+                "p95": percentile(&commits, 95.0),
+                "p99": percentile(&commits, 99.0),
+                "max": commits.last().copied().unwrap_or(0.0),
+            },
         })
     }
 
     /// A readable summary.
     pub fn text(&self) -> String {
         let acks = self.acks();
+        let commits = self.commits();
         let mut out = format!(
             "{}: {} writers, {} writes committed in {:.0} s\n",
             self.name,
@@ -103,6 +126,13 @@ impl Report {
             percentile(&acks, 95.0),
             percentile(&acks, 99.0),
             acks.last().copied().unwrap_or(0.0)
+        ));
+        out.push_str(&format!(
+            "first try to commit (retries included) p50 {:.1} ms, p95 {:.1} ms, p99 {:.1} ms, max {:.1} ms\n",
+            percentile(&commits, 50.0),
+            percentile(&commits, 95.0),
+            percentile(&commits, 99.0),
+            commits.last().copied().unwrap_or(0.0)
         ));
         for agent in &self.agents {
             out.push_str(&format!(
@@ -185,15 +215,24 @@ fn write_args(
     })
 }
 
-/// Sends a write until it commits, catching up after races. Returns the
-/// acknowledgement time of the committed attempt.
+/// A committed write's timings, in milliseconds.
+#[derive(Clone, Copy, Debug)]
+struct Committed {
+    /// The committed attempt alone.
+    ack: f64,
+    /// From the first attempt to the commit, retries included.
+    total: f64,
+}
+
+/// Sends a write until it commits, catching up after races.
 async fn commit(
     client: &mut McpClient,
     report: &mut AgentReport,
     expect: &mut Expect,
     args: impl Fn(&Expect) -> Value,
     artboard: &str,
-) -> Result<Option<f64>> {
+) -> Result<Option<Committed>> {
+    let first = Instant::now();
     for _ in 0..50 {
         let started = Instant::now();
         let answer = client.call("write", args(expect)).await?;
@@ -206,7 +245,10 @@ async fn commit(
                 if let Some(generation) = result["generation"].as_u64() {
                     expect.generation = generation;
                 }
-                return Ok(Some(elapsed));
+                return Ok(Some(Committed {
+                    ack: elapsed,
+                    total: first.elapsed().as_secs_f64() * 1000.0,
+                }));
             }
             Err(error) if is_race(&error) && expect.catch_up(&error, artboard) => {
                 report.retries += 1;
@@ -264,6 +306,7 @@ async fn run_agent(
             .into(),
         node_id: format!("n_sim{index:02}{tag}"),
         acks_ms: Vec::new(),
+        commits_ms: Vec::new(),
         retries: 0,
         failures: 0,
         last_failure: None,
@@ -299,6 +342,7 @@ async fn run_agent(
         retries: 0,
         last_failure: None,
         acks_ms: Vec::new(),
+        commits_ms: Vec::new(),
         ..report.clone()
     };
     let added = commit(
@@ -352,8 +396,9 @@ async fn run_agent(
             &agent.artboard,
         )
         .await?;
-        if let Some(ms) = acked {
-            report.acks_ms.push(ms);
+        if let Some(committed) = acked {
+            report.acks_ms.push(committed.ack);
+            report.commits_ms.push(committed.total);
         }
         if script.pause_ms > 0 {
             tokio::time::sleep(Duration::from_millis(script.pause_ms)).await;

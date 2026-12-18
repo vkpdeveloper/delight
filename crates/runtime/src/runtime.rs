@@ -312,7 +312,7 @@ impl Runtime {
 
     fn summary_of(&self, project: &OpenProject) -> ProjectSummary {
         summary(
-            project.read(|doc| delight_engine::DocumentRead::project(doc)),
+            project.read(delight_engine::DocumentRead::project),
             &project.file_name,
         )
     }
@@ -391,10 +391,7 @@ impl Shared {
                 continue;
             };
             if let Some(project) = open.get(&file) {
-                found.push((
-                    file,
-                    project.read(|doc| delight_engine::DocumentRead::project(doc)),
-                ));
+                found.push((file, project.read(delight_engine::DocumentRead::project)));
                 continue;
             }
             let options = OpenOptions {
@@ -439,7 +436,7 @@ impl Shared {
             file_name.to_owned(),
             path,
             writer,
-            self.config.queue.clone(),
+            self.config.queue,
         );
         open.insert(id.clone(), project.clone());
         drop(open);
@@ -633,7 +630,7 @@ impl Backend for Runtime {
         name: Option<&str>,
     ) -> BackendResult<ProjectSummary> {
         let handle = self.handle(project)?;
-        let record = handle.read(|doc| delight_engine::DocumentRead::project(doc));
+        let record = handle.read(delight_engine::DocumentRead::project);
         let exports = self.shared.config.projects_dir.join("exports");
         std::fs::create_dir_all(&exports).map_err(|error| {
             ProtocolError::new(
@@ -661,7 +658,7 @@ impl Backend for Runtime {
 
     fn project(&self, project: &ProjectId) -> BackendResult<Project> {
         let handle = self.handle(project)?;
-        Ok(handle.read(|doc| delight_engine::DocumentRead::project(doc)))
+        Ok(handle.read(delight_engine::DocumentRead::project))
     }
 
     fn pages(&self, project: &ProjectId) -> BackendResult<Vec<Page>> {
@@ -705,7 +702,7 @@ impl Backend for Runtime {
 
     fn policy(&self, project: &ProjectId) -> BackendResult<Policy> {
         let handle = self.handle(project)?;
-        Ok(handle.read(|doc| delight_engine::DocumentRead::policy(doc)))
+        Ok(handle.read(delight_engine::DocumentRead::policy))
     }
 
     fn issues(&self, project: &ProjectId) -> BackendResult<Vec<Issue>> {
@@ -807,7 +804,7 @@ impl Backend for Runtime {
             .into_iter()
             .find(|asset| asset.sha256 == sha256);
         if let Some(asset) = existing {
-            let project = handle.read(|doc| delight_engine::DocumentRead::project(doc));
+            let project = handle.read(delight_engine::DocumentRead::project);
             let result = WriteResult {
                 project_id: project.id.clone(),
                 operation_id: upload.operation_id.clone(),

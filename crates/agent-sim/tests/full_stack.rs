@@ -155,17 +155,15 @@ fn set_label(
 
 async fn revision(client: &mut McpClient, artboard: &str) -> u64 {
     // A write against revision 0 is refused with the current revisions.
+    let node = match artboard {
+        atom::ARTBOARD_BILLING => atom::BILLING_BUTTON,
+        atom::ARTBOARD_SETTINGS => atom::SETTINGS_BUTTON,
+        _ => atom::PROFILE_BUTTON,
+    };
     match client
         .call(
             "write",
-            set_label(
-                "op_probe_revision",
-                0,
-                artboard,
-                0,
-                atom::PROFILE_BUTTON,
-                "x",
-            ),
+            set_label("op_probe_revision", 0, artboard, 0, node, "x"),
         )
         .await
         .expect("transport")
@@ -366,35 +364,58 @@ parent = "{parent}"
         ("claude-opus", "medium")
     );
 
-    // Wait for every agent patch: 2 setup writes and 6 relabels.
-    let mut patches = 0;
-    while patches < 8 {
+    // The hub merges writes that land in the same frame into one patch, so
+    // count revisions, not patches: wait for the patch that reaches the
+    // revision Billing ended on.
+    let mut probe = McpClient::connect(
+        server.addr,
+        &token,
+        identity("delight-probe", "none", "low"),
+    )
+    .await
+    .expect("connect");
+    probe.declare(atom::PROJECT).await.expect("context");
+    let last = revision(&mut probe, atom::ARTBOARD_BILLING).await;
+    let reached = |m: &Value| m["revision"].as_u64().is_some_and(|r| r >= last);
+    if !tab.seen.iter().any(|m| m["type"] == "patch" && reached(m)) {
         let message = tab
-            .until(|m| m["type"] == "patch" || m["type"] == "resyncRequired")
+            .until(|m| m["type"] == "resyncRequired" || (m["type"] == "patch" && reached(m)))
             .await;
         assert_eq!(message["type"], "patch", "the tab kept up: {message}");
-        patches += 1;
     }
+    assert!(
+        !tab.seen.iter().any(|m| m["type"] == "resyncRequired"),
+        "the tab kept up"
+    );
+
     let mut colors = Vec::new();
+    let mut writers = Vec::new();
     for (index, message) in tab.seen.iter().enumerate() {
         if message["type"] != "patch" {
             continue;
         }
         let actor = message["actorId"].as_str().expect("patch actor");
+        // A merged patch carries its first write's cursor, so the matching
+        // presence is any earlier writing presence with that cursor.
         let presence = tab.seen[..index]
             .iter()
-            .rev()
             .find(|m| {
                 m["type"] == "presenceUpserted"
                     && m["state"]["actor"]["id"] == actor
                     && m["state"]["activity"] == "writing"
+                    && m["state"]["cursor"] == message["cursor"]
             })
-            .unwrap_or_else(|| panic!("patch {index} from {actor} without presence first"));
-        assert_eq!(presence["state"]["cursor"], message["cursor"]);
+            .unwrap_or_else(|| {
+                panic!("patch {index} from {actor} without its writing presence first: {message}")
+            });
         let agent = &presence["state"]["actor"]["agent"];
         assert!(agent["model"].is_string() && agent["reasoningEffort"].is_string());
         colors.push(presence["state"]["actor"]["color"].clone());
+        writers.push(actor.to_string());
     }
+    writers.sort();
+    writers.dedup();
+    assert_eq!(writers.len(), 2, "both agents' writes reached the tab");
     colors.sort_by_key(|c| c.to_string());
     colors.dedup();
     assert_eq!(colors.len(), 2, "two agents, two colors");

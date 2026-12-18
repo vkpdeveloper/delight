@@ -60,7 +60,8 @@ fn set_label(id: &str, label: &str) -> serde_json::Value {
 }
 
 /// Agents' presence must reach a viewer before the patch of the same write,
-/// with the same cursor.
+/// with the same cursor. The hub merges the patches of one frame and keeps
+/// the first write's cursor, so the presence to match is any earlier one.
 fn assert_presence_before_patch(messages: &[ServerMessage]) {
     for (index, message) in messages.iter().enumerate() {
         let ServerMessage::Patch(patch) = message else {
@@ -69,21 +70,6 @@ fn assert_presence_before_patch(messages: &[ServerMessage]) {
         let Some(actor) = &patch.actor_id else {
             continue;
         };
-        if !actor.0.starts_with("act_") {
-            continue;
-        }
-        let presence = messages[..index]
-            .iter()
-            .rev()
-            .find_map(|earlier| match earlier {
-                ServerMessage::PresenceUpserted(upserted)
-                    if &upserted.state.actor.id == actor
-                        && upserted.state.activity == Activity::Writing =>
-                {
-                    Some(upserted)
-                }
-                _ => None,
-            });
         let is_agent = messages.iter().any(|m| {
             matches!(m, ServerMessage::PresenceUpserted(p)
                 if &p.state.actor.id == actor && p.state.actor.kind == ActorKind::Agent)
@@ -91,12 +77,16 @@ fn assert_presence_before_patch(messages: &[ServerMessage]) {
         if !is_agent {
             continue;
         }
-        let presence = presence.unwrap_or_else(|| {
-            panic!("patch {index} from {actor} arrived without the agent's writing presence first")
+        let matched = messages[..index].iter().any(|earlier| {
+            matches!(earlier, ServerMessage::PresenceUpserted(upserted)
+                if &upserted.state.actor.id == actor
+                    && upserted.state.activity == Activity::Writing
+                    && upserted.state.cursor == patch.cursor)
         });
-        assert_eq!(
-            presence.state.cursor, patch.cursor,
-            "the patch carries the same cursor as the presence before it"
+        assert!(
+            matched,
+            "patch {index} from {actor} arrived without the agent's writing presence at {:?} first",
+            patch.cursor
         );
     }
 }
@@ -161,14 +151,15 @@ fn vertical_slice_agent_and_person_then_restart_and_restore() {
         "the button is linked to the library Button"
     );
 
-    // The person changes the button's fill token while watching.
+    // The person changes the fill token around the button while watching.
+    // (An instance can't override a property its component sets.)
     let fill = json!({ "kind": "token", "variableId": variable("secondary") });
     let request: delight_protocol::WriteRequest = serde_json::from_value(write_args(
         "op_slice_person_token",
         0,
         json!({ (atom::ARTBOARD_PROFILE): after_agent }),
-        json!([{ "op": "patchNode", "nodeId": "n_slicebutton1", "set": { "fill": fill.clone() } }]),
-        "Changing the button color",
+        json!([{ "op": "patchNode", "nodeId": atom::PROFILE_MAIN, "set": { "fill": fill.clone() } }]),
+        "Changing the background color",
     ))
     .expect("request");
     let by_person = env
@@ -234,8 +225,9 @@ fn vertical_slice_agent_and_person_then_restart_and_restore() {
     assert_eq!(restored.generation, plan.expected_generation + 1);
     let button = node(&runtime, "n_slicebutton1").expect("the button is back");
     assert_eq!(label_of(&button).as_deref(), Some("Start trial"));
+    let main = node(&runtime, atom::PROFILE_MAIN).expect("the main frame");
     assert_eq!(
-        button.props.get(&PropKey::new("fill")),
+        main.props.get(&PropKey::new("fill")),
         Some(&serde_json::from_value::<PropValue>(fill).unwrap()),
         "the person's token change is part of the restored version"
     );
@@ -371,25 +363,23 @@ fn moving_billing_keeps_links_and_duplicates_keep_the_component() {
     context(&env.tools, &mut editor, "claude-opus", "high", None);
 
     let profile_rev = revision(&env.runtime, atom::ARTBOARD_PROFILE);
-    let billing_rev = revision(&env.runtime, atom::ARTBOARD_BILLING);
+    let document = env.runtime.project(&pid).unwrap().document_revision;
+    let mut move_args = write_args(
+        "op_move_billing",
+        0,
+        json!({ (atom::ARTBOARD_BILLING): revision(&env.runtime, atom::ARTBOARD_BILLING) }),
+        json!([
+            { "op": "createPage", "id": "pg_billingpage1", "name": "Billing", "position": { "kind": "end" } },
+            { "op": "moveArtboard", "artboardId": atom::ARTBOARD_BILLING, "pageId": "pg_billingpage1", "position": { "kind": "end" } }
+        ]),
+        "Moving Billing to its own page",
+    );
+    move_args["expect"]["document"] = json!(document);
     let tools = &env.tools;
     let (moved, edited) = std::thread::scope(|scope| {
         let moved = scope.spawn(|| {
             tools
-                .call_tool(
-                    "write",
-                    write_args(
-                        "op_move_billing",
-                        0,
-                        json!({ (atom::ARTBOARD_BILLING): billing_rev }),
-                        json!([
-                            { "op": "createPage", "id": "pg_billingpage1", "name": "Billing", "position": { "kind": "end" } },
-                            { "op": "moveArtboard", "artboardId": atom::ARTBOARD_BILLING, "pageId": "pg_billingpage1", "position": { "kind": "end" } }
-                        ]),
-                        "Moving Billing to its own page",
-                    ),
-                    &mut mover,
-                )
+                .call_tool("write", move_args, &mut mover)
                 .expect("known tool")
         });
         let edited = scope.spawn(|| {
