@@ -79,6 +79,11 @@ struct Shared {
     /// Held while an agent's name and color are picked and registered, so
     /// two sessions declaring at once can't take the same name.
     claims: Mutex<()>,
+    /// Held while projects close to make room and while a project opens, so
+    /// a project taken out of `open` still counts against `max_open` until
+    /// its writer and store are gone, and two cache allowances never overlap.
+    /// Taken before `open`, never while holding it.
+    turnover: Mutex<()>,
 }
 
 /// Delight's runtime. Cheap to clone; clones share everything.
@@ -218,6 +223,7 @@ impl Runtime {
             used: Mutex::new(BTreeMap::new()),
             checks: std::sync::OnceLock::new(),
             claims: Mutex::new(()),
+            turnover: Mutex::new(()),
         });
         let hub = Hub::with_config(Arc::new(Source(shared.clone())), hub_config, clock);
         Ok(Self { shared, hub })
@@ -276,6 +282,8 @@ impl Runtime {
             .collect();
         let now = Instant::now();
         let mut evicted = Vec::new();
+        // No project opens until the evicted ones have closed.
+        let _turnover = lock(&self.shared.turnover);
         {
             let mut open = lock(&self.shared.open);
             let mut used = lock(&self.shared.used);
@@ -514,6 +522,8 @@ impl Shared {
         };
         let max = max.max(1);
         let mut retired = Vec::new();
+        // No project opens until the retired ones have closed.
+        let _turnover = lock(&self.turnover);
         {
             let mut open = lock(&self.open);
             let mut used = lock(&self.used);
@@ -578,6 +588,8 @@ impl Shared {
 
     fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
         valid_file_name(file_name)?;
+        // Waits for any project closing to make room to finish closing.
+        let _turnover = lock(&self.turnover);
         let mut open = lock(&self.open);
         if let Some(project) = open.values().find(|p| p.file_name == file_name) {
             return Ok(project.clone());
@@ -843,6 +855,8 @@ impl Backend for Runtime {
     fn close_project(&self, project: &ProjectId) -> BackendResult<ProjectSummary> {
         let handle = self.handle(project)?;
         let out = self.summary_of(&handle);
+        // No project opens in its place until its writer has stopped.
+        let _turnover = lock(&self.shared.turnover);
         lock(&self.shared.open).remove(project);
         lock(&self.shared.closed).insert(project.clone());
         handle.close();
@@ -1405,6 +1419,41 @@ mod cap_tests {
             .unwrap_err();
         assert_eq!(refused.code, ErrorCode::QueueFull);
         drop(alpha);
+        runtime.shutdown();
+    }
+
+    #[test]
+    fn nothing_opens_while_a_project_is_still_closing_to_make_room() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = runtime(dir.path(), 1);
+        let a = runtime
+            .create_project("Alpha", false, None)
+            .unwrap()
+            .project
+            .id;
+        let b = runtime
+            .create_project("Beta", false, None)
+            .unwrap()
+            .project
+            .id;
+        assert_eq!(runtime.open_projects(), vec![b.clone()]);
+        // Stand in for a close that is still under way.
+        let closing = lock(&runtime.shared.turnover);
+        let (done, finished) = std::sync::mpsc::channel();
+        let (runtime_ref, alpha) = (&runtime, &a);
+        std::thread::scope(|scope| {
+            let opener = scope.spawn(move || {
+                let opened = runtime_ref.project(alpha).map(|project| project.id);
+                done.send(()).unwrap();
+                opened
+            });
+            // Alpha waits: Beta still counts against the cap until it is gone.
+            assert!(finished.recv_timeout(Duration::from_millis(200)).is_err());
+            assert_eq!(runtime.open_projects(), vec![b.clone()]);
+            drop(closing);
+            assert_eq!(opener.join().unwrap().unwrap(), a);
+        });
+        assert_eq!(runtime.open_projects(), vec![a]);
         runtime.shutdown();
     }
 }
