@@ -80,9 +80,7 @@ test("the projects home lists, opens, duplicates and creates projects", async ({
     const before = readdirSync(server.projectsDir).filter((file) =>
       file.endsWith(".delight"),
     ).length;
-    await recent
-      .getByRole("button", { name: /^More actions for / })
-      .click();
+    await recent.getByRole("button", { name: /^More actions for / }).click();
     await page.getByRole("menuitem", { name: "Duplicate" }).click();
     await expect
       .poll(

@@ -75,8 +75,7 @@ function fileOfRecent(
   if (recent.status !== "ready") return undefined;
   return overview.files.find(
     (file) =>
-      file.fileName === recent.fileName &&
-      file.projectId === recent.projectId,
+      file.fileName === recent.fileName && file.projectId === recent.projectId,
   );
 }
 
@@ -218,8 +217,7 @@ export function homeRows(
     const row = fromFile(file);
     const opened = overview.recents.find(
       (entry) =>
-        entry.fileName === file.fileName &&
-        entry.projectId === file.projectId,
+        entry.fileName === file.fileName && entry.projectId === file.projectId,
     );
     return opened === undefined ? row : { ...row, openedAt: opened.openedAt };
   });
@@ -260,7 +258,7 @@ export function sortRows(
           newest(time(editedAt(a)), time(editedAt(b))) ||
           named(a, b)
         );
-      case "edited":
+      default:
         return newest(time(editedAt(a)), time(editedAt(b))) || named(a, b);
     }
   });

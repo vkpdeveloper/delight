@@ -15,8 +15,9 @@
 //! that could not be verified or expressed is named in the manifest instead
 //! of being dropped silently.
 //!
-//! The project data comes from a [`SnapshotSource`]. Until the runtime wires
-//! the store in, [`ExportSnapshot`] is its own in-memory source.
+//! The project data comes from a [`SnapshotSource`] or an [`ExportSnapshot`].
+//! The runtime reads one from its store for the MCP `export` tool;
+//! [`ExportSnapshot`] is also its own in-memory source, for tests.
 
 pub mod classes;
 pub mod components;

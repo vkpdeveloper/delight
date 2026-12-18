@@ -15,11 +15,15 @@
 //!   history logic over them.
 //! - [`checks`] is where the design checks attach (W2-03): the engine's
 //!   checker, the issues each commit rechecks, and `lint run`.
+//! - [`export`] reads a version of a project for `delight-export`, so the
+//!   MCP `export` tool produces React, TSX, design-system and `.delight`
+//!   exports, of the current state or of a checkpoint.
 //! - [`seed`] makes new projects, including the Atom project the tests and
 //!   the `seed_atom` example use.
 
 pub mod checks;
 pub mod doc;
+pub mod export;
 pub mod history;
 pub mod project;
 pub mod runtime;

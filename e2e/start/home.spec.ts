@@ -170,9 +170,7 @@ test("search, sort, layout and the arrow keys find a project", async ({
   await page.keyboard.press("Shift+F10");
   await expect(page.getByRole("menuitem", { name: "Rename…" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem", { name: "Rename…" })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("menuitem", { name: "Rename…" })).toHaveCount(0);
 
   // The list layout is remembered.
   await page.getByRole("button", { name: "List", exact: true }).click();

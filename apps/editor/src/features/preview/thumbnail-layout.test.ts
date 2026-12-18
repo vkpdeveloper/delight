@@ -36,8 +36,9 @@ describe("fitArtboard", () => {
     expect(fitArtboard({ width: PAGE_WIDTH, height: 50 }, box).scale).toBe(
       320 / PAGE_WIDTH,
     );
-    expect(fitArtboard({ width: 390, height: 844 }, { width: 0, height: 0 }))
-      .toEqual({ scale: 1, x: 0, y: 0 });
+    expect(
+      fitArtboard({ width: 390, height: 844 }, { width: 0, height: 0 }),
+    ).toEqual({ scale: 1, x: 0, y: 0 });
   });
 });
 

@@ -94,9 +94,7 @@ describe("tailwindThemeCss", () => {
 
   it("derives the rounded scale from a project radius, as the export does", () => {
     const library = billingLibrary();
-    const space = library.variables.find(
-      (item) => item.id === "var_spacecard",
-    );
+    const space = library.variables.find((item) => item.id === "var_spacecard");
     if (!space) throw new Error("fixture");
     library.variables.push({
       ...space,

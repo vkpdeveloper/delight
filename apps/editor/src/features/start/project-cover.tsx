@@ -21,8 +21,8 @@ import {
 } from "react";
 import { Icon } from "@/components/ui/icon";
 import {
-  type AssetUrlResolver,
   ArtboardThumbnail,
+  type AssetUrlResolver,
   type DrawQueue,
 } from "@/features/preview";
 import type { CoverCache } from "./cover-cache";
@@ -191,20 +191,17 @@ export function ProjectCover({ row }: { row: StartRow }) {
     };
   }, [waiting, queue]);
 
-  const settle = useCallback(
-    (settled: string, status: "ready" | "failed") => {
-      setLayers((current) => {
-        const index = current.findIndex((layer) => layer.revision === settled);
-        if (index < 0) return current;
-        const marked = current.map((layer) =>
-          layer.revision === settled ? { ...layer, status } : layer,
-        );
-        // A drawn cover replaces every older one under it.
-        return status === "ready" ? marked.slice(index) : marked;
-      });
-    },
-    [],
-  );
+  const settle = useCallback((settled: string, status: "ready" | "failed") => {
+    setLayers((current) => {
+      const index = current.findIndex((layer) => layer.revision === settled);
+      if (index < 0) return current;
+      const marked = current.map((layer) =>
+        layer.revision === settled ? { ...layer, status } : layer,
+      );
+      // A drawn cover replaces every older one under it.
+      return status === "ready" ? marked.slice(index) : marked;
+    });
+  }, []);
 
   const contentUrl = context?.contentUrl;
   const ready = layers.some((layer) => layer.status === "ready");

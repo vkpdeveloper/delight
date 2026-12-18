@@ -3,6 +3,7 @@
 
 use crate::checks::{Checks, SharedChecker, follow_up};
 use crate::doc::{Actors, StoreDoc, lock};
+use crate::export::{asset_base_url, checkpoint_snapshot, current_snapshot};
 use crate::history::{StoreAssets, changes_between, checkpoint_id_for, load};
 use crate::project::{OpenProject, not_open};
 use crate::seed;
@@ -13,7 +14,10 @@ use delight_mcp::{
     AssetUpload, Availability, Backend, BackendResult, CheckpointRequest, LintRun, LintScope,
     RecoverRequest,
 };
-use delight_protocol::mcp::{ProjectSummary, SharedSelection};
+use delight_protocol::mcp::{
+    ExportFile, ExportInput, ExportKind, ExportManifest, ExportOutput, ProjectSummary,
+    SharedSelection,
+};
 use delight_protocol::sync::{
     Activity, ArtboardSnapshot, Change, CursorTarget, IssuesSnapshot, LibrarySnapshot, Snapshot,
     Subscription,
@@ -469,6 +473,83 @@ impl Runtime {
         let project = self.handle(id)?;
         self.shared.actors.remember(actor);
         project.submit(&lane(actor), move |writer| writer.with_store_mut(f))
+    }
+
+    /// An asset's record and bytes, from the current library or, with
+    /// `checkpoint`, from the library that checkpoint saved.
+    pub fn asset_content(
+        &self,
+        project: &ProjectId,
+        checkpoint: Option<&CheckpointId>,
+        asset: &AssetId,
+    ) -> Result<(Asset, Vec<u8>), ProtocolError> {
+        let handle = self.handle(project)?;
+        handle.read(|doc| -> Result<(Asset, Vec<u8>), ProtocolError> {
+            let library = match checkpoint {
+                Some(checkpoint) => {
+                    doc.store(|store| store.load_checkpoint(checkpoint))?
+                        .library
+                }
+                None => doc.library(),
+            };
+            let record = library
+                .assets
+                .into_iter()
+                .find(|known| known.id == *asset)
+                .ok_or_else(|| not_found("asset", asset.as_str()))?;
+            let bytes = doc
+                .store(|store| store.content(&record.sha256))?
+                .ok_or_else(|| {
+                    ProtocolError::new(
+                        ErrorCode::NotFound,
+                        format!("The bytes of asset `{asset}` are missing from the project file."),
+                    )
+                    .with_next_action("Upload the file again with `assets` action `upload`.")
+                })?;
+            Ok((record, bytes))
+        })
+    }
+
+    /// Writes the project as a standalone `.delight` copy in the `exports`
+    /// folder and describes it as an export file that downloads from the
+    /// start page's export route.
+    fn export_delight(&self, input: &ExportInput) -> BackendResult<ExportOutput> {
+        if let Some(checkpoint) = &input.checkpoint_id {
+            return Err(ProtocolError::new(
+                ErrorCode::UnsupportedFormat,
+                format!("Checkpoint `{checkpoint}` can't be exported as a `.delight` file yet."),
+            )
+            .with_next_action(
+                "Export the current state with kind `delight`, or export the checkpoint as \
+                 `react` or `designSystem`.",
+            ));
+        }
+        let copy = self.export_project_copy(&input.project_id, None)?;
+        let file = copy
+            .file_name
+            .rsplit('/')
+            .next()
+            .unwrap_or(&copy.file_name)
+            .to_owned();
+        let path = self.shared.config.projects_dir.join(&copy.file_name);
+        let bytes = std::fs::read(&path).map_err(|error| {
+            ProtocolError::new(
+                ErrorCode::Io,
+                format!("Could not read the exported copy: {error}"),
+            )
+        })?;
+        Ok(ExportOutput {
+            checkpoint_id: None,
+            files: vec![ExportFile {
+                path: format!("{}.{EXTENSION}", slug(&copy.project.name)),
+                bytes: bytes.len() as u64,
+                sha256: delight_store::sha256_hex(&bytes),
+                url: Some(format!("/api/start/exports/{file}")),
+                contents: None,
+            }],
+            manifest: ExportManifest::default(),
+            open_issues: Vec::new(),
+        })
     }
 }
 
@@ -1126,6 +1207,10 @@ impl Backend for Runtime {
         Ok((asset, result))
     }
 
+    fn asset_url(&self, project: &ProjectId, asset: &AssetId) -> String {
+        crate::export::asset_url(project, asset)
+    }
+
     fn undo(
         &self,
         _project: &ProjectId,
@@ -1353,6 +1438,44 @@ impl Backend for Runtime {
         Ok(Availability::Available(print_markup(
             &library, nodes, roots, 64,
         )?))
+    }
+
+    fn export(&self, input: &ExportInput) -> BackendResult<ExportOutput> {
+        match input.kind {
+            ExportKind::React | ExportKind::Tsx | ExportKind::DesignSystem => {
+                let handle = self.handle(&input.project_id)?;
+                let checkpoint = input.checkpoint_id.as_ref();
+                let (snapshot, policy) = handle.read(|doc| {
+                    doc.store(|store| match checkpoint {
+                        Some(checkpoint) => checkpoint_snapshot(store, checkpoint),
+                        None => current_snapshot(store),
+                    })
+                })?;
+                let options = delight_export::ExportOptions {
+                    existing: None,
+                    asset_base_url: asset_base_url(&input.project_id, checkpoint),
+                };
+                let export = if input.kind == ExportKind::DesignSystem {
+                    delight_export::design_system::export_design_system(
+                        &snapshot,
+                        input,
+                        &options,
+                        Some(&policy),
+                    )?
+                } else {
+                    delight_export::export_snapshot(&snapshot, input, &options)?
+                };
+                Ok(export.output)
+            }
+            ExportKind::Delight => self.export_delight(input),
+            ExportKind::Png => Err(ProtocolError::new(
+                ErrorCode::UnsupportedFormat,
+                "This runtime cannot produce PNG exports yet.",
+            )
+            .with_next_action(
+                "Render the artboard with `inspect` to see it at each width and mode.",
+            )),
+        }
     }
 }
 
