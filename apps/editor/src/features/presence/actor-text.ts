@@ -109,6 +109,7 @@ export function formatWriteLine(
 
 const DARK_TEXT = "#161615";
 const LIGHT_TEXT = "#ffffff";
+const BLACK_TEXT = "#000000";
 
 function channel(value: number): number {
   const scaled = value / 255;
@@ -132,7 +133,14 @@ function contrast(a: number, b: number): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** White or near-black, whichever reads better on `background`. */
+/** The contrast that small text needs (WCAG 1.4.3 AA). */
+const SMALL_TEXT_CONTRAST = 4.5;
+
+/**
+ * White or near-black, whichever reads better on `background`. When
+ * neither reaches 4.5:1, as on the pink #d6409f, pure black takes the
+ * near-black's place, which gains the few points needed.
+ */
 export function readableTextColor(background: string): string {
   const bg = luminance(background);
   if (bg === undefined) {
@@ -140,5 +148,10 @@ export function readableTextColor(background: string): string {
   }
   const dark = luminance(DARK_TEXT) ?? 0;
   const light = luminance(LIGHT_TEXT) ?? 1;
-  return contrast(bg, dark) >= contrast(bg, light) ? DARK_TEXT : LIGHT_TEXT;
+  const onDark = contrast(bg, dark);
+  const onLight = contrast(bg, light);
+  if (Math.max(onDark, onLight) >= SMALL_TEXT_CONTRAST) {
+    return onDark >= onLight ? DARK_TEXT : LIGHT_TEXT;
+  }
+  return contrast(bg, 0) >= onLight ? BLACK_TEXT : LIGHT_TEXT;
 }
