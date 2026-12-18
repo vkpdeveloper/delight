@@ -258,7 +258,8 @@ pub fn theme_css(
         if decls.is_empty() {
             continue;
         }
-        css.push_str(&format!("{selector} {{\n"));
+        // Biome puts each selector of a list on its own line.
+        css.push_str(&format!("{} {{\n", selector.replace(", ", ",\n")));
         for (name, value) in decls {
             css.push_str(&format!("  --{name}: {value};\n"));
         }
@@ -404,7 +405,7 @@ mod tests {
         assert!(notes.is_empty(), "{notes:?}");
         assert!(css.contains(":root {\n  --indigo-600: #4f46e5;\n"));
         assert!(css.contains("  --primary: var(--indigo-600);\n"));
-        assert!(css.contains(".dark, [data-color=\"dark\"] {\n  --primary: var(--white);\n}"));
+        assert!(css.contains(".dark,\n[data-color=\"dark\"] {\n  --primary: var(--white);\n}"));
         assert!(css.contains("--color-primary: var(--primary);"));
         assert!(css.contains("@custom-variant dark"));
 

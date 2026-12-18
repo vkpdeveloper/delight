@@ -450,7 +450,7 @@ impl<'a> Emit<'a, '_> {
         match value {
             PropValue::String(s) => Some(format!(
                 "[font-family:{}]",
-                arbitrary(&font_stack(&s.value))
+                arbitrary(&font_stack(&s.value).replace(", ", ","))
             )),
             PropValue::Token(_) => self.property("font-family", value),
             _ => self.mismatch("fontFamily"),
@@ -741,7 +741,7 @@ pub fn font_stack(value: &str) -> String {
             }
         })
         .collect::<Vec<_>>()
-        .join(",")
+        .join(", ")
 }
 
 #[cfg(test)]

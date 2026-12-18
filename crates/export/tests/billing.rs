@@ -310,7 +310,7 @@ fn theme_carries_every_mode_and_maps_colors_for_tailwind() {
     );
     assert!(css.contains(":root {\n"), "{css}");
     assert!(css.contains("  --primary: var(--indigo-600);\n"), "{css}");
-    assert!(css.contains(".dark, [data-color=\"dark\"] {\n"), "{css}");
+    assert!(css.contains(".dark,\n[data-color=\"dark\"] {\n"), "{css}");
     assert!(css.contains("  --primary: var(--indigo-400);\n"), "{css}");
     assert!(css.contains("  --space-6: 24px;\n"), "{css}");
     assert!(css.contains("@theme inline {\n"), "{css}");
