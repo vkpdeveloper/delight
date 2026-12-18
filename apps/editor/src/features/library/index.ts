@@ -15,6 +15,7 @@ export type {
   LibraryWrite,
   LibraryWriteRequest,
   RenderSpecimen,
+  RenderThumbnail,
   SpecimenCell,
 } from "./types";
 export { toProtocolError, useWrite, type WriteRunner } from "./write";

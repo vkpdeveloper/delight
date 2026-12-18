@@ -389,14 +389,19 @@ const RENDERERS: Partial<Record<string, Renderer>> = {
   dialog: DialogRenderer,
 };
 
-/** `@shadcn/button` and `Button` both name the `button` renderer. */
+/**
+ * `@shadcn/button` and `Button` both name the `button` renderer. A part of a
+ * family, such as `DialogTitle` from `@shadcn/dialog`, is its own kind
+ * (`dialog-title`), so it never draws as the whole dialog.
+ */
 export function componentKind(definition: ComponentDefinition): string {
+  const name = definition.name
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase();
   const item = definition.source.registryItem;
-  if (item) {
-    const last = item.split("/").pop();
-    if (last) return last.toLowerCase();
-  }
-  return definition.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  const family = item?.split("/").pop()?.toLowerCase();
+  if (family) return name.startsWith(`${family}-`) ? name : family;
+  return name;
 }
 
 /** The trusted renderer for a component definition. */

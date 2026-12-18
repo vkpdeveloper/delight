@@ -61,6 +61,15 @@ export type RenderSpecimen = (
   cell: SpecimenCell,
 ) => ReactNode;
 
+/**
+ * Draws a small picture of a component with the chosen variants, for a row
+ * of the component list. The picture is decorative; the row names it.
+ */
+export type RenderThumbnail = (
+  definition: ComponentDefinition,
+  variants: Readonly<Record<string, string>>,
+) => ReactNode;
+
 /** Everything the library panel needs. */
 export interface LibraryPanelProps {
   library: Library;
@@ -75,4 +84,6 @@ export interface LibraryPanelProps {
   /** Opens the token editor. */
   onOpenTokens?: () => void;
   renderPreview?: RenderSpecimen;
+  /** Draws each component and variant option as a thumbnail. */
+  renderThumbnail?: RenderThumbnail;
 }

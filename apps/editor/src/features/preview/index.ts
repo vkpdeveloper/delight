@@ -13,6 +13,13 @@ export { PreviewStage, type PreviewStageProps } from "./preview-stage";
 export { createPreviewState, type PreviewStateStore } from "./state";
 export { loadBundledTailwind } from "./tailwind";
 export {
+  ComponentThumbnail,
+  type ComponentThumbnailProps,
+  ThumbnailProvider,
+  type ThumbnailProviderProps,
+} from "./thumbnail";
+export { type ThumbnailTheme, thumbnailModes } from "./thumbnail-css";
+export {
   clampWidth,
   MAX_PREVIEW_WIDTH,
   MIN_PREVIEW_WIDTH,

@@ -19,9 +19,18 @@ import { AssetsPanel } from "@/features/assets";
 import { LiveAttributionSlot } from "@/features/attribution/live";
 import { Inspector, type InspectorEdit } from "@/features/inspector";
 import { LayersPanel } from "@/features/layers";
-import { type InsertTarget, LibraryPanel } from "@/features/library";
+import {
+  type InsertTarget,
+  LibraryPanel,
+  type RenderThumbnail,
+} from "@/features/library";
 import { PagesPanel } from "@/features/pages";
 import { PresenceList } from "@/features/presence";
+import {
+  ComponentThumbnail,
+  ThumbnailProvider,
+  thumbnailModes,
+} from "@/features/preview";
 import { TokensEditor, type TokenUsage } from "@/features/tokens";
 import { useEditor, useEditorState } from "@/shell/context";
 import type {
@@ -268,6 +277,11 @@ function LibrarySlot(_props: PanelSlotProps) {
   const selection = useEditorState((s) => s.selection);
   const pageArtboards = usePageArtboards(view);
   const [tokensOpen, setTokensOpen] = useState(false);
+  const theme = useEditorState((s) => s.theme);
+  const thumbnailModesFor = useMemo(
+    () => thumbnailModes(view.library, theme),
+    [view.library, theme],
+  );
 
   const insertTarget = useMemo(
     () => insertTargetFor(view, selection, pageArtboards),
@@ -321,17 +335,29 @@ function LibrarySlot(_props: PanelSlotProps) {
   }
 
   return (
-    <LibraryPanel
-      library={view.library}
-      insertTarget={insertTarget}
-      onInsert={(op) => {
-        session.write([op], "Insert component");
-      }}
-      onLocateDefinition={onLocateDefinition}
-      onOpenTokens={() => setTokensOpen(true)}
-    />
+    <ThumbnailProvider library={view.library} modes={thumbnailModesFor}>
+      <LibraryPanel
+        library={view.library}
+        insertTarget={insertTarget}
+        onInsert={(op) => {
+          session.write([op], "Insert component");
+        }}
+        onLocateDefinition={onLocateDefinition}
+        onOpenTokens={() => setTokensOpen(true)}
+        renderThumbnail={renderThumbnail}
+      />
+    </ThumbnailProvider>
   );
 }
+
+/** Each component as a live picture, in the editor's theme. */
+const renderThumbnail: RenderThumbnail = (definition, variants) => (
+  <ComponentThumbnail
+    definition={definition}
+    variants={variants}
+    className="size-full"
+  />
+);
 
 // ---- assets
 
