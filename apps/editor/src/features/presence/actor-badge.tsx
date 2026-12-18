@@ -126,7 +126,9 @@ export function ActorBadge({
             aria-hidden={actionLabel === undefined ? undefined : true}
             className="contents"
           >
-            <span className="truncate font-medium">{actor.displayName}</span>
+            <span className="truncate font-medium" data-actor-name="">
+              {actor.displayName}
+            </span>
             {kind === undefined ? null : (
               <ClientMark
                 className="text-muted-foreground"

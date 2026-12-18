@@ -225,6 +225,20 @@ for (const theme of THEMES) {
     await row.hover();
     const badge = row.locator(`button[data-actor-id="${amber.actorId}"]`);
     await expect(badge, "Last edited by Amber Falcon").toBeVisible();
+    // The badge shows only Amber's initials in the row, so the layer's own
+    // name keeps room to be read beside it.
+    const name = row.locator("[data-layer-name]");
+    const nameBox = await name.boundingBox();
+    const badgeBox = await badge.boundingBox();
+    expect(
+      nameBox?.width ?? 0,
+      "the layer's name keeps room beside the badge",
+    ).toBeGreaterThanOrEqual(40);
+    expect(
+      badgeBox?.width ?? Number.POSITIVE_INFINITY,
+      "the badge in a row shows initials only",
+    ).toBeLessThanOrEqual(28);
+    await expect(badge).toHaveAccessibleName(new RegExp(literal(AMBER.name)));
     await badge.hover();
 
     const card = page.locator(
