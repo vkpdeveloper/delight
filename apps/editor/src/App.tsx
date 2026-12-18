@@ -1,5 +1,6 @@
 import { LiveEditor } from "@/data/live/live-editor";
 import { standInData } from "@/data/stand-in";
+import { RenderPage } from "@/features/render-worker";
 import { createStartApi, StartScreen } from "@/features/start";
 import { MotionRoot } from "@/motion";
 import { matchRoute } from "@/routes/match";
@@ -14,6 +15,7 @@ export default function App() {
     window.location.search,
     import.meta.env.DEV ? "stand-in" : "start",
   );
+  if (route.kind === "render") return <RenderPage />;
   return (
     <MotionRoot>
       {route.kind === "project" ? (

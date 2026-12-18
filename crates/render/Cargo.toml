@@ -1,0 +1,16 @@
+[package]
+name = "delight-render"
+version = "0.1.0"
+edition.workspace = true
+description = "Rendered checks and screenshots: a render queue over a connected viewer or headless Chromium"
+
+[dependencies]
+delight-protocol = { path = "../protocol" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "process", "io-util"] }
+tokio-tungstenite = "0.29"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+base64 = "0.22"
+tempfile = "3"
+tracing = "0.1"
