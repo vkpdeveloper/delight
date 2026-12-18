@@ -1307,6 +1307,11 @@ fn reference_lookups_and_cascading_removal() {
         BTreeSet::from(["Component".to_owned(), "Node".to_owned()])
     );
     assert_eq!(store.instance_count(&badge.id).unwrap(), 1);
+    // The card's slot also names the badge, but a slot is not an instance.
+    assert_eq!(
+        store.instance_counts().unwrap(),
+        BTreeMap::from([(badge.id.clone(), 1)])
+    );
 
     let map = store.project_map().unwrap();
     assert_eq!(map.pages, vec![page.clone()]);
@@ -1326,6 +1331,7 @@ fn reference_lookups_and_cascading_removal() {
     );
     assert_eq!(store.node_count().unwrap(), 0);
     assert_eq!(store.instance_count(&badge.id).unwrap(), 0);
+    assert!(store.instance_counts().unwrap().is_empty());
     assert!(store.variable_usages(&primary.id).unwrap().is_empty());
 
     // Removing the collection removes its variables.

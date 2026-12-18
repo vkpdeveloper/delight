@@ -21,9 +21,9 @@ use delight_protocol::sync::{
 use delight_protocol::{
     Actor, ActorId, ActorKind, AgentSessionId, Artboard, ArtboardId, Asset, AssetId, AssetKind,
     AssetLicense, CheckNotRun, CheckStatus, CheckSummary, Checkpoint, CheckpointId, Comparison,
-    DesignLink, ErrorCode, Expectations, Generation, HistoryEntry, Issue, Library, Node, NodeId,
-    Op, OperationId, Page, PageId, Policy, Project, ProjectId, ProtocolError, RenameProject,
-    RestorePlan, VersionRef, WriteRequest, WriteResult,
+    ComponentId, DesignLink, ErrorCode, Expectations, Generation, HistoryEntry, Issue, Library,
+    Node, NodeId, Op, OperationId, Page, PageId, Policy, Project, ProjectId, ProtocolError,
+    RenameProject, RestorePlan, VersionRef, WriteRequest, WriteResult,
 };
 use delight_store::{OpenOptions, Store};
 use delight_sync::{
@@ -981,6 +981,10 @@ impl Backend for Runtime {
         Ok(self
             .store_read(project, |store| store.node(node))?
             .map(|node| node.artboard_id))
+    }
+
+    fn instance_counts(&self, project: &ProjectId) -> BackendResult<BTreeMap<ComponentId, u64>> {
+        self.store_read(project, |store| store.instance_counts())
     }
 
     fn agents(&self, project: &ProjectId) -> BackendResult<Vec<Actor>> {
