@@ -26,6 +26,7 @@ export {
   useHistoryController,
 } from "./history-feature";
 export {
+  type HistoryLayout,
   HistoryList,
   HistoryPanel,
   type HistoryPanelProps,
