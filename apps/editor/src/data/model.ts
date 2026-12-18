@@ -5,6 +5,8 @@
  * stays as it is.
  */
 
+import type { AgentBrand } from "@/components/agent-logo";
+
 export type NodeKind =
   | "artboard"
   | "frame"
@@ -74,7 +76,7 @@ export type AgentState = "reading" | "writing" | "checking" | "done" | "idle";
 
 /**
  * Who made a change. Every write carries this, so the editor can say which
- * agent (and which model, at which reasoning effort) did what.
+ * agent (and which model) did what. Reasoning effort is never shown.
  */
 export interface ActorIdentity {
   id: string;
@@ -82,8 +84,10 @@ export interface ActorIdentity {
   name: string;
   /** Agents only: the host they run in, such as Codex or Claude Code. */
   client?: string;
+  /** Agents only: the host's logo; `other` shows initials instead. */
+  brand?: AgentBrand;
+  /** The model ID the agent declared; shown as a person would say it. */
   model?: string;
-  reasoningEffort?: string;
 }
 
 export interface Collaborator extends ActorIdentity {

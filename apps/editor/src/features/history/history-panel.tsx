@@ -1,7 +1,7 @@
 // The version history sheet: save the design as a named version, see
 // whether the current design is saved, and every version newest first with
-// who made it (ActorBadge: name, client mark, and model and reasoning
-// effort on hover), when, its note and what it changed. Each version can be
+// who made it (ActorBadge: name, the tool's logo, and tool and model on
+// hover), when, its note and what it changed. Each version can be
 // viewed read-only, compared, restored, or one of its artboards brought back.
 
 import type { Checkpoint } from "@delight/protocol";

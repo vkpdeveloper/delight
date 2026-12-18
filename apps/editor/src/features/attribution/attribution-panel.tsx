@@ -1,16 +1,15 @@
 // The attribution view: who changed what, newest first. Each change and
-// checkpoint names its actor with the shared ActorBadge and the client
-// name and version, model and reasoning effort; the feed filters by agent
+// checkpoint names its actor with the shared ActorBadge and the agent's
+// tool and model, as a person would say them; the feed filters by agent
 // and by client kind; the selected layer shows who last changed it; and
 // one agent's changes can be outlined on the canvas.
 
-import {
-  type Actor,
-  type ActorId,
-  type ArtboardId,
-  type ClientKind,
-  clientKindLabel,
-  type Node,
+import type {
+  Actor,
+  ActorId,
+  ArtboardId,
+  ClientKind,
+  Node,
 } from "@delight/protocol";
 import { Highlighter } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -18,8 +17,15 @@ import { useCallback, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Select, type SelectOption } from "@/components/ui/select";
+import { actorToolLabel } from "@/features/presence";
 import { durations, tweenTransition, useReducedMotion } from "@/motion";
-import { actorsIn, clientKindsIn, feedItems, itemMatches } from "./model";
+import {
+  actorsIn,
+  clientFilterLabel,
+  clientKindsIn,
+  feedItems,
+  itemMatches,
+} from "./model";
 import { NodeAttributionCard } from "./node-attribution";
 import { ChangeRow, CheckpointRow } from "./rows";
 import { type AttributionStore, useAttributionState } from "./store";
@@ -106,7 +112,7 @@ export function AttributionPanel({
         value: actor.id,
         label:
           actor.kind === "agent" && actor.agent
-            ? `${actor.displayName} · ${clientKindLabel(actor.agent.clientKind)}`
+            ? `${actor.displayName} · ${actorToolLabel(actor) ?? "Agent"}`
             : actor.displayName,
       })),
     ],
@@ -118,7 +124,7 @@ export function AttributionPanel({
   }
   const clientOptions: SelectOption<string>[] = [
     { value: ALL, label: "Every client" },
-    ...kinds.map((kind) => ({ value: kind, label: clientKindLabel(kind) })),
+    ...kinds.map((kind) => ({ value: kind, label: clientFilterLabel(kind) })),
   ];
 
   const rowMotion = reduced

@@ -899,8 +899,7 @@ export function StandInCanvas(props: StandInCanvasProps) {
               return (
                 <AgentCursor
                   key={agent.id}
-                  name={agent.name}
-                  slot={agent.colorSlot ?? 1}
+                  agent={agent}
                   x={point.x}
                   y={point.y}
                 />

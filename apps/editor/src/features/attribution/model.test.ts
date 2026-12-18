@@ -75,14 +75,18 @@ describe("feed", () => {
 });
 
 describe("words", () => {
-  test("names the client, version, model and effort of an agent", () => {
-    expect(actorLine(codexAgent)).toBe(
-      "Codex (codex-mcp-client 0.80.0) · gpt-6.3-astra · high effort",
-    );
-    expect(actorLine(claudeAgent)).toBe(
-      "Claude Code (claude-code 2.1.0) · claude-sonnet-4-5 · medium effort",
-    );
+  test("names an agent's tool and model as a person would, never its effort", () => {
+    expect(actorLine(codexAgent)).toBe("Codex · GPT-6.3 Astra");
+    expect(actorLine(claudeAgent)).toBe("Claude Code · Claude Sonnet 4.5");
     expect(actorLine(person)).toBe("Person");
+  });
+
+  test("leaves the model out when an agent didn't report one", () => {
+    const agent = codexAgent.agent;
+    if (agent === undefined) throw new Error("fixture agent missing");
+    expect(
+      actorLine({ ...codexAgent, agent: { ...agent, model: "unknown" } }),
+    ).toBe("Codex");
   });
 
   test("sums up what a change did and where", () => {

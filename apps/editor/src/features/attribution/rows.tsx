@@ -1,6 +1,5 @@
 // One row of the feed: a change or a checkpoint, each naming who made it
-// with the shared ActorBadge, its client name and version, model and
-// reasoning effort, when, where and what.
+// with the shared ActorBadge, its tool and model, when, where and what.
 
 import type {
   Actor,
@@ -31,7 +30,6 @@ function actorData(actor: Actor): Record<string, string> {
     data["data-client-name"] = actor.agent.client.name;
     data["data-client-version"] = actor.agent.client.version;
     data["data-model"] = actor.agent.model;
-    data["data-effort"] = actor.agent.reasoningEffort;
   }
   return data;
 }
@@ -43,14 +41,14 @@ export interface ActorHeaderProps {
   onSelectActor?: (actor: Actor) => void;
 }
 
-/** The badge, the time and the client, model and effort line. */
+/** The badge, the time and the tool and model line. */
 export function ActorHeader({ actor, at, onSelectActor }: ActorHeaderProps) {
   return (
     <>
       <div className="flex min-w-0 items-center gap-1">
         <ActorBadge
           actor={actor}
-          size="full"
+          size="compact"
           onClick={onSelectActor ? () => onSelectActor(actor) : undefined}
           actionLabel={
             onSelectActor
@@ -66,7 +64,7 @@ export function ActorHeader({ actor, at, onSelectActor }: ActorHeaderProps) {
         </time>
       </div>
       <p
-        className="truncate pl-1 font-mono text-2xs text-muted-foreground"
+        className="truncate pl-1 text-2xs text-muted-foreground"
         data-actor-line=""
         title={actorLine(actor)}
       >

@@ -7,7 +7,7 @@ import { formatTime } from "@/panels/time";
 import {
   AGENT_TEXT,
   Avatar,
-  describeModel,
+  describeAgent,
   isWorking,
   STATE_WORD,
 } from "@/shell/agent-identity";
@@ -15,7 +15,7 @@ import { useEditor } from "@/shell/context";
 
 /**
  * What each agent has done, grouped by agent and newest at the bottom.
- * Each group names the agent's client, model and reasoning effort, and
+ * Each group names the agent's tool and model, and
  * every line that touched a layer can focus it.
  */
 export function ActivityPanel() {
@@ -64,7 +64,7 @@ function AgentGroup({
   entries: ActivityEntry[];
 }) {
   const { actions } = useEditor();
-  const model = describeModel(agent);
+  const model = describeAgent(agent);
   const slot = agent.colorSlot ?? 1;
 
   return (
@@ -84,9 +84,7 @@ function AgentGroup({
             </span>
           </p>
           {model ? (
-            <p className="truncate font-mono text-2xs text-muted-foreground">
-              {model}
-            </p>
+            <p className="truncate text-2xs text-muted-foreground">{model}</p>
           ) : null}
         </div>
       </header>

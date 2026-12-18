@@ -1,7 +1,8 @@
 // Activity tags on artboards: one pill per agent working on an artboard,
-// just above its top-right corner, for example "Amber Falcon [Codex mark]
-// · writing", read as "Amber Falcon, Codex · writing", with a softly
-// breathing dot while it works.
+// just above its top-right corner: the tool's logo, the agent's name and a
+// softly breathing dot with what it is doing, for example
+// "[Codex logo] Amber Falcon • Writing", read as
+// "Amber Falcon, Codex · writing".
 
 import type { Activity, Actor, ActorId, PageId } from "@delight/protocol";
 import type { ReactNode } from "react";
@@ -13,6 +14,7 @@ import {
   readableTextColor,
 } from "./actor-text";
 import { toScreen } from "./cursor-target";
+import { LABEL_SHADOW } from "./labels";
 import { ClientMark } from "./marks";
 import type {
   CanvasTransform,
@@ -35,11 +37,15 @@ export function ArtboardActivityTag({
   className,
 }: ArtboardActivityTagProps) {
   const kind = actorClientKind(actor);
+  const word = activityWord(activity);
+  const shown = `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
   return (
     <button
       aria-label={formatActivityLine(actor, activity)}
       className={cn(
-        "pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 font-medium text-xs shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "pointer-events-auto inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-xs leading-4 outline-none transition-[filter] duration-100 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        kind === undefined ? "pl-2.5" : "pl-[3px]",
+        LABEL_SHADOW,
         className,
       )}
       data-activity={activity}
@@ -53,22 +59,25 @@ export function ArtboardActivityTag({
       }}
       type="button"
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "size-1.5 rounded-full bg-current",
-          activity === "idle" ? "opacity-50" : "motion-safe:animate-pulse",
-        )}
-      />
-      <span>{actor.displayName}</span>
       {kind === undefined ? null : (
-        <>
-          <span aria-hidden="true">·</span>
-          <ClientMark kind={kind} />
-        </>
+        <ClientMark
+          clientName={actor.agent?.client.name}
+          kind={kind}
+          logoClassName="size-4 rounded-full shadow-[0_0_0_1px_rgb(0_0_0/0.08)]"
+          showLabel={false}
+        />
       )}
-      <span aria-hidden="true">·</span>
-      <span>{activityWord(activity)}</span>
+      <span className="font-semibold">{actor.displayName}</span>
+      <span className="inline-flex items-center gap-1 opacity-85">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-1.5 rounded-full bg-current",
+            activity === "idle" ? "opacity-50" : "motion-safe:animate-pulse",
+          )}
+        />
+        <span>{shown}</span>
+      </span>
     </button>
   );
 }

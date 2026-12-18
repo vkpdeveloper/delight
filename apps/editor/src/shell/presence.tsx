@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import {
   AGENT_TEXT,
   Avatar,
-  describeModel,
+  describeAgent,
   isWorking,
   STATE_WORD,
 } from "@/shell/agent-identity";
@@ -21,8 +21,8 @@ import { useEditor, useEditorState } from "@/shell/context";
 
 /**
  * Who is here: people as circles, agents as rounded squares. Each agent
- * opens a small card naming its client, model and reasoning effort, with
- * Follow and its Activity.
+ * opens a small card naming its tool and model as a person would say them,
+ * with Follow and its Activity.
  */
 export function Presence({ className }: { className?: string }) {
   const { data } = useEditor();
@@ -55,7 +55,7 @@ export function Presence({ className }: { className?: string }) {
 function AgentPresence({ agent }: { agent: Collaborator }) {
   const { actions } = useEditor();
   const following = useEditorState((s) => s.following === agent.id);
-  const model = describeModel(agent);
+  const model = describeAgent(agent);
   const slot = agent.colorSlot ?? 1;
   const status = `${agent.name}, ${STATE_WORD[agent.state].toLowerCase()}`;
 
@@ -75,15 +75,8 @@ function AgentPresence({ agent }: { agent: Collaborator }) {
           <Avatar collaborator={agent} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium text-sm">{agent.name}</p>
-            {agent.client && agent.client !== agent.name ? (
-              <p className="truncate text-muted-foreground text-xs">
-                via {agent.client}
-              </p>
-            ) : null}
             {model ? (
-              <p className="truncate font-mono text-2xs text-muted-foreground">
-                {model}
-              </p>
+              <p className="truncate text-muted-foreground text-xs">{model}</p>
             ) : null}
             <p className="mt-1 flex items-center gap-1.5 text-xs">
               <span

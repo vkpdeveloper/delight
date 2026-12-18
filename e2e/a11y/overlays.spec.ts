@@ -1,5 +1,5 @@
 // Floating details stay readable wherever they open. The card that names an
-// agent's client, model and reasoning effort used to render inside the row
+// agent's tool and model used to render inside the row
 // that opened it: the Layers panel cut it off at its edge, and the rows
 // under it painted over it, so it looked see-through. It now opens on a
 // solid popover surface above everything else and stays inside the window,
@@ -245,10 +245,10 @@ for (const theme of THEMES) {
       `[role="tooltip"][data-actor-id="${amber.actorId}"]`,
     );
     await expect(card).toBeVisible();
-    await expect(card).toContainText(AMBER.model);
-    await expect(card).toContainText(AMBER.reasoningEffort);
+    await expect(card).toContainText(AMBER.modelName);
+    await expect(card).not.toContainText(/reasoning|effort/i);
     await expect(badge).toHaveAccessibleDescription(
-      new RegExp(literal(AMBER.model)),
+      new RegExp(literal(AMBER.modelName)),
     );
     await settle(page);
     await expectSolidAndOnScreen(card, `Layers, ${THEME_NAMES[theme]}`);
@@ -269,7 +269,7 @@ for (const theme of THEMES) {
       `[role="tooltip"][data-actor-id="${cobalt.actorId}"]`,
     );
     await expect(card).toBeVisible();
-    await expect(card).toContainText(COBALT.model);
+    await expect(card).toContainText(COBALT.modelName);
     await settle(page);
     await expectSolidAndOnScreen(card, `Here now, ${THEME_NAMES[theme]}`);
   });
