@@ -767,20 +767,33 @@ pub fn render(
             }
         );
         let _ = writeln!(md, "## Memory and CPU\n");
+        // A missing measurement is said so, never shown as zero.
+        let rss = if seeding.samples == 0 {
+            "RSS not sampled".to_string()
+        } else {
+            format!(
+                "RSS peak {:.1} MiB, last {:.1} MiB",
+                mib(seeding.max_rss),
+                mib(seeding.last_rss)
+            )
+        };
+        let cpu = if seeding.cpu_samples == 0 {
+            "CPU not measured: no whole interval between samples".to_string()
+        } else {
+            format!(
+                "CPU mean {:.1}%, peak {:.1}%",
+                seeding.mean_cpu, seeding.max_cpu
+            )
+        };
         let _ = writeln!(
             md,
-            "Process samples every 5 s while the trace ran ({} samples{}): RSS peak {:.1} MiB, \
-             last {:.1} MiB; CPU mean {:.1}%, peak {:.1}%.\n",
+            "Process samples every 5 s while the trace ran ({} samples{}): {rss}; {cpu}.\n",
             seeding.samples,
             if seeding_only {
                 ", all during seeding"
             } else {
                 ""
             },
-            mib(seeding.max_rss),
-            mib(seeding.last_rss),
-            seeding.mean_cpu,
-            seeding.max_cpu
         );
     } else {
         let _ = writeln!(md, "\n## Write latency by operation type\n");
@@ -948,8 +961,8 @@ pub fn render(
             match report["ordersUnknown"].as_u64().unwrap_or(0) {
                 0 => String::new(),
                 n => format!(
-                    " ({n} not compared: a write there was given up after a timeout and may \
-                     have landed)"
+                    " ({n} not compared: an earlier write there may have landed without being \
+                     acknowledged)"
                 ),
             },
             if report["receiptsChecked"].as_bool().unwrap_or(false) {
@@ -1158,6 +1171,8 @@ mod tests {
         let dataset = json!({ "progress": seed_progress("", 100_000) });
         let (md, summary) = render(&profile, &Value::Null, &dataset, &info, &[], &[], &[]);
         assert!(md.contains("No seeding progress was recorded"), "{md}");
+        assert!(md.contains("RSS not sampled; CPU not measured"), "{md}");
+        assert!(!md.contains("0.0 MiB"), "{md}");
         assert!(!md.contains("0 layers were seeded"), "{md}");
         assert!(summary["seedProgress"].is_null());
     }
