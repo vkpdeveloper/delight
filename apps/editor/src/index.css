@@ -12,6 +12,36 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Focus rings are for keyboard use. Browsers also light up a clicked
+ * control as soon as any key is pressed, so in an editor full of shortcut
+ * keys rings kept appearing on whatever was clicked last. After a pointer
+ * press (lib/focus-source.ts sets data-focus-source on <html>) only keys
+ * that move focus bring the ring back. Text fields keep their ring, since
+ * that is where typing goes. Every focus-visible: utility goes through this.
+ */
+@custom-variant focus-visible {
+  &:focus-visible:where(
+    :not([data-focus-source="pointer"] *),
+    input:not(
+      [type="button"],
+      [type="checkbox"],
+      [type="color"],
+      [type="file"],
+      [type="image"],
+      [type="radio"],
+      [type="range"],
+      [type="reset"],
+      [type="submit"]
+    ),
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable="false"])
+  ) {
+    @slot;
+  }
+}
+
 :root {
   /* shadcn names */
   --background: #f1f0ec;
@@ -287,10 +317,20 @@
     overscroll-behavior: none;
   }
 
-  /* One visible focus ring everywhere: 2px iris with a 2px offset. */
+  /* One visible focus ring everywhere: 2px iris with a 2px offset. It
+     follows the focus-visible variant above, and the browser's own ring
+     never shows in its place. Containers that take focus only so their
+     keys work (the canvas area, the layer tree, dialogs, menus) set
+     outline-none, so the ring stays on the controls inside them. */
   :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    outline: none;
+  }
+
+  * {
+    @variant focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
   }
 
   ::selection {

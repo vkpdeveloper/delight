@@ -348,7 +348,7 @@ export function StartScreen({
               <DelightMark />
               <span className="font-semibold text-sm">Delight</span>
             </div>
-            <label className="flex h-8 items-center gap-2 rounded-md bg-field px-2 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring hover:ring-1 hover:ring-border">
+            <label className="flex h-8 items-center gap-2 rounded-md bg-field px-2 text-sm transition-shadow hover:ring-1 hover:ring-border has-[input:focus]:ring-2 has-[input:focus]:ring-ring">
               <Icon icon={Search} className="text-muted-foreground" />
               <input
                 ref={searchRef}

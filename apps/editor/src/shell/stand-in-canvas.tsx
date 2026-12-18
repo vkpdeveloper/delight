@@ -1,3 +1,4 @@
+import { trackKeyboardFocus } from "@delight/canvas";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArtboardSummary, Collaborator, ShellData } from "@/data/model";
 import { findNode } from "@/data/stand-in";
@@ -793,7 +794,10 @@ export function StandInCanvas(props: StandInCanvasProps) {
     window.addEventListener("keydown", onWindowKeyDown);
     window.addEventListener("keyup", onWindowKeyUp);
     window.addEventListener("blur", onBlur);
+    // The focus ring shows only when focus came by Tab, never after a click.
+    const stopFocusRing = trackKeyboardFocus(root);
     return () => {
+      stopFocusRing();
       root.removeEventListener("pointerdown", onPointerDown);
       root.removeEventListener("pointermove", onPointerMove);
       root.removeEventListener("pointerup", onPointerUp);
@@ -830,7 +834,7 @@ export function StandInCanvas(props: StandInCanvasProps) {
       aria-describedby="canvas-help"
       data-mode={showChrome ? "edit" : "preview"}
       className={cn(
-        "delight-canvas absolute inset-0 touch-none select-none overflow-hidden bg-canvas outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 data-panning:cursor-grabbing data-space:cursor-grab",
+        "delight-canvas absolute inset-0 touch-none select-none overflow-hidden bg-canvas outline-none data-keyboard-focus:focus:outline-2 data-keyboard-focus:focus:outline-ring data-keyboard-focus:focus:-outline-offset-2 data-panning:cursor-grabbing data-space:cursor-grab",
         cursorClass,
       )}
     >
