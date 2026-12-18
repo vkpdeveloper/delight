@@ -4,6 +4,9 @@
 # a persistent /data volume and nothing else (no Node, Bun or database).
 #
 #   docker build -f packaging/Dockerfile -t delight:test .
+#
+# The build needs BuildKit (Docker Buildx), for the cache mounts and for
+# packaging/Dockerfile.dockerignore.
 #   docker run --rm --memory=1g --cpus=1 -p 127.0.0.1:7410:7410 \
 #     -e DELIGHT_INSECURE_HTTP=1 -v delight-data:/data delight:test
 #
@@ -20,7 +23,9 @@ ARG DEBIAN_RELEASE=bookworm
 FROM oven/bun:${BUN_VERSION} AS editor
 WORKDIR /src
 COPY . .
-RUN bun install --frozen-lockfile \
+# The hoisted linker: Bun 1.4.4's default isolated install panics on Linux
+# with this lockfile (index out of bounds), while hoisted installs cleanly.
+RUN bun install --frozen-lockfile --linker=hoisted \
  && bunx turbo run build --filter=@delight/editor \
  && test -f apps/editor/dist/index.html
 
