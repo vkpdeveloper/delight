@@ -11,12 +11,14 @@ import type {
   CollectionId,
   ComponentDefinition,
   ComponentId,
+  ExceptionId,
   Issue,
   IssueId,
   Node,
   NodeId,
   Page,
   PageId,
+  PolicyException,
   PresenceState,
   Snapshot,
   Subscription,
@@ -47,6 +49,7 @@ export class Mutation {
   private readonly copiedNodeMaps = new Set<ArtboardId>();
   private presence?: Map<ActorId, PresenceState>;
   private issues?: Map<IssueId, Issue>;
+  private exceptions?: Map<ExceptionId, PolicyException>;
   private library?: MutableLibrary;
   private copiedLibraryParts = new Set<LibraryPart>();
   private fieldsChanged = false;
@@ -63,6 +66,7 @@ export class Mutation {
     if (this.nodes) next.nodes = this.nodes;
     if (this.presence) next.presence = this.presence;
     if (this.issues) next.issues = this.issues;
+    if (this.exceptions) next.exceptions = this.exceptions;
     if (this.library) next.library = { ...this.library };
     return next;
   }
@@ -75,6 +79,7 @@ export class Mutation {
       this.nodes !== undefined ||
       this.presence !== undefined ||
       this.issues !== undefined ||
+      this.exceptions !== undefined ||
       this.library !== undefined ||
       this.fieldsChanged
     );
@@ -98,7 +103,7 @@ export class Mutation {
         return;
       }
       case "library": {
-        const { library, policy } = snapshot;
+        const { library, policy, exceptions } = snapshot;
         this.library = {
           revision: library.revision,
           collections: new Map(library.collections.map((c) => [c.id, c])),
@@ -113,6 +118,7 @@ export class Mutation {
           "assets",
         ]);
         this.set({ policy });
+        this.exceptions = new Map(exceptions.map((e) => [e.id, e]));
         return;
       }
       case "artboard": {
@@ -258,6 +264,12 @@ export class Mutation {
       case "policyUpdated":
         this.set({ policy: change.policy });
         return;
+      case "exceptionUpserted":
+        this.exceptionMap().set(change.exception.id, change.exception);
+        return;
+      case "exceptionRemoved":
+        this.exceptionMap().delete(change.id);
+        return;
     }
   }
 
@@ -324,6 +336,11 @@ export class Mutation {
   private presenceMap(): Map<ActorId, PresenceState> {
     this.presence ??= new Map(this.state.presence);
     return this.presence;
+  }
+
+  private exceptionMap(): Map<ExceptionId, PolicyException> {
+    this.exceptions ??= new Map(this.state.exceptions);
+    return this.exceptions;
   }
 
   private issueMap(): Map<IssueId, Issue> {

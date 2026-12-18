@@ -888,6 +888,7 @@ export class MockSyncServer {
             assets: [],
           },
           policy: { enforcement: "guided", rules: [] },
+          exceptions: [],
         };
       case "artboard": {
         const artboard = this.artboards.get(subscription.artboardId);

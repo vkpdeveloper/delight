@@ -12,6 +12,7 @@ import type {
   CollectionId,
   ComponentDefinition,
   ComponentId,
+  ExceptionId,
   Generation,
   Issue,
   IssueId,
@@ -21,6 +22,7 @@ import type {
   Page,
   PageId,
   Policy,
+  PolicyException,
   PresenceState,
   Project,
   PropValue,
@@ -165,6 +167,8 @@ export interface SyncState {
   policy?: Policy;
   presence: ReadonlyMap<ActorId, PresenceState>;
   issues: ReadonlyMap<IssueId, Issue>;
+  /** Recorded rule exceptions, from the library subscription. */
+  exceptions: ReadonlyMap<ExceptionId, PolicyException>;
   subscriptions: ReadonlyMap<string, SubscriptionState>;
   /** Unacknowledged writes, oldest first. */
   pendingWrites: readonly PendingWrite[];
@@ -188,6 +192,7 @@ export function initialState(): SyncState {
     nodes: new Map(),
     presence: new Map(),
     issues: new Map(),
+    exceptions: new Map(),
     subscriptions: new Map(),
     pendingWrites: [],
     conflicts: [],

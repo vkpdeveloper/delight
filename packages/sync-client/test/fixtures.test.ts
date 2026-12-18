@@ -121,6 +121,7 @@ describe("protocol fixtures", () => {
     expect(patched.project?.documentRevision).toBe(43);
     expect(patched.pages.has("pg_0193f2a4c1d27103")).toBe(true);
     expect(patched.pages.has("pg_0193f2a4c1d27104")).toBe(false);
+    expect(patched.exceptions.has("exc_0193f2a4c1d27b01")).toBe(true);
     const title = patched.nodes.get(ARTBOARD)?.get("n_0193f2a4c1d27603");
     expect(title?.name).toBe("Title");
     expect(socket.last("resync")).toBeUndefined();
