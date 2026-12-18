@@ -1,0 +1,13 @@
+[package]
+name = "delight-undo"
+version = "0.1.0"
+edition.workspace = true
+description = "Undo and redo per actor for Delight: each actor undoes only its own edits, and stops at a newer change by someone else"
+
+[dependencies]
+delight-protocol = { path = "../protocol" }
+serde = "1"
+serde_json = "1"
+
+[dev-dependencies]
+delight-engine = { path = "../engine" }
