@@ -1,6 +1,7 @@
 //! The runtime: open projects, the MCP backend over them, and the sync
 //! hub's snapshots.
 
+use crate::checks::{Checks, SharedChecker, follow_up};
 use crate::doc::{Actors, StoreDoc, lock};
 use crate::history::{StoreAssets, changes_between, checkpoint_id_for, load};
 use crate::project::{OpenProject, not_open};
@@ -9,7 +10,8 @@ use crate::tsx::{RuntimeTsx, print_markup};
 use delight_engine::{Engine, ProjectWriter, QueueLimits, Role, WriteContext, now_rfc3339};
 use delight_history::RestoreRequest;
 use delight_mcp::{
-    AssetUpload, Availability, Backend, BackendResult, CheckpointRequest, RecoverRequest,
+    AssetUpload, Availability, Backend, BackendResult, CheckpointRequest, LintRun, LintScope,
+    RecoverRequest,
 };
 use delight_protocol::mcp::{ProjectSummary, SharedSelection};
 use delight_protocol::sync::{
@@ -73,6 +75,7 @@ struct Shared {
     agents: Mutex<BTreeMap<ProjectId, Vec<Actor>>>,
     /// When each open project was last used, for idle eviction.
     used: Mutex<BTreeMap<ProjectId, Instant>>,
+    checks: std::sync::OnceLock<Arc<dyn Checks>>,
     /// Held while an agent's name and color are picked and registered, so
     /// two sessions declaring at once can't take the same name.
     claims: Mutex<()>,
@@ -213,10 +216,17 @@ impl Runtime {
             closed: Mutex::new(BTreeSet::new()),
             agents: Mutex::new(BTreeMap::new()),
             used: Mutex::new(BTreeMap::new()),
+            checks: std::sync::OnceLock::new(),
             claims: Mutex::new(()),
         });
         let hub = Hub::with_config(Arc::new(Source(shared.clone())), hub_config, clock);
         Ok(Self { shared, hub })
+    }
+
+    /// Attaches the design checks. Call before any project opens; returns
+    /// false if checks were already attached.
+    pub fn attach_checks(&self, checks: Arc<dyn Checks>) -> bool {
+        self.shared.checks.set(checks).is_ok()
     }
 
     pub fn hub(&self) -> &Hub {
@@ -359,6 +369,8 @@ impl Runtime {
         let request = request.clone();
         let hub = self.hub.clone();
         let actor = actor.clone();
+        let checks = self.shared.checks.get().cloned();
+        let handle = project.clone();
         project.submit(&lane(&actor), move |writer| {
             if let Some(bytes) = content {
                 writer.with_store_mut(|doc| doc.stage_content(bytes));
@@ -369,6 +381,10 @@ impl Runtime {
             if let Some(commit) = &outcome.commit {
                 let published = writer.read(|doc| to_sync(doc, commit, &actor));
                 hub.publish(published);
+                if let Some(checks) = &checks {
+                    let follow = writer.read(|doc| checks.after_commit(doc, commit));
+                    follow_up(&handle, writer, &hub, checks, follow);
+                }
             }
             Ok(outcome.result)
         })
@@ -385,7 +401,7 @@ impl Runtime {
 
     fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
         self.make_room(|open| !open.values().any(|p| p.file_name == file_name));
-        self.shared.open_file(file_name, WhenFull::Refuse)
+        self.shared.open_file(file_name)
     }
 
     /// When a project is about to open and `max_open` projects already are,
@@ -454,8 +470,8 @@ enum WhenFull {
     /// Refuse: the caller already closed what it could (see
     /// `Runtime::make_room`), and everything left is in use.
     Refuse,
-    /// Close the least recently used projects no call is using, then refuse
-    /// if that wasn't enough.
+    /// Close the least recently used projects no call is using first (see
+    /// `Shared::close_unused`), then refuse if that wasn't enough.
     CloseUnused,
 }
 
@@ -482,7 +498,46 @@ impl Shared {
             .find(|(_, project)| project.id == *id)
             .map(|(file, _)| file)
             .ok_or_else(|| not_found("project", id.as_str()))?;
-        self.open_file(&file, when_full)
+        if when_full == WhenFull::CloseUnused {
+            self.close_unused();
+        }
+        self.open_file(&file)
+    }
+
+    /// At `max_open`, closes the least recently used projects no call is using
+    /// until one more fits. They are taken out of the map under the lock and
+    /// closed after it, so each writer (and its page cache) is gone before
+    /// the project that needed the room opens.
+    fn close_unused(&self) {
+        let Some(max) = self.config.max_open else {
+            return;
+        };
+        let max = max.max(1);
+        let mut retired = Vec::new();
+        {
+            let mut open = lock(&self.open);
+            let mut used = lock(&self.used);
+            let now = Instant::now();
+            let mut unused: Vec<(Instant, ProjectId)> = open
+                .iter()
+                .filter(|(_, project)| Arc::strong_count(project) == 1 && project.queued() == 0)
+                .map(|(id, _)| (used.get(id).copied().unwrap_or(now), id.clone()))
+                .collect();
+            unused.sort();
+            for (_, id) in unused {
+                if open.len() < max {
+                    break;
+                }
+                if let Some(project) = open.remove(&id) {
+                    used.remove(&id);
+                    retired.push(project);
+                }
+            }
+        }
+        for project in retired {
+            tracing::info!(project = %project.id, "closed an unused project to make room");
+            project.close();
+        }
     }
 
     /// Every `.delight` file in the folder, with its project record.
@@ -521,41 +576,11 @@ impl Shared {
         found
     }
 
-    fn open_file(
-        &self,
-        file_name: &str,
-        when_full: WhenFull,
-    ) -> Result<Arc<OpenProject>, ProtocolError> {
+    fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
         valid_file_name(file_name)?;
-        // Declared before the lock so the projects closed to make room drop
-        // (and stop their writers) after it is released.
-        let mut retired = Vec::new();
         let mut open = lock(&self.open);
         if let Some(project) = open.values().find(|p| p.file_name == file_name) {
             return Ok(project.clone());
-        }
-        if let Some(max) = self.config.max_open
-            && when_full == WhenFull::CloseUnused
-            && open.len() >= max.max(1)
-        {
-            let mut used = lock(&self.used);
-            let now = Instant::now();
-            let mut unused: Vec<(Instant, ProjectId)> = open
-                .iter()
-                .filter(|(_, project)| Arc::strong_count(project) == 1 && project.queued() == 0)
-                .map(|(id, _)| (used.get(id).copied().unwrap_or(now), id.clone()))
-                .collect();
-            unused.sort();
-            for (_, id) in unused {
-                if open.len() < max.max(1) {
-                    break;
-                }
-                if let Some(project) = open.remove(&id) {
-                    used.remove(&id);
-                    tracing::info!(project = %id, "closed an unused project to make room");
-                    retired.push(project);
-                }
-            }
         }
         if let Some(max) = self.config.max_open
             && open.len() >= max.max(1)
@@ -588,7 +613,14 @@ impl Shared {
                 ),
             ));
         }
-        let writer = ProjectWriter::new(doc, self.engine.clone());
+        let engine = match self.checks.get() {
+            Some(checks) => self
+                .engine
+                .clone()
+                .with_checker(SharedChecker(checks.checker())),
+            None => self.engine.clone(),
+        };
+        let writer = ProjectWriter::new(doc, engine);
         let project = OpenProject::start(
             id.clone(),
             file_name.to_owned(),
@@ -864,6 +896,23 @@ impl Backend for Runtime {
     fn policy(&self, project: &ProjectId) -> BackendResult<Policy> {
         let handle = self.handle(project)?;
         Ok(handle.read(delight_engine::DocumentRead::policy))
+    }
+
+    fn lint(&self, project: &ProjectId, scope: &LintScope) -> BackendResult<Availability<LintRun>> {
+        let Some(checks) = self.shared.checks.get().cloned() else {
+            return Ok(Availability::unavailable(
+                "lint_runner_missing: no lint runner is attached to this runtime",
+            ));
+        };
+        let handle = self.handle(project)?;
+        let hub = self.hub.clone();
+        let scope = scope.clone();
+        let target = handle.clone();
+        handle.submit("checks", move |writer| {
+            let (run, follow) = writer.read(|doc| checks.run(doc, &scope))?;
+            follow_up(&target, writer, &hub, &checks, follow);
+            Ok(run)
+        })
     }
 
     fn issues(&self, project: &ProjectId) -> BackendResult<Vec<Issue>> {
@@ -1325,6 +1374,37 @@ mod cap_tests {
         drop(held);
         assert_eq!(runtime.project(&a).unwrap().id, a);
         assert_eq!(runtime.open_projects(), vec![a]);
+        runtime.shutdown();
+    }
+
+    #[test]
+    fn a_subscription_reopen_closes_the_unused_project_before_opening() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = runtime(dir.path(), 1);
+        let a = runtime
+            .create_project("Alpha", false, None)
+            .unwrap()
+            .project
+            .id;
+        let b = runtime
+            .create_project("Beta", false, None)
+            .unwrap()
+            .project
+            .id;
+        let beta = Arc::downgrade(&lock(&runtime.shared.open)[&b]);
+        // The hub's path, which can't ask who is present.
+        let alpha = runtime.shared.handle(&a, WhenFull::CloseUnused).unwrap();
+        assert_eq!(alpha.id, a);
+        // Beta's handle is gone, so its writer stopped before Alpha opened.
+        assert!(beta.upgrade().is_none());
+        assert_eq!(runtime.open_projects(), vec![a.clone()]);
+        // While Alpha is held, Beta can't take its place.
+        let refused = runtime
+            .shared
+            .handle(&b, WhenFull::CloseUnused)
+            .unwrap_err();
+        assert_eq!(refused.code, ErrorCode::QueueFull);
+        drop(alpha);
         runtime.shutdown();
     }
 }

@@ -8,6 +8,7 @@
 //!
 //! Each later area gets its own file here and one line below.
 
+mod issues;
 mod lifecycle;
 mod live;
 mod tools;
@@ -40,6 +41,7 @@ impl App {
     pub fn new(config: &Config, metrics: Arc<Metrics>) -> std::io::Result<Arc<Self>> {
         let runtime = Runtime::new(crate::cli::resources::runtime_config(config))?;
         let _ = crate::cli::resources::spawn_upkeep(runtime.clone(), &config.limits);
+        issues::attach(&runtime);
         let ticker = tokio::runtime::Handle::try_current()
             .ok()
             .map(|_| runtime.hub().spawn_ticker());
