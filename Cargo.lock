@@ -340,6 +340,7 @@ dependencies = [
  "axum",
  "delight-mcp",
  "delight-protocol",
+ "delight-render",
  "delight-runtime",
  "delight-sync",
  "futures-util",

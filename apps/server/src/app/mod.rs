@@ -10,6 +10,7 @@
 
 mod lifecycle;
 mod live;
+mod render;
 mod tools;
 
 use crate::{AppState, config::Config, metrics::Metrics};
@@ -32,6 +33,7 @@ pub struct App {
     viewers: Arc<Mutex<HashMap<crate::boundary::ConnectionId, live::Viewer>>>,
     ticker: Arc<Mutex<Option<JoinHandle<()>>>>,
     metrics: Arc<Metrics>,
+    render: render::Render,
 }
 
 impl App {
@@ -49,6 +51,7 @@ impl App {
             viewers: Arc::default(),
             ticker: Arc::new(Mutex::new(ticker)),
             metrics,
+            render: render::Render::new(config),
         }))
     }
 
@@ -61,7 +64,13 @@ impl App {
 pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
     let metrics = Arc::new(Metrics::new());
     let app = App::new(&config, metrics.clone())?;
-    let state = AppState::with(config, app.clone(), app.clone(), app.clone(), metrics)?;
+    let state = AppState::with(
+        config,
+        render::tools(&app),
+        app.clone(),
+        app.clone(),
+        metrics,
+    )?;
     let _ = state.routes.set(routes(&app));
     Ok(state)
 }
@@ -69,6 +78,6 @@ pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
 /// Editor HTTP routes on the runtime, behind the viewer check. Each area
 /// adds one line here: `.merge(<name>::routes(app.clone()))`. Handlers get
 /// the person from the `Viewer` extension and the runtime from the `App`.
-fn routes(_app: &Arc<App>) -> Router<Arc<AppState>> {
-    Router::new()
+fn routes(app: &Arc<App>) -> Router<Arc<AppState>> {
+    Router::new().merge(render::routes(app.clone()))
 }
