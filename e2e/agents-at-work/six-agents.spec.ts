@@ -45,7 +45,7 @@ test("six agents at once stay smooth, named and out of the way", async ({
   page,
 }, info) => {
   const server = await DelightServer.start();
-  const sim = { stop: () => undefined as void };
+  const sim: { stop: () => void } = { stop: () => {} };
   try {
     // One more agent of our own, relabelling a note, to time commit-to-paint
     // while the six work.

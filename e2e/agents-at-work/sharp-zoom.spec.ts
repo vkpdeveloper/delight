@@ -26,7 +26,7 @@ interface Edges {
 /**
  * How crisp the edges in a screenshot are: the 90th percentile of the
  * brightness step between neighbouring pixels, over the picture's contrast.
- * Text drawn at its size steps from ink to paper in a pixel or two; a
+ * Text drawn at its size steps from ink to background in a pixel or two; a
  * smaller picture scaled up spreads the same step over several pixels.
  */
 function measureEdges(page: Page, png: Buffer): Promise<Edges> {
