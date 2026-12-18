@@ -236,6 +236,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-sync"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "tokio",
+]
+
+[[package]]
 name = "delight-tsx"
 version = "0.1.0"
 dependencies = [
