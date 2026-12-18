@@ -35,7 +35,8 @@ pub struct Ack {
     pub project: String,
     pub operation_id: String,
     pub actor_id: String,
-    /// The op kind (`textEdit`, `insert`, ...), `setup` or `checkpoint`.
+    /// The op kind (`textEdit`, `insert`, ...), `setup`, `checkpoint`, or
+    /// [`ORDER_UNKNOWN`] for a note that isn't a write.
     pub kind: String,
     pub generation: u64,
     /// Artboard revisions the writer expected.
@@ -84,9 +85,22 @@ pub struct NodeTouch {
     pub artboard: String,
 }
 
+/// The kind of a ledger note, not an acknowledgement: a write the writer
+/// gave up on may have landed, so its frame's order is unknown from here.
+pub const ORDER_UNKNOWN: &str = "orderUnknown";
+
 impl Ack {
     pub fn is_checkpoint(&self) -> bool {
         self.kind == "checkpoint"
+    }
+
+    pub fn is_order_note(&self) -> bool {
+        self.kind == ORDER_UNKNOWN
+    }
+
+    /// An acknowledged write: neither a checkpoint nor a note.
+    pub fn is_write(&self) -> bool {
+        !self.is_checkpoint() && !self.is_order_note()
     }
 }
 

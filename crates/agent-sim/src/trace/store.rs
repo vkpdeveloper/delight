@@ -71,7 +71,7 @@ pub fn load(
 ) -> Result<(StoredState, Vec<FileStats>)> {
     let expected = expected_nodes(acks);
     let mut operations: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for ack in acks.iter().filter(|ack| !ack.is_checkpoint()) {
+    for ack in acks.iter().filter(|ack| ack.is_write()) {
         operations
             .entry(ack.project.as_str())
             .or_default()

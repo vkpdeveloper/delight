@@ -197,6 +197,14 @@ impl Profile {
         self.phases.iter().map(|p| p.projects).max().unwrap_or(1)
     }
 
+    /// Every client the trace would start, across all phases.
+    pub fn planned_clients(&self) -> usize {
+        self.phases
+            .iter()
+            .map(|p| p.projects * p.writers_per_project)
+            .sum()
+    }
+
     /// The most writers active at once.
     pub fn peak_writers(&self) -> usize {
         self.phases
@@ -318,6 +326,11 @@ mod tests {
         assert_eq!(stretch.name, "mac-mini-stretch");
         assert!(stretch.nodes_per_project >= 100_000);
         assert_eq!(stretch.peak_writers(), 100);
+        assert!(stretch.planned_clients() >= stretch.peak_writers());
+        assert_eq!(
+            small.planned_clients(),
+            small.phases[0].projects * small.phases[0].writers_per_project + 6
+        );
         assert_eq!(stretch.full_minutes, 1440.0);
         assert_eq!(stretch.targets.write_p95_ms, 50.0);
     }

@@ -155,19 +155,32 @@ pub const QUIET_CPU_PCT: f64 = 2.0;
 pub const GROWTH_ALLOWED: f64 = 0.05;
 
 /// How far seeding got, from `seed-progress.csv`: each line is `unix_ms,
-/// project index, layers seeded in that project so far`.
+/// project index, layers seeded in that project so far`. Only whole lines of
+/// three numbers count, since the server can stop partway through one.
+/// Null when no line was recorded, so a missing file isn't read as zero.
 pub fn seed_progress(text: &str, nodes_per_project: usize) -> Value {
     let mut layers: BTreeMap<u64, u64> = BTreeMap::new();
-    for line in text.lines() {
-        let mut fields = line.split(',').map(str::trim);
-        let (Some(_), Some(project), Some(done)) = (fields.next(), fields.next(), fields.next())
-        else {
+    let mut recorded = false;
+    for line in text.split_inclusive('\n') {
+        let Some(line) = line.strip_suffix('\n') else {
             continue;
         };
-        if let (Ok(project), Ok(done)) = (project.parse::<u64>(), done.parse::<u64>()) {
+        let fields: Vec<&str> = line.trim().split(',').map(str::trim).collect();
+        let [time, project, done] = fields.as_slice() else {
+            continue;
+        };
+        if let (Ok(_), Ok(project), Ok(done)) = (
+            time.parse::<u64>(),
+            project.parse::<u64>(),
+            done.parse::<u64>(),
+        ) {
+            recorded = true;
             let entry = layers.entry(project).or_default();
             *entry = (*entry).max(done);
         }
+    }
+    if !recorded {
+        return Value::Null;
     }
     json!({
         "layers": layers.values().sum::<u64>(),
@@ -292,9 +305,10 @@ pub fn render(
     } else {
         usage(samples, measured_from, measured_to)
     };
-    // Without dataset.json the server stopped while seeding; without
-    // trace.json alone it stopped during the trace, which then saved nothing.
-    let seeding_only = !dataset["projects"].is_array();
+    // Without dataset.json or trace.json the server stopped while seeding;
+    // without trace.json alone it stopped during the trace, which then saved
+    // nothing.
+    let seeding_only = !dataset["projects"].is_array() && trace.is_null();
     let before_stop = if seeding_only {
         "while seeding"
     } else {
@@ -640,6 +654,11 @@ pub fn render(
             dataset["nodesPerProject"],
             dataset["seconds"].as_f64().unwrap_or(0.0)
         );
+    } else if !seeding_only {
+        let _ = writeln!(
+            md,
+            "- **Dataset:** `dataset.json` couldn't be read, so the seeded dataset isn't reported."
+        );
     } else {
         let progress = &dataset["progress"];
         let wanted = profile.projects();
@@ -653,16 +672,23 @@ pub fn render(
                     (end - trace_start) as f64 / 1000.0
                 )
             });
+        let got = if progress.is_null() {
+            "No seeding progress was recorded, so how far it got isn't known.".to_string()
+        } else {
+            format!(
+                "By the last progress recorded in `seed-progress.csv`, {} layers were seeded on \
+                 {} of the {wanted} projects, and {} projects were complete.",
+                progress["layers"].as_u64().unwrap_or(0),
+                progress["projectsStarted"].as_u64().unwrap_or(0),
+                progress["projectsComplete"].as_u64().unwrap_or(0)
+            )
+        };
         let _ = writeln!(
             md,
             "- **Dataset:** seeding {wanted} projects of {} layers each ({} in all) through MCP \
-             didn't finish{ran_for}. {} layers were seeded on {} of the {wanted} projects, and {} \
-             projects were complete.",
+             didn't finish{ran_for}. {got}",
             profile.nodes_per_project,
             wanted * profile.nodes_per_project,
-            progress["layers"].as_u64().unwrap_or(0),
-            progress["projectsStarted"].as_u64().unwrap_or(0),
-            progress["projectsComplete"].as_u64().unwrap_or(0)
         );
     }
     let _ = writeln!(
@@ -676,7 +702,7 @@ pub fn render(
             || {
                 format!(
                     "{} clients planned{}",
-                    profile.peak_writers(),
+                    profile.planned_clients(),
                     if seeding_only { ", none started" } else { "" }
                 )
             },
@@ -730,8 +756,13 @@ pub fn render(
                 )
             } else {
                 format!(
-                    "The trace saved no results: the server stopped {when}. The integrity check \
-                     below still compares what the clients had acknowledged."
+                    "The trace saved no results: the server stopped {when}.{}",
+                    if integrity.is_empty() {
+                        ""
+                    } else {
+                        " The integrity check below still compares what the clients had \
+                         acknowledged."
+                    }
                 )
             }
         );
@@ -968,6 +999,10 @@ pub fn render(
         "writes": trace["writes"],
         "byKind": trace["byKind"],
         "peakRssMib": if measured.samples == 0 { Value::Null } else { json!(mib(measured.max_rss)) },
+        // Set only when the trace saved nothing: how far seeding got, and the
+        // peak over the whole time the trace ran, seeding included.
+        "seedProgress": if seeding_only { dataset["progress"].clone() } else { Value::Null },
+        "runWindowPeakRssMib": if seeding.samples == 0 { Value::Null } else { json!(mib(seeding.max_rss)) },
         "integrityPassed": integrity_passed,
         "integrity": integrity,
         "serverStopped": died,
@@ -1072,7 +1107,12 @@ mod tests {
             )),
             "{md}"
         );
-        assert!(md.contains("15000 layers were seeded on 2 of the"), "{md}");
+        assert!(
+            md.contains(
+                "progress recorded in `seed-progress.csv`, 15000 layers were seeded on 2 of the"
+            ),
+            "{md}"
+        );
         assert!(md.contains("clients planned, none started"), "{md}");
         assert!(md.contains("write timeout 10000 ms"), "{md}");
         assert!(md.contains("No client wrote anything"), "{md}");
@@ -1080,6 +1120,10 @@ mod tests {
         assert!(!md.contains("null"), "{md}");
         assert!(!md.contains("()"), "{md}");
         assert_eq!(summary["integrityPassed"], false);
+        assert_eq!(summary["seedProgress"]["layers"], 15000);
+        assert_eq!(summary["seedProgress"]["projectsStarted"], 2);
+        assert_eq!(summary["runWindowPeakRssMib"], 1079.0);
+        assert!(summary["peakRssMib"].is_null());
         let oom = summary["targets"]
             .as_array()
             .unwrap()
@@ -1092,6 +1136,30 @@ mod tests {
             })
             .unwrap();
         assert_eq!(oom["outcome"], "missed", "{oom}");
+    }
+
+    #[test]
+    fn trace_seed_progress_reads_only_whole_lines() {
+        assert!(seed_progress("", 100).is_null());
+        assert!(seed_progress("5000,0,50", 100).is_null());
+        let progress = seed_progress("5000,0,50\n6000,1,7,9\n7000,0,100\n8000,1,4", 100);
+        assert_eq!(progress["layers"], 100);
+        assert_eq!(progress["projectsStarted"], 1);
+        assert_eq!(progress["projectsComplete"], 1);
+    }
+
+    #[test]
+    fn trace_summary_says_when_no_seeding_progress_was_recorded() {
+        let profile = Profile::parse(include_str!(
+            "../../../../perf/load/profiles/small-server.toml"
+        ))
+        .unwrap();
+        let info = parse_info("server_exit_code=137\nserver_died=during seeding\n");
+        let dataset = json!({ "progress": seed_progress("", 100_000) });
+        let (md, summary) = render(&profile, &Value::Null, &dataset, &info, &[], &[], &[]);
+        assert!(md.contains("No seeding progress was recorded"), "{md}");
+        assert!(!md.contains("0 layers were seeded"), "{md}");
+        assert!(summary["seedProgress"].is_null());
     }
 
     #[test]

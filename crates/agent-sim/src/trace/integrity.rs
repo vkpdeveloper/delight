@@ -75,7 +75,7 @@ pub struct ExpectedNode {
 pub fn expected_nodes(acks: &[Ack]) -> BTreeMap<String, ExpectedNode> {
     let mut writes: Vec<&Ack> = acks
         .iter()
-        .filter(|ack| !ack.is_checkpoint() && !ack.artboards.is_empty())
+        .filter(|ack| ack.is_write() && !ack.artboards.is_empty())
         .collect();
     writes.sort_by_key(sort_key);
     let mut nodes: BTreeMap<String, ExpectedNode> = BTreeMap::new();
@@ -137,7 +137,7 @@ pub struct ExpectedOrder {
 pub fn expected_orders(acks: &[Ack]) -> BTreeMap<String, ExpectedOrder> {
     let mut writes: Vec<&Ack> = acks
         .iter()
-        .filter(|ack| !ack.is_checkpoint() && !ack.artboards.is_empty() && ack.order.is_some())
+        .filter(|ack| ack.is_write() && !ack.artboards.is_empty() && ack.order.is_some())
         .collect();
     writes.sort_by_key(sort_key);
     let mut orders: BTreeMap<String, ExpectedOrder> = BTreeMap::new();
@@ -159,6 +159,20 @@ pub fn expected_orders(acks: &[Ack]) -> BTreeMap<String, ExpectedOrder> {
                 operation_id: ack.operation_id.clone(),
             },
         );
+    }
+    // A writer that lost track of its frame's order says so in a note, which
+    // holds whatever was acknowledged before or after it.
+    for ack in acks.iter().filter(|ack| ack.is_order_note()) {
+        if let Some(order) = &ack.order {
+            orders.insert(
+                order.parent.clone(),
+                ExpectedOrder {
+                    artboard: order.artboard.clone(),
+                    children: None,
+                    operation_id: ack.operation_id.clone(),
+                },
+            );
+        }
     }
     orders
 }
@@ -252,7 +266,7 @@ pub fn check(label: &str, acks: &[Ack], stored: &StoredState) -> IntegrityReport
         conflicts: 0,
         problems: Vec::new(),
     };
-    let writes: Vec<&Ack> = acks.iter().filter(|ack| !ack.is_checkpoint()).collect();
+    let writes: Vec<&Ack> = acks.iter().filter(|ack| ack.is_write()).collect();
     let checkpoints: Vec<&Ack> = acks.iter().filter(|ack| ack.is_checkpoint()).collect();
 
     // Receipts: each acknowledged write is stored, with the same outcome.
@@ -500,6 +514,9 @@ pub(crate) fn consistent_state(acks: &[Ack]) -> StoredState {
     let mut receipts = HashMap::new();
     let mut checkpoints = HashSet::new();
     for ack in acks {
+        if ack.is_order_note() {
+            continue;
+        }
         if ack.is_checkpoint() {
             if let Some(id) = &ack.checkpoint_id {
                 checkpoints.insert(id.clone());
@@ -826,6 +843,27 @@ mod tests {
         stored.nodes.get_mut("n_s3").unwrap().order = "a9999".into();
         let report = check("after run", &acks, &stored);
         assert!(report.passed, "{:?}", report.problems);
+        assert_eq!(report.orders_checked, 0);
+        assert_eq!(report.orders_unknown, 1);
+    }
+
+    #[test]
+    fn trace_integrity_skips_an_order_noted_as_unknown() {
+        // The writer's last write was given up on and may have landed: no
+        // acknowledged write follows, only the note.
+        let mut acks = frame_ledger();
+        let mut note = write("order_f9", "act_a", 0, 0);
+        note.kind = super::super::ledger::ORDER_UNKNOWN.into();
+        note.expected.clear();
+        note.artboards.clear();
+        acks.push(ordered(note, None));
+        let mut stored = consistent_state(&acks);
+        // The note isn't a write: no receipt is needed for it.
+        assert!(!stored.receipts.as_ref().unwrap().contains_key("order_f9"));
+        stored.nodes.get_mut("n_s3").unwrap().order = "a9999".into();
+        let report = check("after run", &acks, &stored);
+        assert!(report.passed, "{:?}", report.problems);
+        assert_eq!(report.acknowledged_writes, 6);
         assert_eq!(report.orders_checked, 0);
         assert_eq!(report.orders_unknown, 1);
     }

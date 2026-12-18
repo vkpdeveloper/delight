@@ -10,7 +10,7 @@
 
 use super::{
     conn::{self, Answer, Server},
-    ledger::{Ack, ChildOrder, LedgerWriter, NodeChange, NodeTouch},
+    ledger::{Ack, ChildOrder, LedgerWriter, NodeChange, NodeTouch, ORDER_UNKNOWN},
     mix::{self, Holdings, OpKind},
     probe::BurstLog,
     profile::Cadence,
@@ -315,6 +315,36 @@ impl Writer {
         }
     }
 
+    /// Notes in the ledger that the frame's children can no longer be
+    /// predicted: a write may have landed unseen and the writer gave up on
+    /// it, so no later acknowledged write is needed to record the loss.
+    fn lose_order(&mut self) -> Result<()> {
+        if !self.order_known {
+            return Ok(());
+        }
+        self.order_known = false;
+        let operation_id = format!(
+            "order_{}w{:03}c{:07}",
+            self.shared.tag, self.plan.index, self.counter
+        );
+        self.shared.ledger.append(&Ack {
+            project: self.plan.project.clone(),
+            operation_id,
+            actor_id: self.actor_id.clone(),
+            kind: ORDER_UNKNOWN.into(),
+            generation: self.generation,
+            expected: BTreeMap::new(),
+            artboards: BTreeMap::new(),
+            changes: Vec::new(),
+            touched: Vec::new(),
+            removed: Vec::new(),
+            checkpoint_id: None,
+            replayed: false,
+            order: Some(self.child_order()),
+        })?;
+        Ok(())
+    }
+
     fn holdings(&self) -> Holdings {
         Holdings {
             live_nodes: self.subtrees.iter().map(Subtree::size).sum(),
@@ -611,7 +641,9 @@ impl Writer {
                     &mut self.report,
                     format!("{} gave up after {MAX_TRIES} tries", pending.kind),
                 );
-                self.order_known &= !unsure;
+                if unsure {
+                    self.lose_order()?;
+                }
                 return Ok(false);
             }
             let args = match replaying {
@@ -719,7 +751,9 @@ impl Writer {
                             &mut self.report,
                             format!("{}: {}", pending.kind, conn::describe(&error)),
                         );
-                        self.order_known &= !unsure;
+                        if unsure {
+                            self.lose_order()?;
+                        }
                         return Ok(false);
                     }
                 }
@@ -750,7 +784,9 @@ impl Writer {
                         &mut self.report,
                         format!("{}: {}", pending.kind, conn::describe(&error)),
                     );
-                    self.order_known &= !unsure;
+                    if unsure {
+                        self.lose_order()?;
+                    }
                     return Ok(false);
                 }
                 Answer::TimedOut => {
@@ -771,7 +807,10 @@ impl Writer {
                     let expired = session_expired(&message);
                     self.report.counters.last_failure = Some(message);
                     if expired {
-                        self.reconnect().await?;
+                        if let Err(err) = self.reconnect().await {
+                            self.lose_order()?;
+                            return Err(err);
+                        }
                     } else {
                         tokio::time::sleep(Duration::from_millis(500)).await;
                     }

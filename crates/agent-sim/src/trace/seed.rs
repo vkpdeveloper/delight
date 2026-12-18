@@ -1,9 +1,9 @@
 //! Seeding: one project per profile slot, each filled with the profile's
 //! layer count before the trace starts. Every project is seeded through
 //! MCP like an agent would build it, in parallel, and the result is written
-//! to `dataset.json`. Progress goes to `seed-progress.csv` as each artboard
-//! is filled, so a run whose server stops during seeding can say how far it
-//! got.
+//! to `dataset.json`. Progress goes to `seed-progress.csv` after each
+//! acknowledged seeding write, so a run whose server stops during seeding
+//! can say how far it got.
 //!
 //! Each artboard holds one seed frame with groups of 50 layers: a group
 //! frame, one linked Button instance and 48 text layers.
@@ -26,32 +26,52 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-/// Where seeding reports each filled artboard: one line of `unix_ms,
-/// project index, layers seeded in that project so far`.
-#[derive(Clone, Default)]
-struct Progress(Option<Arc<Mutex<File>>>);
+/// Where seeding reports each acknowledged seeding write: one line of
+/// `unix_ms,project index,layers seeded in that project so far`.
+#[derive(Clone)]
+struct Progress(Arc<Mutex<Option<File>>>);
 
 impl Progress {
-    fn create(path: Option<&Path>) -> Result<Self> {
-        let Some(path) = path else {
-            return Ok(Self(None));
-        };
-        let file = File::create(path)
-            .map_err(|err| SimError(format!("Couldn't create {}: {err}.", path.display())))?;
-        Ok(Self(Some(Arc::new(Mutex::new(file)))))
+    /// Best effort: without the file, seeding still runs and the summary
+    /// says progress wasn't recorded.
+    fn create(path: Option<&Path>) -> Self {
+        let file = path.and_then(|path| match File::create(path) {
+            Ok(file) => Some(file),
+            Err(err) => {
+                eprintln!(
+                    "Not recording seeding progress: couldn't create {}: {err}.",
+                    path.display()
+                );
+                None
+            }
+        });
+        Self(Arc::new(Mutex::new(file)))
     }
 
-    /// Best effort: losing a progress line only makes the report vaguer.
+    /// Writes one whole line at once. If a write fails, recording stops, so
+    /// a partial line is never followed by another.
     fn record(&self, project: usize, layers: usize) {
-        let Some(file) = &self.0 else {
-            return;
-        };
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_millis());
-        let mut file = file.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = writeln!(file, "{now},{project},{layers}");
+        let line = format!("{now},{project},{layers}\n");
+        let mut file = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(out) = file.as_mut()
+            && out.write_all(line.as_bytes()).is_err()
+        {
+            *file = None;
+        }
     }
+}
+
+/// Layers one seeding write adds: every op's `nodes`.
+fn layers_in(ops: &Value) -> usize {
+    ops.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|op| op["nodes"].as_array())
+        .map(Vec::len)
+        .sum()
 }
 
 const BATCH_NODES: usize = 1000;
@@ -82,7 +102,7 @@ pub async fn seed(
     progress: Option<&Path>,
 ) -> Result<Dataset> {
     let started = Instant::now();
-    let progress = Progress::create(progress)?;
+    let progress = Progress::create(progress);
     let mut tasks = Vec::new();
     for index in 0..profile.projects() {
         let server = server.clone();
@@ -407,13 +427,16 @@ async fn seed_project(
             layers_on(profile.nodes_per_project, artboards.len(), a),
             &button,
         );
+        let before = nodes;
         nodes += layers.len();
         instances += layers.iter().filter(|l| l["kind"] == "instance").count();
         let mut revisions = (
             generation,
             placed["artboards"][artboard.as_str()].as_u64().unwrap_or(0),
         );
+        let mut done = before;
         for (b, ops) in batches(artboard, layers).into_iter().enumerate() {
+            let added = layers_in(&ops);
             let operation_id = format!("op_loadseed{index:03}a{a:03}b{b:03}{tag}");
             write(
                 &mut client,
@@ -425,8 +448,9 @@ async fn seed_project(
             )
             .await?;
             seed_writes += 1;
+            done += added;
+            progress.record(index, done);
         }
-        progress.record(index, nodes);
     }
     eprintln!(
         "Seeded {project} ({file_name}): {nodes} layers on {} artboards in {:.1} s",
@@ -492,8 +516,31 @@ mod tests {
             seen += in_write;
         }
         assert_eq!(seen, 5000);
+        assert_eq!(writes.iter().map(layers_in).sum::<usize>(), 5000);
         // The seed root goes first, straight into the artboard.
         assert!(writes[0][0]["parent"].get("nodeId").is_none());
         assert!(delight_protocol::ArtboardId::parse(&artboard_id(0, 1, "1a2b3c")).is_ok());
+    }
+
+    #[test]
+    fn trace_seed_progress_writes_whole_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("seed-progress.csv");
+        let progress = Progress::create(Some(path.as_path()));
+        progress.record(0, 1000);
+        progress.record(1, 2000);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.split_inclusive('\n').collect();
+        assert_eq!(lines.len(), 2);
+        assert!(
+            lines
+                .iter()
+                .all(|l| l.ends_with('\n') && l.split(',').count() == 3)
+        );
+        assert!(lines[1].ends_with(",1,2000\n"));
+
+        // A path that can't be created only turns recording off.
+        let progress = Progress::create(Some(dir.path()));
+        progress.record(0, 1000);
     }
 }

@@ -45,9 +45,10 @@ target as "met in the short check" or "missed in the short check". The
    the ledger (`acks.jsonl`) against the project files: each receipt, each
    layer's properties, its last writer and revision, the order of each
    client's sections in its frame, and each checkpoint. A client that gave
-   up on a write after a timeout can't tell whether it landed, so its
-   frame's order is reported as not compared from then on. Then it restarts the server, checks again through MCP, stops it and checks
-   the files once more.
+   up on a write after a timeout or a broken connection can't tell whether
+   it landed, so it notes that in the ledger and its frame's order is
+   reported as not compared from then on. Then it restarts the server,
+   checks again through MCP, stops it and checks the files once more.
 7. Writes `summary.md` and `summary.json`.
 
 If the server stops during the trace, for example when the container is
@@ -73,8 +74,8 @@ the server through MCP.
 | `summary.md`, `summary.json` | The result: hardware, dataset, configuration, git SHA, targets, latency by operation type, clients, live updates, memory, queue, history and integrity. |
 | `trace.json`                 | Everything the trace measured.                                                                                                                          |
 | `dataset.json`               | The seeded projects.                                                                                                                                    |
-| `seed-progress.csv`          | `unix_ms,project,layers` each time seeding fills an artboard, so a run cut short during seeding shows how far it got.                                   |
-| `acks.jsonl`                 | Every acknowledged write and checkpoint, with what the store must hold.                                                                                 |
+| `seed-progress.csv`          | `unix_ms,project,layers` after each seeding write, so a run cut short during seeding shows how far it got.                                              |
+| `acks.jsonl`                 | Every acknowledged write and checkpoint, with what the store must hold, and a note when a client lost track of its frame's child order.                 |
 | `integrity-*.json`           | One report per integrity check.                                                                                                                         |
 | `store-*.json`               | Project file sizes, checkpoints and open times.                                                                                                         |
 | `samples.csv`                | `epoch_ms,rss_bytes,cpu_pct` every 5 s.                                                                                                                 |
