@@ -3,14 +3,17 @@
 // the life of the editor, so this fills that object in place and reports
 // whether anything the shell shows actually changed.
 
-import type { Activity, PresenceState } from "@delight/protocol";
+import type { Activity, Node, NodeId, PresenceState } from "@delight/protocol";
 import type {
   AgentState,
   ArtboardSummary,
   Collaborator,
   ComponentSummary,
+  LayerNode,
+  NodeKind,
   ShellData,
 } from "@/data/model";
+import { compareOrder } from "@/features/layers/tree";
 import type { LiveSession } from "./session";
 
 export function emptyShellData(projectId: string): ShellData {
@@ -75,6 +78,67 @@ function collaborator(state: PresenceState): Collaborator {
   };
 }
 
+const LAYER_KINDS: Record<Node["kind"], NodeKind> = {
+  frame: "frame",
+  group: "group",
+  text: "text",
+  shape: "rectangle",
+  image: "image",
+  instance: "instance",
+};
+
+/**
+ * The layer tree of one artboard this editor has loaded, in sibling order.
+ * Built only when something reads it, such as a search in the command
+ * menu, so a patch never pays for it.
+ */
+export function layersOf(
+  nodes: ReadonlyMap<NodeId, Node> | undefined,
+): LayerNode[] {
+  if (!nodes) return [];
+  const byParent = new Map<string, Node[]>();
+  for (const node of nodes.values()) {
+    // A node whose parent is not loaded here sits at the artboard root,
+    // as in the layers panel, so search still finds it.
+    const key =
+      node.parentId !== undefined && nodes.has(node.parentId)
+        ? node.parentId
+        : "";
+    const siblings = byParent.get(key);
+    if (siblings) siblings.push(node);
+    else byParent.set(key, [node]);
+  }
+  const build = (parentId: string): LayerNode[] =>
+    (byParent.get(parentId) ?? []).sort(compareOrder).map((node) => {
+      const children = build(node.id);
+      return {
+        id: node.id,
+        name: node.name,
+        kind: LAYER_KINDS[node.kind],
+        hidden: node.visible === false || undefined,
+        locked: node.locked || undefined,
+        componentId: node.instance?.componentId,
+        children: children.length > 0 ? children : undefined,
+      };
+    });
+  return build("");
+}
+
+/** One layer tree per nodes map, since a view keeps its maps until it changes. */
+const layerTrees = new WeakMap<ReadonlyMap<NodeId, Node>, LayerNode[]>();
+
+function cachedLayersOf(
+  nodes: ReadonlyMap<NodeId, Node> | undefined,
+): LayerNode[] {
+  if (!nodes) return [];
+  let tree = layerTrees.get(nodes);
+  if (!tree) {
+    tree = layersOf(nodes);
+    layerTrees.set(nodes, tree);
+  }
+  return tree;
+}
+
 /**
  * Fills `data` from the session. Returns a key that changes only when
  * something the shell draws changed, so the app redraws the shell rarely.
@@ -102,6 +166,11 @@ export function fillShellData(data: ShellData, session: LiveSession): string {
         width: artboard.width,
         height: artboard.height,
         locked: artboard.locked || undefined,
+        // The current layers each time it is read, so the command menu
+        // finds every layer of the loaded artboards.
+        get children() {
+          return cachedLayersOf(session.view().nodes.get(artboard.id));
+        },
       }),
     ),
   }));
