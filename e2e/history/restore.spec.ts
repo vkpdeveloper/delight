@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { canvasNode, editorPath } from "../support/editor";
 import { DelightServer } from "../support/server";
 import {
+  agentField,
   billing,
   CLAUDE_CODE,
   CODEX,
@@ -43,6 +44,7 @@ test("restore with agents connected, then recover one artboard", async ({
     );
     const newer = (await claude.agent.call("context", {
       projectId,
+      agent: agentField(CLAUDE_CODE),
     })) as unknown as {
       project: { generation: number };
     };
@@ -136,6 +138,7 @@ test("restore with agents connected, then recover one artboard", async ({
     await expect(recover).toHaveCount(0);
     const after = (await codex.agent.call("context", {
       projectId,
+      agent: agentField(CODEX),
     })) as unknown as {
       pages: { artboards: { name: string }[] }[];
     };

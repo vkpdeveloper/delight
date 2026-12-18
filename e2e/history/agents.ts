@@ -34,6 +34,16 @@ export const CLAUDE_CODE = {
   clientKind: "claudeCode",
 } as const;
 
+/** The `agent` field that declares `who` to the `context` tool. */
+export function agentField(who: typeof CODEX | typeof CLAUDE_CODE): Json {
+  return {
+    model: who.model,
+    reasoningEffort: who.reasoningEffort,
+    displayName: who.name,
+    clientKind: who.clientKind,
+  };
+}
+
 /** Pairs an agent and declares it as `who` on the first project. */
 export async function declare(
   server: DelightServer,
@@ -43,12 +53,7 @@ export async function declare(
   const projectId = await agent.firstProjectId();
   const context = (await agent.call("context", {
     projectId,
-    agent: {
-      model: who.model,
-      reasoningEffort: who.reasoningEffort,
-      displayName: who.name,
-      clientKind: who.clientKind,
-    },
+    agent: agentField(who),
   })) as unknown as ProjectContext;
   return { agent, name: who.name, context, projectId };
 }
