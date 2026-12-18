@@ -185,6 +185,11 @@ wait_healthy() {
 }
 
 start_server() {
+  # A server already on the port would answer /health for us, so the run
+  # would seed and measure a server this script didn't start.
+  if curl -s -o /dev/null --max-time 2 "$URL/health" 2>/dev/null; then
+    die "something already answers on $URL; stop it or pick another --port"
+  fi
   if [[ "$MODE" == container ]]; then
     if [[ "$1" == first ]]; then
       mkdir -p "$DATA/projects" "$DATA/state"
@@ -204,6 +209,10 @@ start_server() {
     SERVER_PID=$!
   fi
   wait_healthy
+  if [[ "$MODE" == binary ]] && ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    tail -n 40 "$RUN_DIR/server.log" >&2 || true
+    die "the server this script started exited; another process may own port $PORT"
+  fi
 }
 
 stop_server() {
