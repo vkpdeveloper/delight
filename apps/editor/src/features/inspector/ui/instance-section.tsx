@@ -371,7 +371,7 @@ export function InstanceSection({
   const actions =
     onLocateDefinition === undefined ? null : (
       <InlineButton
-        label={`Locate the ${definition.name} definition`}
+        label={`Locate definition of ${definition.name}`}
         onClick={() => onLocateDefinition(definition.id)}
       >
         Locate definition

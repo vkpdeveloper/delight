@@ -41,7 +41,7 @@ function openCollection(name: string) {
 function openActions(tokenName: string) {
   fireEvent.click(
     screen.getByRole("button", {
-      name: `Details and actions for ${tokenName}`,
+      name: `More details and actions for ${tokenName}`,
     }),
   );
 }

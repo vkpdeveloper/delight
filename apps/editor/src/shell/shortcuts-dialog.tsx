@@ -71,7 +71,12 @@ export function ShortcutsDialog() {
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <Kbd className="ml-auto">Esc</Kbd>
         </div>
-        <div className="scrollbar-quiet grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto p-4 sm:grid-cols-2">
+        <section
+          aria-label="All shortcuts"
+          className="scrollbar-quiet grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-2"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls and has no controls of its own, so it takes focus for keyboard scrolling (WCAG 2.1.1).
+          tabIndex={0}
+        >
           {sections().map((section) => (
             <section
               key={section.title}
@@ -100,7 +105,7 @@ export function ShortcutsDialog() {
               </dl>
             </section>
           ))}
-        </div>
+        </section>
       </DialogContent>
     </Dialog>
   );
