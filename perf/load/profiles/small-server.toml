@@ -1,0 +1,40 @@
+# Run A (plan section 6): the small server. A 1 GB RAM, 1 vCPU host with
+# 100,000 stored nodes per project. The first half of the measured time has
+# 6 projects with one active external agent each, the second half has 6
+# writers on one project. The full run is 10 minutes of warmup and 480
+# measured minutes; anything shorter is a short check, not a performance gate.
+
+name = "small-server"
+description = "1 GB RAM, 1 vCPU, local disk; 6 projects with one agent each, then 6 writers on one project"
+full_warmup_minutes = 10.0
+full_minutes = 480.0
+nodes_per_project = 100000
+artboards_per_project = 20
+writer_target_nodes = 300
+seed = 1
+
+[trace]
+write_every_secs = 2.0
+context_every_secs = 10.0
+checkpoint_every_secs = 600.0
+burst_every_secs = 60.0
+
+[targets]
+write_p95_ms = 100.0
+rss_mib = 512.0
+commit_to_paint_p95_ms = 100.0
+queue_drain_secs = 10.0
+
+[[phases]]
+name = "6 projects, one agent each"
+share = 0.5
+projects = 6
+writers_per_project = 1
+writers_per_artboard = 1
+
+[[phases]]
+name = "6 writers on one project"
+share = 0.5
+projects = 1
+writers_per_project = 6
+writers_per_artboard = 2

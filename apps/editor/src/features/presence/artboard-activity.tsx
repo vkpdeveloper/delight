@@ -1,6 +1,6 @@
 // Activity tags on artboards: one pill per agent working on an artboard,
 // just above its top-right corner, for example "Amber Falcon [Codex mark]
-// · writing", read as "Amber Falcon (Codex) · writing", with a softly
+// · writing", read as "Amber Falcon, Codex · writing", with a softly
 // breathing dot while it works.
 
 import type { Activity, Actor, ActorId, PageId } from "@delight/protocol";

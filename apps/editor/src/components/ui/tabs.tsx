@@ -60,7 +60,7 @@ export function TabsPanel({
   return (
     <BaseTabs.Panel
       className={cn(
-        "min-h-0 flex-1 outline-none data-hidden:hidden",
+        "min-h-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-hidden:hidden",
         className,
       )}
       {...props}

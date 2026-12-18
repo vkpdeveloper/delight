@@ -10,3 +10,4 @@ coverage/
 .DS_Store
 test-results/
 playwright-report/
+perf-results/
