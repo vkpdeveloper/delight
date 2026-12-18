@@ -53,6 +53,7 @@ export { browserScheduler } from "./scheduler";
 export {
   type AgentWriteSequencer,
   sequenceAgentWrite,
+  WRITE_APPLY_DEADLINE_MS,
   WRITE_ARRIVAL_DELAY_MS,
 } from "./sequence";
 export {
@@ -62,6 +63,7 @@ export {
   sameCursorTarget,
 } from "./store";
 export type {
+  ArrivalGate,
   Box,
   CanvasTransform,
   FrameScheduler,

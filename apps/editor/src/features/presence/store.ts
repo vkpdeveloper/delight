@@ -11,14 +11,22 @@ import type {
 } from "@delight/protocol";
 import { durations } from "./motion";
 import { browserScheduler } from "./scheduler";
-import { sequenceAgentWrite } from "./sequence";
-import type { FrameScheduler, PresenceEntry, PresenceStore } from "./types";
+import { sequenceAgentWrite, WRITE_APPLY_DEADLINE_MS } from "./sequence";
+import type {
+  ArrivalGate,
+  FrameScheduler,
+  PresenceEntry,
+  PresenceStore,
+} from "./types";
 
 export interface PresenceStoreOptions {
   scheduler?: FrameScheduler;
   /** How long a removed actor's cursor fades before it is dropped. */
   leaveMs?: number;
-  /** The longest an agent's patch waits for its cursor. */
+  /**
+   * The longest an agent's patch waits for its cursor. Defaults to 44 ms, so
+   * the change is on screen within 80 ms of the patch arriving.
+   */
   writeDelayMs?: number;
 }
 
@@ -34,11 +42,18 @@ export interface PresenceStoreController extends PresenceStore {
    */
   applyServerMessage(message: ServerMessage): boolean;
   /**
-   * Runs `apply` for `patch` when its agent's cursor has landed, or 80 ms
-   * after this call, whichever is first. Patches without a moving agent
-   * cursor apply at once; order is always kept.
+   * Runs `apply` for `patch` when its agent's cursor has landed, or 44 ms
+   * after this call, whichever is first, so the change shows within 80 ms.
+   * Patches without a moving agent cursor apply at once; order is always
+   * kept.
    */
   receivePatch(patch: Patch, apply: () => void): void;
+  /**
+   * Connects the canvas so a write that adds the node an agent's cursor is
+   * heading for is laid out at once and shown when the cursor lands. Pass
+   * null to disconnect.
+   */
+  setArrivalGate(gate: ArrivalGate | null): void;
   dispose(): void;
 }
 
@@ -67,11 +82,63 @@ export function createPresenceStore(
   const entries = new Map<ActorId, PresenceEntry>();
   const leaveTimers = new Map<ActorId, number>();
   const listeners = new Set<() => void>();
-  const sequencer = sequenceAgentWrite({
-    scheduler,
-    delayMs: options.writeDelayMs,
-  });
+  const writeDelayMs = options.writeDelayMs ?? WRITE_APPLY_DEADLINE_MS;
+  const sequencer = sequenceAgentWrite({ scheduler, delayMs: writeDelayMs });
+  const gateReleases = new Map<ActorId, Array<() => void>>();
+  let gate: ArrivalGate | null = null;
   let snapshot: readonly PresenceEntry[] = [];
+
+  function releaseGate(actorId: ActorId): void {
+    const releases = gateReleases.get(actorId);
+    if (releases === undefined) {
+      return;
+    }
+    gateReleases.delete(actorId);
+    for (const release of releases) {
+      release();
+    }
+  }
+
+  function releaseAllGates(): void {
+    for (const actorId of Array.from(gateReleases.keys())) {
+      releaseGate(actorId);
+    }
+  }
+
+  function landed(actorId: ActorId): void {
+    releaseGate(actorId);
+    sequencer.landed(actorId);
+  }
+
+  /**
+   * Applies an agent's write at once, hidden, when it adds the node the
+   * agent's cursor is heading for, so the cursor can glide to it. Returns
+   * false when the usual hold applies instead.
+   */
+  function applyThroughGate(patch: Patch, apply: () => void): boolean {
+    const actorId = patch.actorId;
+    if (gate === null || actorId === undefined) {
+      return false;
+    }
+    const cursor = entries.get(actorId)?.state.cursor;
+    if (
+      cursor?.kind !== "node" ||
+      !sequencer.isTravelling(actorId) ||
+      !sequencer.idle() ||
+      gate.isDrawn(cursor.artboardId, cursor.nodeId)
+    ) {
+      return false;
+    }
+    const release = gate.hold(actorId, writeDelayMs);
+    const releases = gateReleases.get(actorId);
+    if (releases === undefined) {
+      gateReleases.set(actorId, [release]);
+    } else {
+      releases.push(release);
+    }
+    apply();
+    return true;
+  }
 
   function emit(): void {
     snapshot = Array.from(entries.values());
@@ -111,7 +178,7 @@ export function createPresenceStore(
       return;
     }
     // A cursor that is going away will not land; let its writes through.
-    sequencer.landed(actorId);
+    landed(actorId);
     if (leaveMs <= 0) {
       entries.delete(actorId);
       emit();
@@ -137,8 +204,9 @@ export function createPresenceStore(
       cancelLeave(actorId);
     }
     for (const actorId of entries.keys()) {
-      sequencer.landed(actorId);
+      landed(actorId);
     }
+    releaseAllGates();
     entries.clear();
     for (const state of states) {
       entries.set(state.actor.id, { state, leaving: false });
@@ -155,9 +223,7 @@ export function createPresenceStore(
     },
     getEntries: () => snapshot,
     get: (actorId) => entries.get(actorId),
-    cursorLanded(actorId) {
-      sequencer.landed(actorId);
-    },
+    cursorLanded: landed,
     upsert,
     remove,
     reset,
@@ -180,9 +246,17 @@ export function createPresenceStore(
       }
     },
     receivePatch(patch, apply) {
-      sequencer.patch(patch.actorId, apply);
+      if (!applyThroughGate(patch, apply)) {
+        sequencer.patch(patch.actorId, apply);
+      }
+    },
+    setArrivalGate(next) {
+      releaseAllGates();
+      gate = next;
     },
     dispose() {
+      releaseAllGates();
+      gate = null;
       for (const actorId of Array.from(leaveTimers.keys())) {
         cancelLeave(actorId);
       }

@@ -112,4 +112,64 @@ describe("createPresenceStore", () => {
     store.remove(amberFalcon.id);
     expect(apply).toHaveBeenCalledTimes(1);
   });
+
+  test("a write that adds the cursor's node is laid out at once, hidden until the cursor lands", () => {
+    const scheduler = createManualScheduler();
+    const store = createPresenceStore({ scheduler });
+    const release = vi.fn();
+    const hold = vi.fn(() => release);
+    store.setArrivalGate({ isDrawn: () => false, hold });
+    store.upsert(
+      presenceOf(amberFalcon, {
+        cursor: nodeCursor("n_card00000001"),
+        activity: "writing",
+      }),
+    );
+    const apply = vi.fn();
+    store.receivePatch(patchFrom(amberFalcon.id), apply);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(hold).toHaveBeenCalledWith(amberFalcon.id, 44);
+    expect(release).not.toHaveBeenCalled();
+    store.cursorLanded(amberFalcon.id);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  test("a write to a node already drawn still waits for the cursor", () => {
+    const scheduler = createManualScheduler();
+    const store = createPresenceStore({ scheduler });
+    const hold = vi.fn(() => () => undefined);
+    store.setArrivalGate({ isDrawn: () => true, hold });
+    store.upsert(
+      presenceOf(amberFalcon, { cursor: nodeCursor("n_footer000001") }),
+    );
+    const apply = vi.fn();
+    store.receivePatch(patchFrom(amberFalcon.id), apply);
+    expect(hold).not.toHaveBeenCalled();
+    expect(apply).not.toHaveBeenCalled();
+    // Applied by 44 ms, so the first frame showing it is within 80 ms.
+    scheduler.advance(44);
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  test("the gate never lets a write jump ahead of one still held", () => {
+    const scheduler = createManualScheduler();
+    const store = createPresenceStore({ scheduler });
+    const hold = vi.fn(() => () => undefined);
+    let drawn = true;
+    store.setArrivalGate({ isDrawn: () => drawn, hold });
+    store.upsert(
+      presenceOf(cobaltHeron, { cursor: nodeCursor("n_footer000001") }),
+    );
+    const order: string[] = [];
+    store.receivePatch(patchFrom(cobaltHeron.id), () => order.push("heron"));
+    drawn = false;
+    store.upsert(
+      presenceOf(amberFalcon, { cursor: nodeCursor("n_card00000001") }),
+    );
+    store.receivePatch(patchFrom(amberFalcon.id), () => order.push("falcon"));
+    expect(hold).not.toHaveBeenCalled();
+    expect(order).toEqual([]);
+    scheduler.advance(44);
+    expect(order).toEqual(["heron", "falcon"]);
+  });
 });

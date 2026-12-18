@@ -1,0 +1,58 @@
+# Six agents building Billing at once, for the agents-at-work specs: each
+# adds a linked Button to the Billing column, then keeps relabelling it.
+# `six-agents.spec.ts` runs it against its own server with --url.
+
+name = "six agents on Billing"
+note = "Motion check for the editor, not a load test."
+project = "prj_atom0000001"
+duration_secs = 40
+pause_ms = 250
+
+[[agents]]
+client_name = "codex-mcp-client"
+client_version = "0.98.0"
+model = "gpt-6.3-astra"
+reasoning_effort = "high"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "claude-code"
+client_version = "2.3.1"
+model = "claude-sonnet-4-5"
+reasoning_effort = "medium"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "codex-mcp-client"
+client_version = "0.98.0"
+model = "gpt-6.3-astra"
+reasoning_effort = "low"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "claude-code"
+client_version = "2.3.1"
+model = "claude-opus"
+reasoning_effort = "high"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "cursor-vscode"
+client_version = "1.0.0"
+model = "composer-2"
+reasoning_effort = "medium"
+client_kind = "cursor"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "codex-mcp-client"
+client_version = "0.98.0"
+model = "gpt-6.3-astra"
+reasoning_effort = "medium"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"

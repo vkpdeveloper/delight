@@ -27,6 +27,7 @@ export {
   type FrameNote,
   type HitResult,
   type MotionPreference,
+  type UserNavigation,
 } from "./engine";
 export { invertOps } from "./history";
 export { DEFAULT_LOD_CONFIG, type LodConfig } from "./lod";

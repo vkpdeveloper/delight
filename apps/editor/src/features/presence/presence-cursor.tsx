@@ -30,6 +30,11 @@ export interface PresenceCursorProps {
   target: Point;
   /** Changes whenever the cursor's target does. */
   targetKey: string;
+  /**
+   * The cursor waits on the artboard for a node that is not drawn yet.
+   * Reaching that spot is not landing, so the write is not let through.
+   */
+  pending?: boolean;
   transform: CanvasTransform;
   /** Extra downward offset that keeps this label clear of others. */
   labelOffset: number;
@@ -47,6 +52,7 @@ export function PresenceCursor({
   entry,
   target,
   targetKey,
+  pending = false,
   transform,
   labelOffset,
   reducedMotion,
@@ -60,6 +66,8 @@ export function PresenceCursor({
   const rootRef = useRef<HTMLDivElement>(null);
   const positionRef = useRef<Point>(target);
   const transformRef = useRef<CanvasTransform>(transform);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
   const details = useDetailsDisclosure();
 
   const paint = useCallback((position: Point) => {
@@ -86,7 +94,11 @@ export function PresenceCursor({
       scheduler,
       reducedMotion,
       onFrame: paint,
-      onLand: () => onLand(actorId),
+      onLand: () => {
+        if (!pendingRef.current) {
+          onLand(actorId);
+        }
+      },
     },
   );
 
@@ -113,6 +125,7 @@ export function PresenceCursor({
       data-label-offset={labelOffset}
       data-leaving={leaving ? "true" : undefined}
       data-motion={reducedMotion ? "fade" : "travel"}
+      data-pending={pending ? "true" : undefined}
       data-testid={`presence-cursor-${actorId}`}
       ref={rootRef}
       style={{ transitionDuration: `${durations.fast}ms` }}

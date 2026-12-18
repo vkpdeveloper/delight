@@ -146,9 +146,13 @@ export class Interactions {
       handler: (e: HTMLElementEventMap[K]) => void,
       options?: AddEventListenerOptions,
     ) => {
-      target.addEventListener(type, handler as EventListener, options);
+      // Everything these handlers change is the person's own doing.
+      const wrapped = (e: Event) => {
+        this.engine.asUserInput(() => handler(e as HTMLElementEventMap[K]));
+      };
+      target.addEventListener(type, wrapped, options);
       this.removers.push(() =>
-        target.removeEventListener(type, handler as EventListener, options),
+        target.removeEventListener(type, wrapped, options),
       );
     };
     on(root, "pointerdown", this.onPointerDown);

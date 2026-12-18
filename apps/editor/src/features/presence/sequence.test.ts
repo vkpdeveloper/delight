@@ -1,5 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { sequenceAgentWrite, WRITE_ARRIVAL_DELAY_MS } from "./sequence";
+import {
+  sequenceAgentWrite,
+  WRITE_APPLY_DEADLINE_MS,
+  WRITE_ARRIVAL_DELAY_MS,
+  WRITE_PAINT_BUDGET_MS,
+} from "./sequence";
 import { createManualScheduler } from "./testing";
 
 const AGENT = "act_amberfalcon01";
@@ -59,5 +64,23 @@ describe("sequenceAgentWrite", () => {
     expect(order).toEqual([]);
     sequencer.landed(AGENT);
     expect(order).toEqual(["agent", "other"]);
+  });
+
+  test("the editor's deadline leaves two frames to draw inside the 80 ms", () => {
+    expect(WRITE_APPLY_DEADLINE_MS + WRITE_PAINT_BUDGET_MS).toBe(
+      WRITE_ARRIVAL_DELAY_MS,
+    );
+    expect(WRITE_PAINT_BUDGET_MS).toBeGreaterThanOrEqual(2 * (1000 / 60));
+  });
+
+  test("reports idle only when no patch waits", () => {
+    const scheduler = createManualScheduler();
+    const sequencer = sequenceAgentWrite({ scheduler });
+    expect(sequencer.idle()).toBe(true);
+    sequencer.presence(AGENT);
+    sequencer.patch(AGENT, vi.fn());
+    expect(sequencer.idle()).toBe(false);
+    sequencer.landed(AGENT);
+    expect(sequencer.idle()).toBe(true);
   });
 });

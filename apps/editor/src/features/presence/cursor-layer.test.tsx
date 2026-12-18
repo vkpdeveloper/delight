@@ -36,10 +36,17 @@ const REST: Record<string, Point> = {
 };
 
 function setup(
-  options: { reducedMotion?: boolean; transform?: CanvasTransform } = {},
+  options: {
+    reducedMotion?: boolean;
+    transform?: CanvasTransform;
+    writeDelayMs?: number;
+  } = {},
 ) {
   const scheduler = createManualScheduler();
-  const store = createPresenceStore({ scheduler });
+  const store = createPresenceStore({
+    scheduler,
+    writeDelayMs: options.writeDelayMs,
+  });
   const boxes = { ...BOXES };
   const view = render(
     <CursorLayer
@@ -409,5 +416,105 @@ describe("CursorLayer", () => {
     );
     expect(positionOf(amberFalcon.id)).toEqual({ x: 274, y: 204 });
     expect(scheduler.pendingFrames()).toBe(0);
+  });
+
+  test("a cursor waiting on its artboard sets off once the node is drawn, and waiting there is not landing", () => {
+    const { scheduler, store, boxes } = setup({ writeDelayMs: 1000 });
+    act(() => {
+      store.upsert(
+        presenceOf(amberFalcon, { cursor: nodeCursor("n_header000001") }),
+      );
+    });
+    const applied = vi.fn(() => {
+      boxes.n_card00000001 = { x: 800, y: 400, width: 200, height: 120 };
+    });
+    act(() => {
+      store.upsert(
+        presenceOf(amberFalcon, {
+          cursor: nodeCursor("n_card00000001"),
+          activity: "writing",
+        }),
+      );
+      store.receivePatch(
+        {
+          subscriptionId: "sub_artboard0001",
+          seq: 11,
+          generation: 1,
+          revision: 34,
+          actorId: amberFalcon.id,
+          cursor: nodeCursor("n_card00000001"),
+          changes: [],
+        },
+        applied,
+      );
+    });
+    act(() => {
+      scheduler.advance(400);
+    });
+    // Parked on the artboard's corner, but the write still waits.
+    expect(positionOf(amberFalcon.id)).toEqual({ x: 24, y: 24 });
+    expect(cursorOf(amberFalcon.id).dataset.pending).toBe("true");
+    expect(applied).not.toHaveBeenCalled();
+
+    act(() => {
+      scheduler.advance(600);
+    });
+    expect(applied).toHaveBeenCalledTimes(1);
+    // No re-render from outside: the layer notices the node on its own.
+    act(() => {
+      scheduler.advance(400);
+    });
+    expect(positionOf(amberFalcon.id)).toEqual({ x: 812, y: 412 });
+    expect(cursorOf(amberFalcon.id).dataset.pending).toBeUndefined();
+    expect(scheduler.pendingFrames()).toBe(0);
+  });
+
+  test("with the canvas connected, a new node is laid out at once and shown when the cursor lands", () => {
+    const { scheduler, store, boxes } = setup();
+    const release = vi.fn();
+    const hold = vi.fn(() => release);
+    store.setArrivalGate({
+      isDrawn: (_artboardId, nodeId) => boxes[nodeId] !== undefined,
+      hold,
+    });
+    act(() => {
+      store.upsert(
+        presenceOf(amberFalcon, { cursor: nodeCursor("n_header000001") }),
+      );
+    });
+    const applied = vi.fn(() => {
+      boxes.n_card00000001 = { x: 800, y: 400, width: 200, height: 120 };
+    });
+    act(() => {
+      store.upsert(
+        presenceOf(amberFalcon, {
+          cursor: nodeCursor("n_card00000001"),
+          activity: "writing",
+        }),
+      );
+      store.receivePatch(
+        {
+          subscriptionId: "sub_artboard0001",
+          seq: 12,
+          generation: 1,
+          revision: 35,
+          actorId: amberFalcon.id,
+          cursor: nodeCursor("n_card00000001"),
+          changes: [],
+        },
+        applied,
+      );
+    });
+    expect(applied).toHaveBeenCalledTimes(1);
+    expect(hold).toHaveBeenCalledWith(amberFalcon.id, 44);
+    act(() => {
+      scheduler.advance(32);
+    });
+    expect(release).not.toHaveBeenCalled();
+    act(() => {
+      scheduler.advance(400);
+    });
+    expect(positionOf(amberFalcon.id)).toEqual({ x: 812, y: 412 });
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });
