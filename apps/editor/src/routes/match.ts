@@ -1,13 +1,17 @@
 // Which screen an address opens. `/p/<project>` with an optional design
 // link query opens that live project; anything else opens the stand-in
-// editor, which needs no runtime.
+// editor, which needs no runtime. `/render` is the render page.
 
 import { parseDesignLink } from "@delight/protocol";
 
 export type Route =
-  { kind: "project"; projectId: string } | { kind: "stand-in" };
+  | { kind: "project"; projectId: string }
+  | { kind: "render" }
+  | { kind: "stand-in" };
 
 export function matchRoute(pathname: string, search = ""): Route {
+  // The page the runtime's headless browser draws renders in.
+  if (pathname === "/render") return { kind: "render" };
   if (!pathname.startsWith("/p/")) return { kind: "stand-in" };
   const link = parseDesignLink(pathname + search);
   if (link) return { kind: "project", projectId: link.projectId };
