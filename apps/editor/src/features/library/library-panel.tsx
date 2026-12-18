@@ -6,7 +6,13 @@ import {
   motion,
   useReducedMotion,
 } from "motion/react";
-import { type DragEvent, useId, useMemo, useState } from "react";
+import {
+  type DragEvent,
+  type ReactNode,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 import { cn } from "@/lib/utils";
 import { writeComponentDrag } from "./drag";
 import { defaultVariants, instanceInsertOp } from "./insert";
@@ -57,6 +63,7 @@ function LibraryPanelInner({
   onEditComponent,
   onOpenTokens,
   renderPreview,
+  renderThumbnail,
 }: LibraryPanelProps) {
   const reduced = useReducedMotion() ?? false;
   const [query, setQuery] = useState("");
@@ -143,6 +150,7 @@ function LibraryPanelInner({
                       : undefined
                   }
                   renderPreview={renderPreview}
+                  renderThumbnail={renderThumbnail}
                   reduced={reduced}
                 />
               </motion.li>
@@ -165,6 +173,22 @@ function LibraryPanelInner({
   );
 }
 
+/**
+ * The name with a break chance between its words, so a long name such as
+ * `DropdownMenuCheckboxItem` wraps at `Menu` and `Checkbox` instead of being
+ * cut off.
+ */
+function BreakableName({ name }: { name: string }) {
+  const parts: ReactNode[] = [];
+  let offset = 0;
+  for (const word of name.split(/(?<=[a-z0-9])(?=[A-Z])/)) {
+    if (offset > 0) parts.push(<wbr key={`break-${offset}`} />);
+    parts.push(word);
+    offset += word.length;
+  }
+  return <>{parts}</>;
+}
+
 function ComponentRow({
   component,
   open,
@@ -174,6 +198,7 @@ function ComponentRow({
   onLocate,
   onEdit,
   renderPreview,
+  renderThumbnail,
   reduced,
 }: {
   component: ComponentDefinition;
@@ -184,9 +209,11 @@ function ComponentRow({
   onLocate: () => void;
   onEdit?: () => void;
   renderPreview?: LibraryPanelProps["renderPreview"];
+  renderThumbnail?: LibraryPanelProps["renderThumbnail"];
   reduced: boolean;
 }) {
   const bodyId = useId();
+  const metaId = `${bodyId}-meta`;
   const startDrag = (event: DragEvent, variants?: Record<string, string>) => {
     writeComponentDrag(event.dataTransfer, {
       componentId: component.id,
@@ -199,65 +226,109 @@ function ComponentRow({
     state: "rest",
     content: "short",
   };
+  const meta = [
+    component.variants.length > 0
+      ? plural(component.variants.length, "variant")
+      : "",
+    component.protected ? "Protected" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <div
       data-component-id={component.id}
       className="flex flex-col rounded-md hover:bg-accent/60"
     >
-      <div className="flex items-center gap-1 pr-1">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          draggable
-          onDragStart={(event) => startDrag(event)}
-          onClick={onToggle}
-          className="flex h-7 min-w-0 flex-1 cursor-grab items-center gap-1.5 rounded-md px-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
-        >
-          <motion.span
+      <div className="relative flex items-start gap-2 p-1">
+        {renderThumbnail ? (
+          <span
             aria-hidden="true"
-            className="inline-block text-muted-foreground"
-            animate={{ rotate: open ? 90 : 0 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.12 }}
+            data-thumbnail-frame=""
+            className="block h-11 w-16 shrink-0 overflow-hidden rounded-sm border border-border bg-background"
           >
-            ›
-          </motion.span>
-          <span className="truncate font-medium">{component.name}</span>
-          {component.variants.length > 0 ? (
-            <span className="text-2xs text-muted-foreground">
-              {plural(component.variants.length, "variant")}
-            </span>
-          ) : null}
-          {component.protected ? <Badge>Protected</Badge> : null}
-        </button>
-        <Button
-          size="xs"
-          variant="ghost"
-          disabled={!canInsert}
-          aria-label={`Insert ${component.name}`}
-          onClick={() => onInsert()}
-        >
-          Insert
-        </Button>
-        <Button
-          size="xs"
-          variant="ghost"
-          aria-label={`Locate definition of ${component.name}`}
-          onClick={onLocate}
-        >
-          Locate
-        </Button>
-        {onEdit ? (
-          <Button
-            size="xs"
-            variant="ghost"
-            aria-label={`Edit ${component.name}`}
-            onClick={onEdit}
-          >
-            Edit
-          </Button>
+            {renderThumbnail(component, defaultVariants(component))}
+          </span>
         ) : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            aria-describedby={meta ? metaId : undefined}
+            draggable
+            onDragStart={(event) => startDrag(event)}
+            onClick={onToggle}
+            className={cn(
+              "flex min-h-6 min-w-0 cursor-grab items-start gap-1.5 rounded-md px-0.5 text-left text-sm leading-5 active:cursor-grabbing",
+              // The whole row opens the component and drags it.
+              "after:absolute after:inset-0 after:rounded-md",
+              "focus-visible:outline-2 focus-visible:outline-ring",
+            )}
+          >
+            <motion.span
+              aria-hidden="true"
+              className="inline-block text-muted-foreground"
+              animate={{ rotate: open ? 90 : 0 }}
+              transition={reduced ? { duration: 0 } : { duration: 0.12 }}
+            >
+              ›
+            </motion.span>
+            <span
+              data-component-name=""
+              className="min-w-0 font-medium break-words"
+            >
+              <BreakableName name={component.name} />
+            </span>
+          </button>
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 pl-3.5">
+            {meta ? (
+              <>
+                <span id={metaId} className="sr-only">
+                  {meta}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="flex items-center gap-1 text-2xs text-muted-foreground"
+                >
+                  {component.variants.length > 0
+                    ? plural(component.variants.length, "variant")
+                    : null}
+                  {component.protected ? <Badge>Protected</Badge> : null}
+                </span>
+              </>
+            ) : null}
+            <span className="relative z-10 ml-auto flex items-center gap-0.5">
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={!canInsert}
+                aria-label={`Insert ${component.name}`}
+                onClick={() => onInsert()}
+              >
+                Insert
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-label={`Locate definition of ${component.name}`}
+                onClick={onLocate}
+              >
+                Locate
+              </Button>
+              {onEdit ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  aria-label={`Edit ${component.name}`}
+                  onClick={onEdit}
+                >
+                  Edit
+                </Button>
+              ) : null}
+            </span>
+          </div>
+        </div>
       </div>
       <AnimatePresence initial={false}>
         {open ? (
@@ -267,7 +338,7 @@ function ComponentRow({
             className="overflow-hidden"
             {...sectionMotion(reduced)}
           >
-            <div className="flex flex-col gap-2 px-6 pt-1 pb-2">
+            <div className="flex flex-col gap-2 px-2 pt-1 pb-2">
               {component.description ? (
                 <p className="text-xs text-muted-foreground">
                   {component.description}
@@ -288,10 +359,14 @@ function ComponentRow({
                     </span>
                     <ul
                       aria-label={`${component.name} ${axis.name} options`}
-                      className="flex flex-wrap gap-1"
+                      className={
+                        renderThumbnail
+                          ? "grid grid-cols-2 gap-1"
+                          : "flex flex-wrap gap-1"
+                      }
                     >
                       {axis.options.map((option) => (
-                        <li key={option.name}>
+                        <li key={option.name} className="min-w-0">
                           <button
                             type="button"
                             draggable
@@ -304,16 +379,35 @@ function ComponentRow({
                               onInsert({ [axis.name]: option.name })
                             }
                             className={cn(
-                              "h-6 cursor-grab rounded-md bg-muted px-2 font-mono text-2xs text-foreground active:cursor-grabbing",
+                              "cursor-grab rounded-md bg-muted font-mono text-2xs text-foreground active:cursor-grabbing",
                               "hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
+                              renderThumbnail
+                                ? "flex w-full flex-col items-stretch gap-1 p-1 text-left"
+                                : "h-6 px-2",
                             )}
                           >
-                            {option.name}
-                            {option.name === axis.defaultOption ? (
-                              <span className="ml-1 text-muted-foreground">
-                                default
+                            {renderThumbnail ? (
+                              <span
+                                aria-hidden="true"
+                                data-thumbnail-frame=""
+                                className="block h-12 w-full overflow-hidden rounded-sm bg-background"
+                              >
+                                {renderThumbnail(
+                                  component,
+                                  defaultVariants(component, {
+                                    [axis.name]: option.name,
+                                  }),
+                                )}
                               </span>
                             ) : null}
+                            <span className="min-w-0 break-words">
+                              {option.name}
+                              {option.name === axis.defaultOption ? (
+                                <span className="ml-1 text-muted-foreground">
+                                  default
+                                </span>
+                              ) : null}
+                            </span>
                           </button>
                         </li>
                       ))}
