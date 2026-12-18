@@ -22,6 +22,18 @@ const worldTransform = (page: Page) =>
         .transform ?? "",
   );
 
+/** The world transform once the camera has stopped moving. */
+async function settledTransform(page: Page): Promise<string> {
+  let last = await worldTransform(page);
+  for (let tries = 0; tries < 20; tries += 1) {
+    await page.waitForTimeout(150);
+    const next = await worldTransform(page);
+    if (next === last) return next;
+    last = next;
+  }
+  return last;
+}
+
 /** Starts following an agent from its avatar in the top bar. */
 async function follow(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: new RegExp(`^${name},`) }).click();
@@ -82,7 +94,8 @@ test("follow keeps an agent's work in view until the person moves", async ({
     await canvas.focus();
     await page.keyboard.press("-");
     await expect(pill).toBeHidden();
-    const left = await worldTransform(page);
+    // The zoom out glides; wait for it to finish before taking the view.
+    const left = await settledTransform(page);
 
     // ...and the agent's next write elsewhere leaves the view alone.
     const elsewhere = newId("n");
