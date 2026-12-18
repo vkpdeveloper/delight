@@ -10,6 +10,7 @@ import { ActorDetails, useDetailsDisclosure } from "./actor-details";
 import {
   actorClientKind,
   formatActivityLine,
+  formatWriteLine,
   readableTextColor,
 } from "./actor-text";
 import { useCursorSpring } from "./cursor-spring";
@@ -96,7 +97,7 @@ export function PresenceCursor({
   const name =
     writeLabel === undefined
       ? formatActivityLine(actor, state.activity)
-      : `${formatActivityLine(actor, state.activity)}: ${writeLabel}`;
+      : formatWriteLine(actor, state.activity, writeLabel);
 
   // With reduced motion every new target fades in place (the inner layer is
   // keyed by target) instead of travelling there.

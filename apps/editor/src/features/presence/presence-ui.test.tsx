@@ -112,11 +112,11 @@ describe("ArtboardActivityLayer", () => {
       />,
     );
     const amber = screen.getByRole("button", {
-      name: "Amber Falcon · Codex · writing",
+      name: "Amber Falcon (Codex) · writing",
     });
     expect(amber.querySelector('[data-client-kind="codex"]')).not.toBeNull();
     const cobalt = screen.getByRole("button", {
-      name: "Cobalt Heron · Claude Code · reading",
+      name: "Cobalt Heron (Claude Code) · reading",
     });
     expect(
       cobalt.querySelector('[data-client-kind="claudeCode"]'),

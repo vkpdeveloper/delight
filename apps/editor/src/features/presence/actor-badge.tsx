@@ -88,7 +88,6 @@ export function ActorBadge({
   return (
     <span className="relative inline-flex min-w-0">
       <button
-        aria-label={actionLabel}
         aria-pressed={pressed}
         className={cn(
           "inline-flex min-w-0 items-center gap-1.5 rounded-md text-foreground text-xs outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
@@ -107,10 +106,23 @@ export function ActorBadge({
           size={size === "avatar" ? "md" : "sm"}
           working={working}
         />
+        {/* The button is named by its text, not aria-label, so the name and
+            what's on screen can't disagree (WCAG 2.5.3): the initials are
+            part of the avatar picture, hidden from assistive tech, and an
+            action such as "Follow Amber Falcon, Codex" is read instead of
+            the visible name when there is one. */}
+        {actionLabel !== undefined ? (
+          <span className="sr-only">{actionLabel}</span>
+        ) : null}
         {size === "avatar" ? (
-          <span className="sr-only">{actorAccessibleName(actor)}</span>
+          actionLabel === undefined ? (
+            <span className="sr-only">{actorAccessibleName(actor)}</span>
+          ) : null
         ) : (
-          <>
+          <span
+            aria-hidden={actionLabel === undefined ? undefined : true}
+            className="contents"
+          >
             <span className="truncate font-medium">{actor.displayName}</span>
             {kind === undefined ? null : (
               <ClientMark
@@ -119,7 +131,7 @@ export function ActorBadge({
                 showLabel={size === "full"}
               />
             )}
-          </>
+          </span>
         )}
       </button>
       {details.open ? (
