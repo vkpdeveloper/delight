@@ -32,7 +32,9 @@ export class Server {
   }
 
   get running(): boolean {
-    return this.proc !== null && this.proc.exitCode === null && !this.proc.killed;
+    return (
+      this.proc !== null && this.proc.exitCode === null && !this.proc.killed
+    );
   }
 
   /** Starts the binary and waits for /health. Returns the start timings. */
@@ -44,7 +46,10 @@ export class Server {
       );
     }
     this.starts += 1;
-    this.logPath = join(this.options.logDir, `${this.options.name}-${this.starts}.log`);
+    this.logPath = join(
+      this.options.logDir,
+      `${this.options.name}-${this.starts}.log`,
+    );
     this.logFd = openSync(this.logPath, "a");
     const spawnedAt = now();
     this.proc = Bun.spawn({
@@ -68,7 +73,9 @@ export class Server {
       if (this.proc.exitCode !== null) {
         const code = this.proc.exitCode;
         this.forget();
-        throw new Error(`${this.options.name} exited with ${code} while starting:\n${this.tail()}`);
+        throw new Error(
+          `${this.options.name} exited with ${code} while starting:\n${this.tail()}`,
+        );
       }
       if (await answers(this.url)) {
         return { healthMs: now() - spawnedAt, spawnedAt };
@@ -76,7 +83,9 @@ export class Server {
       await sleep(10);
     }
     await this.kill("SIGKILL");
-    throw new Error(`${this.options.name} did not answer /health within 60 s:\n${this.tail()}`);
+    throw new Error(
+      `${this.options.name} did not answer /health within 60 s:\n${this.tail()}`,
+    );
   }
 
   /** Sends `signal` and waits for the process to end. */
@@ -117,7 +126,10 @@ export class Server {
   /** The last lines of the current log. */
   tail(lines = 30): string {
     try {
-      return readFileSync(this.logPath, "utf8").split("\n").slice(-lines).join("\n");
+      return readFileSync(this.logPath, "utf8")
+        .split("\n")
+        .slice(-lines)
+        .join("\n");
     } catch {
       return "(no log)";
     }
@@ -126,7 +138,9 @@ export class Server {
 
 export async function answers(url: string): Promise<boolean> {
   try {
-    const reply = await fetch(`${url}/health`, { signal: AbortSignal.timeout(1000) });
+    const reply = await fetch(`${url}/health`, {
+      signal: AbortSignal.timeout(1000),
+    });
     return reply.ok;
   } catch {
     return false;
@@ -141,7 +155,9 @@ export async function pair(url: string, name: string): Promise<string> {
     body: JSON.stringify({ name, projects: [] }),
   });
   if (reply.status !== 201 && reply.status !== 200) {
-    throw new Error(`pairing ${name} failed (${reply.status}): ${await reply.text()}`);
+    throw new Error(
+      `pairing ${name} failed (${reply.status}): ${await reply.text()}`,
+    );
   }
   const body = (await reply.json()) as { token?: string };
   if (!body.token) throw new Error("the pairing answer had no token");

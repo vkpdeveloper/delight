@@ -13,7 +13,15 @@
 // - the file passes SQLite's full integrity check after a clean stop.
 
 import { join } from "node:path";
-import { type Context, type DrillResult, drillDir, integrity, seedInto, server, token } from "../lib/context.ts";
+import {
+  type Context,
+  type DrillResult,
+  drillDir,
+  integrity,
+  seedInto,
+  server,
+  token,
+} from "../lib/context.ts";
 import { AGENTS, type Json, Mcp, readArtboard } from "../lib/mcp.ts";
 import { check, log, ms, now, sleep, tag } from "../lib/util.ts";
 import { type Ack, ATOM, type Unanswered, Writer } from "../lib/writer.ts";
@@ -29,7 +37,12 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
   const srv = server(ctx, dir, "server", port);
   const acks: Ack[] = [];
   const unanswered: Unanswered[] = [];
-  const kills: { round: number; acked: number; unanswered: number; aliveMs: number }[] = [];
+  const kills: {
+    round: number;
+    acked: number;
+    unanswered: number;
+    aliveMs: number;
+  }[] = [];
   const refusals: string[] = [];
   let pairing = "";
   const runTag = tag();
@@ -42,7 +55,13 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
       for (const [index, target] of ATOM.artboards.entries()) {
         const mcp = await Mcp.connect(srv.url, pairing, AGENTS[index]);
         await mcp.declare(ATOM.project);
-        const writer = new Writer(mcp, ATOM.project, target.id, target.parent, `cr${runTag}r${round}w${index}`);
+        const writer = new Writer(
+          mcp,
+          ATOM.project,
+          target.id,
+          target.parent,
+          `cr${runTag}r${round}w${index}`,
+        );
         await writer.sync();
         writers.push(writer);
       }
@@ -51,7 +70,9 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
       let stop = false;
       const loops = writers.map(async (writer) => {
         while (!stop) {
-          const outcome = await writer.insert(1 + Math.floor(Math.random() * 3));
+          const outcome = await writer.insert(
+            1 + Math.floor(Math.random() * 3),
+          );
           if (outcome.kind === "unanswered") return;
           if (outcome.kind === "refused") {
             refusals.push(`${outcome.error.code}: ${outcome.error.message}`);
@@ -63,8 +84,12 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
       // Kill at a random moment once at least 30 writes are acknowledged.
       const killAfter = 1500 + Math.random() * 3000;
       const roundStart = now();
-      while (now() - roundStart < killAfter || writers.reduce((n, w) => n + w.acks.length, 0) < 30) {
-        if (now() - roundStart > 60_000) throw new Error("fewer than 30 writes were acknowledged in 60 s");
+      while (
+        now() - roundStart < killAfter ||
+        writers.reduce((n, w) => n + w.acks.length, 0) < 30
+      ) {
+        if (now() - roundStart > 60_000)
+          throw new Error("fewer than 30 writes were acknowledged in 60 s");
         await sleep(25);
       }
       const ackedBefore = writers.reduce((n, w) => n + w.acks.length, 0);
@@ -76,8 +101,16 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
         unanswered.push(...writer.unanswered);
       }
       const roundAcked = writers.reduce((n, w) => n + w.acks.length, 0);
-      const roundUnanswered = writers.reduce((n, w) => n + w.unanswered.length, 0);
-      kills.push({ round, acked: roundAcked, unanswered: roundUnanswered, aliveMs: now() - boot.spawnedAt });
+      const roundUnanswered = writers.reduce(
+        (n, w) => n + w.unanswered.length,
+        0,
+      );
+      kills.push({
+        round,
+        acked: roundAcked,
+        unanswered: roundUnanswered,
+        aliveMs: now() - boot.spawnedAt,
+      });
       log(
         `crash round ${round}: SIGKILL after ${roundAcked} acknowledged writes (${ackedBefore} when the kill was sent), ${roundUnanswered} unanswered`,
       );
@@ -106,10 +139,12 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
         const found = stored.get(node.id);
         if (!found) {
           missing += 1;
-          if (missingExamples.length < 5) missingExamples.push(`${node.id} (${ack.operationId})`);
+          if (missingExamples.length < 5)
+            missingExamples.push(`${node.id} (${ack.operationId})`);
         } else if (found.props?.content?.value !== node.content) {
           wrongText += 1;
-          if (missingExamples.length < 5) missingExamples.push(`${node.id} has other text`);
+          if (missingExamples.length < 5)
+            missingExamples.push(`${node.id} has other text`);
         }
       }
     }
@@ -119,11 +154,14 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
     for (const ack of acks) {
       const answer = await verifier.call("write", ack.args);
       if (!answer.ok) {
-        replayProblems.push(`${ack.operationId}: ${answer.error.code}: ${answer.error.message}`);
+        replayProblems.push(
+          `${ack.operationId}: ${answer.error.code}: ${answer.error.message}`,
+        );
         continue;
       }
       const sameRevision =
-        answer.value.artboards?.[ack.artboardId] === ack.result.artboards?.[ack.artboardId];
+        answer.value.artboards?.[ack.artboardId] ===
+        ack.result.artboards?.[ack.artboardId];
       if (answer.value.replayed === true && sameRevision) {
         replayed += 1;
       } else {
@@ -142,21 +180,38 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
       if (answer.ok) {
         if (answer.value.replayed) committedBeforeKill += 1;
         else committedNow += 1;
-      } else if (answer.error.code === "stale_revision" || answer.error.code === "stale_generation") {
+      } else if (
+        answer.error.code === "stale_revision" ||
+        answer.error.code === "stale_generation"
+      ) {
         // Not committed, and its expected revision has moved on: the writer
         // would read again and rebuild it. Nothing was lost.
         notApplicable += 1;
       } else {
-        unansweredProblems.push(`${pending.operationId}: ${answer.error.code}: ${answer.error.message}`);
+        unansweredProblems.push(
+          `${pending.operationId}: ${answer.error.code}: ${answer.error.message}`,
+        );
       }
     }
     await verifier.close();
     await srv.stop();
     const fileCheck = integrity(file);
 
-    check(acks.length > 0, "no write was acknowledged, so nothing was tested", failures);
-    check(missing === 0, `${missing} acknowledged node(s) were not stored: ${missingExamples.join(", ")}`, failures);
-    check(wrongText === 0, `${wrongText} acknowledged node(s) were stored with other text`, failures);
+    check(
+      acks.length > 0,
+      "no write was acknowledged, so nothing was tested",
+      failures,
+    );
+    check(
+      missing === 0,
+      `${missing} acknowledged node(s) were not stored: ${missingExamples.join(", ")}`,
+      failures,
+    );
+    check(
+      wrongText === 0,
+      `${wrongText} acknowledged node(s) were stored with other text`,
+      failures,
+    );
     check(
       replayProblems.length === 0,
       `${replayProblems.length} acknowledged write(s) did not replay: ${replayProblems.slice(0, 5).join("; ")}`,
@@ -167,7 +222,11 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
       `${unansweredProblems.length} unanswered write(s) failed on retry: ${unansweredProblems.slice(0, 5).join("; ")}`,
       failures,
     );
-    check(fileCheck === "ok", `the file failed integrity_check after a clean stop: ${fileCheck}`, failures);
+    check(
+      fileCheck === "ok",
+      `the file failed integrity_check after a clean stop: ${fileCheck}`,
+      failures,
+    );
 
     const insertedNodes = acks.reduce((n, ack) => n + ack.inserted.length, 0);
     details.push(
@@ -184,7 +243,9 @@ export async function crash(ctx: Context, port: number): Promise<DrillResult> {
       `- \`PRAGMA integrity_check\` after a clean stop: ${fileCheck}.`,
     );
     if (refusals.length > 0) {
-      details.push(`- Writes refused during the rounds (not acknowledged, so not counted as lost): ${refusals.length}, first: ${refusals[0]}.`);
+      details.push(
+        `- Writes refused during the rounds (not acknowledged, so not counted as lost): ${refusals.length}, first: ${refusals[0]}.`,
+      );
     }
 
     return {

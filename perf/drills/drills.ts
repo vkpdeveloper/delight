@@ -59,9 +59,13 @@ root = resolve(root);
 const stamp = new Date().toISOString();
 const date = stamp.slice(0, 10);
 const time = stamp.slice(11, 19).replaceAll(":", "");
-const runDir = resolve(out || join(root, "perf-results", `${date}-drills-${time}`));
+const runDir = resolve(
+  out || join(root, "perf-results", `${date}-drills-${time}`),
+);
 if (existsSync(runDir) && readdirSync(runDir).length > 0) {
-  console.error(`${runDir} already holds files; pick a new or empty --out folder.`);
+  console.error(
+    `${runDir} already holds files; pick a new or empty --out folder.`,
+  );
   process.exit(2);
 }
 mkdirSync(runDir, { recursive: true });
@@ -70,7 +74,9 @@ const binary = join(root, "target", "release", "delight");
 const seedBinary = join(root, "target", "release", "examples", "seed_atom");
 for (const file of [binary, seedBinary]) {
   if (!existsSync(file)) {
-    console.error(`${file} is missing; run perf/drills/run.sh, which builds it.`);
+    console.error(
+      `${file} is missing; run perf/drills/run.sh, which builds it.`,
+    );
     process.exit(3);
   }
 }
@@ -78,9 +84,11 @@ for (const file of [binary, seedBinary]) {
 function hardware(): Record<string, string> {
   if (process.platform === "darwin") {
     const media = sh(["diskutil", "info", "/"]);
-    const name = /Device \/ Media Name:\s*(.+)/.exec(media)?.[1]?.trim() ?? "unknown";
+    const name =
+      /Device \/ Media Name:\s*(.+)/.exec(media)?.[1]?.trim() ?? "unknown";
     const ssd = /Solid State:\s*Yes/.test(media) ? " (SSD)" : "";
-    const df = sh(["df", "-h", runDir]).split("\n")[1]?.trim().split(/\s+/) ?? [];
+    const df =
+      sh(["df", "-h", runDir]).split("\n")[1]?.trim().split(/\s+/) ?? [];
     return {
       chip: `${sh(["sysctl", "-n", "machdep.cpu.brand_string"]) || "unknown"}, ${sh(["sysctl", "-n", "hw.ncpu"]) || "?"} cores`,
       memory: `${Math.round(Number(sh(["sysctl", "-n", "hw.memsize"])) / 1073741824)} GiB`,
@@ -88,10 +96,14 @@ function hardware(): Record<string, string> {
       os: `${sh(["sw_vers", "-productName"])} ${sh(["sw_vers", "-productVersion"])} (${sh(["uname", "-m"])})`,
     };
   }
-  const cpu = /model name\s*:\s*(.+)/.exec(sh(["cat", "/proc/cpuinfo"]))?.[1] ?? "unknown";
+  const cpu =
+    /model name\s*:\s*(.+)/.exec(sh(["cat", "/proc/cpuinfo"]))?.[1] ??
+    "unknown";
   const mem = /MemTotal:\s*(\d+)/.exec(sh(["cat", "/proc/meminfo"]))?.[1];
   const df = sh(["df", "-h", runDir]).split("\n")[1]?.trim().split(/\s+/) ?? [];
-  const os = /PRETTY_NAME="?([^"\n]+)/.exec(sh(["cat", "/etc/os-release"]))?.[1] ?? process.platform;
+  const os =
+    /PRETTY_NAME="?([^"\n]+)/.exec(sh(["cat", "/etc/os-release"]))?.[1] ??
+    process.platform;
   return {
     chip: `${cpu}, ${sh(["nproc"]) || "?"} cores`,
     memory: mem ? `${(Number(mem) / 1048576).toFixed(1)} GiB` : "unknown",
@@ -101,7 +113,8 @@ function hardware(): Record<string, string> {
 }
 
 const sha = sh(["git", "-C", root, "rev-parse", "HEAD"]) || "unknown";
-const dirty = Bun.spawnSync({ cmd: ["git", "-C", root, "diff", "--quiet"] }).exitCode !== 0;
+const dirty =
+  Bun.spawnSync({ cmd: ["git", "-C", root, "diff", "--quiet"] }).exitCode !== 0;
 const machine = hardware();
 
 const ctx: Context = {
@@ -143,12 +156,23 @@ for (const [index, drill] of selected.entries()) {
     log(`${drill}: the drill could not finish: ${message}`);
     for (const [i, title] of titles[drill].entries()) {
       results.push({
-        name: drill === "disk" ? (i === 0 ? "disk-checkpoint" : "disk-export") : drill,
+        name:
+          drill === "disk"
+            ? i === 0
+              ? "disk-checkpoint"
+              : "disk-export"
+            : drill,
         title,
         status: "FAIL",
         seconds: (now() - drillStart) / 1000,
         headline: `the drill could not finish: ${message.split("\n")[0]}`,
-        details: ["- The drill stopped before its checks ran:", "", "```", message, "```"],
+        details: [
+          "- The drill stopped before its checks ran:",
+          "",
+          "```",
+          message,
+          "```",
+        ],
         failures: [`the drill could not finish: ${message}`],
       });
     }
@@ -172,7 +196,10 @@ const lines = [
   "",
   "| Drill | Result | Time | Summary |",
   "| --- | --- | --- | --- |",
-  ...results.map((r) => `| ${r.title} | ${r.status} | ${r.seconds.toFixed(0)} s | ${r.headline.replaceAll("|", "/")} |`),
+  ...results.map(
+    (r) =>
+      `| ${r.title} | ${r.status} | ${r.seconds.toFixed(0)} s | ${r.headline.replaceAll("|", "/")} |`,
+  ),
   "",
 ];
 for (const r of results) {
@@ -181,10 +208,16 @@ for (const r of results) {
     lines.push("Failures:", "", ...r.failures.map((f) => `- ${f}`), "");
   }
 }
-lines.push(`Logs and files for each drill are in \`${relative(root, runDir) || runDir}\`.`, "");
+lines.push(
+  `Logs and files for each drill are in \`${relative(root, runDir) || runDir}\`.`,
+  "",
+);
 const summary = lines.join("\n");
 writeFileSync(join(runDir, "summary.md"), summary);
-writeFileSync(join(runDir, "results.json"), JSON.stringify({ sha, dirty, machine, results }, null, 2));
+writeFileSync(
+  join(runDir, "results.json"),
+  JSON.stringify({ sha, dirty, machine, results }, null, 2),
+);
 console.log(`\n${summary}`);
 console.log(`Summary written to ${join(runDir, "summary.md")}`);
 process.exit(passed ? 0 : 1);

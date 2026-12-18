@@ -21,7 +21,8 @@ export type ToolError = {
   retryAfterMs?: number;
 };
 
-export type ToolResult = { ok: true; value: Json } | { ok: false; error: ToolError };
+export type ToolResult =
+  { ok: true; value: Json } | { ok: false; error: ToolError };
 
 /** The request never got an answer: the server is gone or the socket broke. */
 export class Unreachable extends Error {}
@@ -37,7 +38,11 @@ export class Mcp {
     readonly identity: Identity,
   ) {}
 
-  static async connect(url: string, token: string, identity: Identity): Promise<Mcp> {
+  static async connect(
+    url: string,
+    token: string,
+    identity: Identity,
+  ): Promise<Mcp> {
     const reply = await post(url, token, undefined, undefined, {
       jsonrpc: "2.0",
       id: 0,
@@ -45,11 +50,16 @@ export class Mcp {
       params: {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: {},
-        clientInfo: { name: identity.clientName, version: identity.clientVersion },
+        clientInfo: {
+          name: identity.clientName,
+          version: identity.clientVersion,
+        },
       },
     });
     if (reply.status !== 200) {
-      throw new Error(`initialize failed with ${reply.status}: ${await reply.text()}`);
+      throw new Error(
+        `initialize failed with ${reply.status}: ${await reply.text()}`,
+      );
     }
     const session = reply.headers.get("mcp-session-id");
     if (!session) throw new Error("initialize returned no Mcp-Session-Id");
@@ -67,14 +77,23 @@ export class Mcp {
   }
 
   /** Calls a tool. Throws `Unreachable` when no answer came back. */
-  async call(tool: string, args: Json, timeoutMs = 60_000): Promise<ToolResult> {
+  async call(
+    tool: string,
+    args: Json,
+    timeoutMs = 60_000,
+  ): Promise<ToolResult> {
     const id = this.nextId++;
     const reply = await post(
       this.url,
       this.token,
       this.session,
       this.protocol,
-      { jsonrpc: "2.0", id, method: "tools/call", params: { name: tool, arguments: args } },
+      {
+        jsonrpc: "2.0",
+        id,
+        method: "tools/call",
+        params: { name: tool, arguments: args },
+      },
       timeoutMs,
     );
     let text: string;
@@ -84,7 +103,11 @@ export class Mcp {
       throw new Unreachable(`${tool}: the answer broke off (${String(error)})`);
     }
     if (reply.status === 429) {
-      let error: ToolError = { code: "rate_limited", message: text, retryAfterMs: 500 };
+      let error: ToolError = {
+        code: "rate_limited",
+        message: text,
+        retryAfterMs: 500,
+      };
       try {
         const parsed = JSON.parse(text);
         error = { retryAfterMs: 500, ...(parsed.error ?? parsed) };
@@ -94,15 +117,20 @@ export class Mcp {
       return { ok: false, error };
     }
     if (reply.status !== 200) {
-      throw new Error(`${tool} failed with ${reply.status}: ${text.slice(0, 500)}`);
+      throw new Error(
+        `${tool} failed with ${reply.status}: ${text.slice(0, 500)}`,
+      );
     }
     let body: Json;
     try {
       body = JSON.parse(text);
     } catch {
-      throw new Error(`${tool} answered with something that is not JSON: ${text.slice(0, 200)}`);
+      throw new Error(
+        `${tool} answered with something that is not JSON: ${text.slice(0, 200)}`,
+      );
     }
-    if (body.error) throw new Error(`${tool} was refused: ${JSON.stringify(body.error)}`);
+    if (body.error)
+      throw new Error(`${tool} was refused: ${JSON.stringify(body.error)}`);
     const result = body.result ?? {};
     if (result.isError) {
       const text: string = result.content?.[0]?.text ?? "";
@@ -122,7 +150,9 @@ export class Mcp {
   async must(tool: string, args: Json): Promise<Json> {
     const result = await this.call(tool, args);
     if (!result.ok) {
-      throw new Error(`${tool} failed: ${result.error.code}: ${result.error.message}`);
+      throw new Error(
+        `${tool} failed: ${result.error.code}: ${result.error.message}`,
+      );
     }
     return result.value;
   }
@@ -131,7 +161,10 @@ export class Mcp {
   async declare(projectId: string): Promise<Json> {
     return this.must("context", {
       projectId,
-      agent: { model: this.identity.model, reasoningEffort: this.identity.reasoningEffort },
+      agent: {
+        model: this.identity.model,
+        reasoningEffort: this.identity.reasoningEffort,
+      },
     });
   }
 
@@ -216,7 +249,9 @@ export async function readArtboard(
     revision = out.artboardRevision ?? revision;
     nodes.push(...(out.nodes ?? []));
     if (out.truncated) {
-      throw new Error(`read of ${artboardId} was cut at depth 10; the drill expects shallow nodes`);
+      throw new Error(
+        `read of ${artboardId} was cut at depth 10; the drill expects shallow nodes`,
+      );
     }
     cursor = out.nextCursor;
     if (!cursor) return { revision, nodes };

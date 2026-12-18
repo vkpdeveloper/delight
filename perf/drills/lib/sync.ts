@@ -97,7 +97,10 @@ export class SyncViewer {
   start(): void {
     this.closed = false;
     this.connect();
-    this.pinger = setInterval(() => this.send({ type: "ping", t: Date.now() }), 10_000);
+    this.pinger = setInterval(
+      () => this.send({ type: "ping", t: Date.now() }),
+      10_000,
+    );
   }
 
   close(): void {
@@ -110,7 +113,9 @@ export class SyncViewer {
   get synced(): boolean {
     return (
       this.connected &&
-      [...this.mirrors.values()].every((mirror) => mirror.synced && !mirror.resyncPending)
+      [...this.mirrors.values()].every(
+        (mirror) => mirror.synced && !mirror.resyncPending,
+      )
     );
   }
 
@@ -141,7 +146,10 @@ export class SyncViewer {
     return {
       connected: this.connected,
       synced: this.synced,
-      counters: { ...this.counters, resyncReasons: { ...this.counters.resyncReasons } },
+      counters: {
+        ...this.counters,
+        resyncReasons: { ...this.counters.resyncReasons },
+      },
       artboards,
     };
   }
@@ -149,10 +157,16 @@ export class SyncViewer {
   private connect(): void {
     const wsUrl = `${this.url.replace(/^http/, "ws")}/ws`;
     // Bun's WebSocket takes headers; the Origin is this server's own.
-    const ws = new WebSocket(wsUrl, { headers: { Origin: this.url } } as unknown as string[]);
+    const ws = new WebSocket(wsUrl, {
+      headers: { Origin: this.url },
+    } as unknown as string[]);
     this.ws = ws;
     ws.onopen = () => {
-      this.send({ type: "hello", protocolVersion: PROTOCOL_VERSION, clientId: this.clientId });
+      this.send({
+        type: "hello",
+        protocolVersion: PROTOCOL_VERSION,
+        clientId: this.clientId,
+      });
     };
     ws.onmessage = (event) => {
       let message: Json;
@@ -223,7 +237,10 @@ export class SyncViewer {
         if (message.requestId) this.requests.delete(message.requestId);
         const mirror = artboardId ? this.mirrors.get(artboardId) : undefined;
         if (!mirror) return;
-        if (mirror.subscriptionId && mirror.subscriptionId !== message.subscriptionId) {
+        if (
+          mirror.subscriptionId &&
+          mirror.subscriptionId !== message.subscriptionId
+        ) {
           this.bySubscription.delete(mirror.subscriptionId);
         }
         mirror.subscriptionId = message.subscriptionId;
@@ -231,7 +248,9 @@ export class SyncViewer {
         mirror.seq = message.seq;
         mirror.artboard = snapshot.artboard ?? null;
         mirror.revision = snapshot.artboard?.revision ?? -1;
-        mirror.nodes = new Map((snapshot.nodes ?? []).map((node: Json) => [node.id, node]));
+        mirror.nodes = new Map(
+          (snapshot.nodes ?? []).map((node: Json) => [node.id, node]),
+        );
         mirror.synced = true;
         mirror.resyncPending = false;
         this.counters.snapshots += 1;
@@ -262,7 +281,8 @@ export class SyncViewer {
       case "resyncRequired": {
         this.counters.resyncRequired += 1;
         const reason = String(message.reason ?? "unknown");
-        this.counters.resyncReasons[reason] = (this.counters.resyncReasons[reason] ?? 0) + 1;
+        this.counters.resyncReasons[reason] =
+          (this.counters.resyncReasons[reason] ?? 0) + 1;
         const artboardId = this.bySubscription.get(message.subscriptionId);
         const mirror = artboardId ? this.mirrors.get(artboardId) : undefined;
         if (mirror) this.resync(mirror);
@@ -294,7 +314,8 @@ export class SyncViewer {
 function apply(mirror: Mirror, change: Json): void {
   switch (change.type) {
     case "artboardUpserted":
-      if (change.artboard?.id === mirror.artboardId) mirror.artboard = change.artboard;
+      if (change.artboard?.id === mirror.artboardId)
+        mirror.artboard = change.artboard;
       return;
     case "artboardRemoved":
       if (change.id === mirror.artboardId) {
@@ -303,7 +324,10 @@ function apply(mirror: Mirror, change: Json): void {
       }
       return;
     case "nodeUpserted":
-      if (change.node?.artboardId === undefined || change.node.artboardId === mirror.artboardId) {
+      if (
+        change.node?.artboardId === undefined ||
+        change.node.artboardId === mirror.artboardId
+      ) {
         mirror.nodes.set(change.node.id, change.node);
       } else {
         mirror.nodes.delete(change.node.id);
@@ -323,7 +347,13 @@ export async function freshRead(
   projectId: string,
   artboardIds: string[],
 ): Promise<Record<string, ArtboardState>> {
-  const viewer = new SyncViewer(url, projectId, artboardIds, `drill-fresh-${Date.now()}`, false);
+  const viewer = new SyncViewer(
+    url,
+    projectId,
+    artboardIds,
+    `drill-fresh-${Date.now()}`,
+    false,
+  );
   viewer.start();
   try {
     await viewer.waitSynced(30_000);
@@ -350,20 +380,30 @@ export function differences(
       continue;
     }
     if (got.revision !== want.revision) {
-      add(`${artboardId}: viewer at revision ${got.revision}, fresh read at ${want.revision}`);
+      add(
+        `${artboardId}: viewer at revision ${got.revision}, fresh read at ${want.revision}`,
+      );
     }
-    if (got.artboard !== want.artboard) add(`${artboardId}: the artboard record differs`);
+    if (got.artboard !== want.artboard)
+      add(`${artboardId}: the artboard record differs`);
     for (const [id, node] of Object.entries(want.nodes)) {
-      if (!(id in got.nodes)) add(`${artboardId}: node ${id} is missing from the viewer`);
+      if (!(id in got.nodes))
+        add(`${artboardId}: node ${id} is missing from the viewer`);
       else if (got.nodes[id] !== node) add(`${artboardId}: node ${id} differs`);
     }
     for (const id of Object.keys(got.nodes)) {
-      if (!(id in want.nodes)) add(`${artboardId}: node ${id} is in the viewer but not in a fresh read`);
+      if (!(id in want.nodes))
+        add(
+          `${artboardId}: node ${id} is in the viewer but not in a fresh read`,
+        );
     }
   }
   return out;
 }
 
 export function nodeCount(state: Record<string, ArtboardState>): number {
-  return Object.values(state).reduce((sum, artboard) => sum + Object.keys(artboard.nodes).length, 0);
+  return Object.values(state).reduce(
+    (sum, artboard) => sum + Object.keys(artboard.nodes).length,
+    0,
+  );
 }

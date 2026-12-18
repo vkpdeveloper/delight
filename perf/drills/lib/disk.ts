@@ -1,7 +1,16 @@
 // A small disk image the full-disk drill can fill, made and removed with
 // hdiutil inside the drill. Nothing outside the drill's folder changes.
 
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, rmSync, unlinkSync, writeSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  rmSync,
+  unlinkSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 import { run, sh } from "./util.ts";
 
@@ -15,7 +24,10 @@ export class DiskImage {
   private attached = false;
   private fillers: string[] = [];
 
-  constructor(dir: string, readonly sizeMb: number) {
+  constructor(
+    dir: string,
+    readonly sizeMb: number,
+  ) {
     this.image = join(dir, "drill-disk.dmg");
     this.mount = join(dir, "mnt");
   }
@@ -59,9 +71,13 @@ export class DiskImage {
   /** Unmounts the image and deletes it. */
   detach(): void {
     if (this.attached) {
-      const detached = Bun.spawnSync({ cmd: ["hdiutil", "detach", "-quiet", this.mount] });
+      const detached = Bun.spawnSync({
+        cmd: ["hdiutil", "detach", "-quiet", this.mount],
+      });
       if (detached.exitCode !== 0) {
-        Bun.spawnSync({ cmd: ["hdiutil", "detach", "-quiet", "-force", this.mount] });
+        Bun.spawnSync({
+          cmd: ["hdiutil", "detach", "-quiet", "-force", this.mount],
+        });
       }
       this.attached = false;
     }

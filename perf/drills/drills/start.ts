@@ -9,7 +9,14 @@
 // the cold numbers are a new process, not a cold disk.
 
 import { join } from "node:path";
-import { type Context, type DrillResult, drillDir, seedInto, server, token } from "../lib/context.ts";
+import {
+  type Context,
+  type DrillResult,
+  drillDir,
+  seedInto,
+  server,
+  token,
+} from "../lib/context.ts";
 import { AGENTS, Mcp, readArtboard } from "../lib/mcp.ts";
 import { check, median, ms, now, tag } from "../lib/util.ts";
 import { ATOM, Writer } from "../lib/writer.ts";
@@ -17,15 +24,25 @@ import { ATOM, Writer } from "../lib/writer.ts";
 const COLD = 5;
 const WARM = 10;
 
-type Timing = { health: number; connect: number; context: number; read: number; total: number };
+type Timing = {
+  health: number;
+  connect: number;
+  context: number;
+  read: number;
+  total: number;
+};
 
-async function session(url: string, pairing: string): Promise<Omit<Timing, "health" | "total">> {
+async function session(
+  url: string,
+  pairing: string,
+): Promise<Omit<Timing, "health" | "total">> {
   const t0 = now();
   const mcp = await Mcp.connect(url, pairing, AGENTS[1]);
   const t1 = now();
   await mcp.declare(ATOM.project);
   const t2 = now();
-  for (const target of ATOM.artboards) await readArtboard(mcp, ATOM.project, target.id);
+  for (const target of ATOM.artboards)
+    await readArtboard(mcp, ATOM.project, target.id);
   const t3 = now();
   await mcp.close();
   return { connect: t1 - t0, context: t2 - t1, read: t3 - t2 };
@@ -50,11 +67,21 @@ export async function start(ctx: Context, port: number): Promise<DrillResult> {
       ATOM.artboards.map(async (target, index) => {
         const mcp = await Mcp.connect(srv.url, pairing, AGENTS[index]);
         await mcp.declare(ATOM.project);
-        const writer = new Writer(mcp, ATOM.project, target.id, target.parent, `st${runTag}w${index}`, 48);
+        const writer = new Writer(
+          mcp,
+          ATOM.project,
+          target.id,
+          target.parent,
+          `st${runTag}w${index}`,
+          48,
+        );
         await writer.sync();
         for (let i = 0; i < 10; i++) {
           const outcome = await writer.insert(20);
-          if (outcome.kind !== "acked") throw new Error(`growing the project failed: ${JSON.stringify(outcome)}`);
+          if (outcome.kind !== "acked")
+            throw new Error(
+              `growing the project failed: ${JSON.stringify(outcome)}`,
+            );
         }
         await mcp.close();
       }),
@@ -75,7 +102,11 @@ export async function start(ctx: Context, port: number): Promise<DrillResult> {
     }
     await srv.stop();
 
-    check(cold.length === COLD && warm.length === WARM, "not every start was timed", failures);
+    check(
+      cold.length === COLD && warm.length === WARM,
+      "not every start was timed",
+      failures,
+    );
     const coldTotal = median(cold.map((t) => t.total));
     const warmTotal = median(warm.map((t) => t.total));
     const details = [

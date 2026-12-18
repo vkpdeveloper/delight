@@ -91,9 +91,14 @@ export async function token(srv: Server, name: string): Promise<string> {
 export function integrity(file: string): string {
   const db = new Database(file);
   try {
-    const rows = db.query("PRAGMA integrity_check").all() as Record<string, string>[];
+    const rows = db.query("PRAGMA integrity_check").all() as Record<
+      string,
+      string
+    >[];
     const lines = rows.map((row) => Object.values(row)[0]);
-    return lines.length === 1 && lines[0] === "ok" ? "ok" : lines.slice(0, 5).join("; ");
+    return lines.length === 1 && lines[0] === "ok"
+      ? "ok"
+      : lines.slice(0, 5).join("; ");
   } finally {
     db.close();
   }

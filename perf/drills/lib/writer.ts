@@ -15,7 +15,11 @@ export type Ack = {
 };
 
 /** A write whose answer never came: it may or may not have committed. */
-export type Unanswered = { operationId: string; args: Json; artboardId: string };
+export type Unanswered = {
+  operationId: string;
+  args: Json;
+  artboardId: string;
+};
 
 export type Outcome =
   | { kind: "acked"; ack: Ack }
@@ -35,7 +39,8 @@ export class Writer {
   revision = 0;
   readonly acks: Ack[] = [];
   readonly unanswered: Unanswered[] = [];
-  readonly refused: { operationId: string; args: Json; error: ToolError }[] = [];
+  readonly refused: { operationId: string; args: Json; error: ToolError }[] =
+    [];
   /** Writes refused as stale, then sent again with fresh revisions. */
   retries = 0;
   /** Waits after `rate_limited` or `queue_full`. */
@@ -107,7 +112,13 @@ export class Writer {
     const id = ids[Math.floor(Math.random() * ids.length)];
     const content = `edited ${hex(this.textBytes)}`;
     return this.send({
-      ops: [{ op: "patchNode", nodeId: id, set: { content: { kind: "string", value: content } } }],
+      ops: [
+        {
+          op: "patchNode",
+          nodeId: id,
+          set: { content: { kind: "string", value: content } },
+        },
+      ],
       label: "Editing a line",
       inserted: [],
       patched: [{ id, content }],
@@ -142,7 +153,10 @@ export class Writer {
       const args: Json = {
         projectId: this.projectId,
         operationId,
-        expect: { generation: this.generation, artboards: { [this.artboardId]: this.revision } },
+        expect: {
+          generation: this.generation,
+          artboards: { [this.artboardId]: this.revision },
+        },
         ops: pending.ops,
         label: pending.label,
       };
@@ -151,7 +165,11 @@ export class Writer {
         answer = await this.mcp.call("write", args);
       } catch (error) {
         if (error instanceof Unreachable) {
-          this.unanswered.push({ operationId, args, artboardId: this.artboardId });
+          this.unanswered.push({
+            operationId,
+            args,
+            artboardId: this.artboardId,
+          });
           return { kind: "unanswered" };
         }
         throw error;
@@ -160,8 +178,10 @@ export class Writer {
         const result = answer.value;
         this.revision = result.artboards?.[this.artboardId] ?? this.revision;
         this.generation = result.generation ?? this.generation;
-        for (const node of pending.inserted) this.live.set(node.id, node.content);
-        for (const node of pending.patched) this.live.set(node.id, node.content);
+        for (const node of pending.inserted)
+          this.live.set(node.id, node.content);
+        for (const node of pending.patched)
+          this.live.set(node.id, node.content);
         for (const id of pending.deleted) this.live.delete(id);
         const ack: Ack = {
           operationId,
@@ -174,7 +194,10 @@ export class Writer {
         return { kind: "acked", ack };
       }
       const error = answer.error;
-      if (error.code === "stale_revision" || error.code === "stale_generation") {
+      if (
+        error.code === "stale_revision" ||
+        error.code === "stale_generation"
+      ) {
         // Nothing was stored for this operation ID, so the batch goes again
         // under the same ID with the current revisions.
         const current = error.current ?? {};
@@ -182,7 +205,8 @@ export class Writer {
         const generation = current.generation;
         if (typeof revision === "number") this.revision = revision;
         if (typeof generation === "number") this.generation = generation;
-        if (typeof revision !== "number" && typeof generation !== "number") await this.sync();
+        if (typeof revision !== "number" && typeof generation !== "number")
+          await this.sync();
         this.retries += 1;
         continue;
       }

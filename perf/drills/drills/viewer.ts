@@ -12,9 +12,21 @@
 
 import { closeSync, existsSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { type Context, type DrillResult, drillDir, seedInto, server, token } from "../lib/context.ts";
+import {
+  type Context,
+  type DrillResult,
+  drillDir,
+  seedInto,
+  server,
+  token,
+} from "../lib/context.ts";
 import { AGENTS, Mcp } from "../lib/mcp.ts";
-import { differences, freshRead, nodeCount, type ViewerState } from "../lib/sync.ts";
+import {
+  differences,
+  freshRead,
+  nodeCount,
+  type ViewerState,
+} from "../lib/sync.ts";
 import { check, log, median, ms, now, sleep, tag } from "../lib/util.ts";
 import { ATOM, Writer } from "../lib/writer.ts";
 
@@ -36,12 +48,14 @@ export async function viewer(ctx: Context, port: number): Promise<DrillResult> {
     const path = join(dir, `viewer-${label}.json`);
     if (existsSync(path)) rmSync(path);
     const stdin = child?.stdin;
-    if (!stdin || typeof stdin === "number") throw new Error("the viewer has no stdin");
+    if (!stdin || typeof stdin === "number")
+      throw new Error("the viewer has no stdin");
     stdin.write(`dump ${path}\n`);
     stdin.flush();
     const deadline = now() + 10_000;
     while (!existsSync(path)) {
-      if (now() > deadline) throw new Error("the viewer did not answer a dump within 10 s");
+      if (now() > deadline)
+        throw new Error("the viewer did not answer a dump within 10 s");
       await sleep(20);
     }
     return JSON.parse(readFileSync(path, "utf8")) as ViewerState;
@@ -57,13 +71,21 @@ export async function viewer(ctx: Context, port: number): Promise<DrillResult> {
     for (;;) {
       const revisions = await Promise.all(
         ARTBOARDS.map(async (artboardId) => {
-          const out = await reader.must("read", { projectId: ATOM.project, artboardId, format: "outline", depth: 1 });
+          const out = await reader.must("read", {
+            projectId: ATOM.project,
+            artboardId,
+            format: "outline",
+            depth: 1,
+          });
           return out.artboardRevision as number;
         }),
       );
       const seen = await dump(label);
       const caughtUp =
-        seen.synced && ARTBOARDS.every((id, i) => seen.artboards[id]?.revision === revisions[i]);
+        seen.synced &&
+        ARTBOARDS.every(
+          (id, i) => seen.artboards[id]?.revision === revisions[i],
+        );
       if (caughtUp || now() > deadline) {
         const waited = now() - settleStart;
         const fresh = await freshRead(srv.url, ATOM.project, ARTBOARDS);
@@ -81,13 +103,26 @@ export async function viewer(ctx: Context, port: number): Promise<DrillResult> {
     for (const [index, target] of ATOM.artboards.entries()) {
       const mcp = await Mcp.connect(srv.url, pairing, AGENTS[index]);
       await mcp.declare(ATOM.project);
-      const writer = new Writer(mcp, ATOM.project, target.id, target.parent, `vw${runTag}w${index}`, 48);
+      const writer = new Writer(
+        mcp,
+        ATOM.project,
+        target.id,
+        target.parent,
+        `vw${runTag}w${index}`,
+        48,
+      );
       await writer.sync();
       writers.push(writer);
     }
 
     child = Bun.spawn({
-      cmd: [process.execPath, join(import.meta.dir, "..", "viewer-child.ts"), srv.url, ATOM.project, ARTBOARDS.join(",")],
+      cmd: [
+        process.execPath,
+        join(import.meta.dir, "..", "viewer-child.ts"),
+        srv.url,
+        ATOM.project,
+        ARTBOARDS.join(","),
+      ],
       stdin: "pipe",
       stdout: logFd,
       stderr: logFd,
@@ -97,10 +132,18 @@ export async function viewer(ctx: Context, port: number): Promise<DrillResult> {
 
     // Control round: the viewer watches live.
     const acksBefore = () => writers.reduce((n, w) => n + w.acks.length, 0);
-    await Promise.all(writers.map(async (w) => { for (let i = 0; i < 30; i++) await w.mixed(); }));
+    await Promise.all(
+      writers.map(async (w) => {
+        for (let i = 0; i < 30; i++) await w.mixed();
+      }),
+    );
     const control = await settle(writers[0].mcp, "control", 30_000);
     const controlDiff = differences(control.seen.artboards, control.fresh);
-    check(control.caughtUp && controlDiff.length === 0, `without a stall the viewer did not match a fresh read: ${controlDiff.join("; ") || "it never caught up"}`, failures);
+    check(
+      control.caughtUp && controlDiff.length === 0,
+      `without a stall the viewer did not match a fresh read: ${controlDiff.join("; ") || "it never caught up"}`,
+      failures,
+    );
     const controlCounters = control.seen.counters;
 
     // The stall.
@@ -127,21 +170,53 @@ export async function viewer(ctx: Context, port: number): Promise<DrillResult> {
     process.kill(pid, "SIGCONT");
     stopped = false;
     const actualStall = now() - stallStart;
-    log(`viewer: stalled ${ms(actualStall)} while ${writesDuringStall} writes were acknowledged`);
+    log(
+      `viewer: stalled ${ms(actualStall)} while ${writesDuringStall} writes were acknowledged`,
+    );
 
     const after = await settle(writers[0].mcp, "after", 60_000);
     const diff = differences(after.seen.artboards, after.fresh);
     const c = after.seen.counters;
-    check(writesDuringStall > 0, "no write was acknowledged while the viewer was stalled", failures);
-    check(refusedDuringStall === 0, `${refusedDuringStall} write(s) were refused while the viewer was stalled`, failures);
-    check(after.caughtUp, `after the stall the viewer did not catch up within 60 s (connected: ${after.seen.connected}, last error: ${c.lastError ?? "none"})`, failures);
-    check(diff.length === 0, `after the stall the viewer differs from a fresh read: ${diff.join("; ")}`, failures);
+    check(
+      writesDuringStall > 0,
+      "no write was acknowledged while the viewer was stalled",
+      failures,
+    );
+    check(
+      refusedDuringStall === 0,
+      `${refusedDuringStall} write(s) were refused while the viewer was stalled`,
+      failures,
+    );
+    check(
+      after.caughtUp,
+      `after the stall the viewer did not catch up within 60 s (connected: ${after.seen.connected}, last error: ${c.lastError ?? "none"})`,
+      failures,
+    );
+    check(
+      diff.length === 0,
+      `after the stall the viewer differs from a fresh read: ${diff.join("; ")}`,
+      failures,
+    );
 
     const recovered: string[] = [];
-    if (c.closes > controlCounters.closes) recovered.push(`the runtime dropped the connection and the viewer opened a new one (${c.connects - controlCounters.connects}x)`);
-    if (c.resyncRequired > controlCounters.resyncRequired) recovered.push(`\`resyncRequired\` ${c.resyncRequired - controlCounters.resyncRequired}x (${Object.entries(c.resyncReasons).map(([r, n]) => `${r} ${n}`).join(", ")})`);
-    if (c.gaps > controlCounters.gaps) recovered.push(`a gap in \`seq\` ${c.gaps - controlCounters.gaps}x, answered with \`resync\``);
-    if (recovered.length === 0) recovered.push("the patches waiting for it, in order, with no resync");
+    if (c.closes > controlCounters.closes)
+      recovered.push(
+        `the runtime dropped the connection and the viewer opened a new one (${c.connects - controlCounters.connects}x)`,
+      );
+    if (c.resyncRequired > controlCounters.resyncRequired)
+      recovered.push(
+        `\`resyncRequired\` ${c.resyncRequired - controlCounters.resyncRequired}x (${Object.entries(
+          c.resyncReasons,
+        )
+          .map(([r, n]) => `${r} ${n}`)
+          .join(", ")})`,
+      );
+    if (c.gaps > controlCounters.gaps)
+      recovered.push(
+        `a gap in \`seq\` ${c.gaps - controlCounters.gaps}x, answered with \`resync\``,
+      );
+    if (recovered.length === 0)
+      recovered.push("the patches waiting for it, in order, with no resync");
 
     details.push(
       `- Viewer: a separate process mirroring the three Atom artboards over /ws like an editor tab (snapshot, patches in seq order, resync on a gap or \`resyncRequired\`, reconnect when dropped).`,

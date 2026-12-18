@@ -31,7 +31,9 @@ export function median(values: number[]): number {
 
 export function ms(value: number): string {
   if (!Number.isFinite(value)) return "n/a";
-  return value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${value.toFixed(0)} ms`;
+  return value >= 1000
+    ? `${(value / 1000).toFixed(2)} s`
+    : `${value.toFixed(0)} ms`;
 }
 
 export function bytes(value: number): string {
