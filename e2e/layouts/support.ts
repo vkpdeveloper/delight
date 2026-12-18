@@ -52,9 +52,24 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
       pageScroll: window.scrollX,
       shellScroll: shell?.scrollLeft ?? 0,
       shellOverflow: shell ? getComputedStyle(shell).overflowX : "",
+      // What pokes past the right edge outside the clipped shell, if anything.
+      wide: Array.from(document.body.querySelectorAll<HTMLElement>("*"))
+        .filter((element) => !shell?.contains(element))
+        .filter(
+          (element) =>
+            element.getBoundingClientRect().right > window.innerWidth + 0.5,
+        )
+        .slice(0, 5)
+        .map(
+          (element) =>
+            `${element.tagName.toLowerCase()}.${element.className} "${(element.textContent ?? "").slice(0, 40)}"`,
+        ),
     };
   });
-  expect(state.document, "page scroll width").toBeLessThanOrEqual(state.inner);
+  expect(
+    state.document,
+    `page scroll width (past the edge: ${state.wide.join("; ") || "none"})`,
+  ).toBeLessThanOrEqual(state.inner);
   expect(state.body, "body scroll width").toBeLessThanOrEqual(state.inner);
   expect(state.pageScroll, "page scrolled sideways").toBe(0);
   expect(state.shellScroll, "shell scrolled sideways").toBe(0);
