@@ -1,0 +1,349 @@
+//! Rechecking after edits: Delight's rules on what changed, findings on
+//! removed elements dropped, other checkers' results marked stale when the
+//! artboard moves on, exceptions applied and invalidated, and the
+//! difference from the stored list as `issueUpserted` and `issueRemoved`
+//! changes.
+
+use crate::doc::{all_artboards, artboard_nodes, author_of, library_of};
+use crate::scope::RecheckScope;
+use delight_engine::DocumentRead;
+use delight_lint::{LintContext, LintRun, reconcile};
+use delight_protocol::sync::{Change, IssueChanged, Removed};
+use delight_protocol::{
+    ActorId, Artboard, ArtboardId, ExceptionId, Issue, IssueId, IssueSource, IssueStatus, NodeId,
+    PolicyException, Revision,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The issue list after a recheck.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Recheck {
+    /// The whole list, in ID order.
+    pub issues: Vec<Issue>,
+    /// What changed against the list the recheck started from, in issue ID
+    /// order: commit these and publish them.
+    pub changes: Vec<Change>,
+    /// Exceptions that later edits invalidated in this recheck; their
+    /// findings are open again.
+    pub reopened: Vec<ExceptionId>,
+    /// The artboards Delight's rules ran on, at the revision they checked.
+    pub checked: BTreeMap<ArtboardId, Revision>,
+    /// Whether component definitions were checked.
+    pub definitions_checked: bool,
+}
+
+impl Recheck {
+    /// Whether the stored list needs no change.
+    pub fn is_unchanged(&self) -> bool {
+        self.changes.is_empty()
+    }
+}
+
+/// Runs Delight's rules again where a commit changed something and keeps
+/// the issue list true.
+#[derive(Clone, Debug)]
+pub struct Revalidator {
+    reporter: ActorId,
+}
+
+impl Revalidator {
+    /// `reporter` is recorded as `reportedBy` on new findings.
+    pub fn new(reporter: ActorId) -> Self {
+        Self { reporter }
+    }
+
+    pub fn reporter(&self) -> &ActorId {
+        &self.reporter
+    }
+
+    /// A lint context for `view` with the project's policy.
+    pub fn context<'a>(
+        &self,
+        view: &dyn DocumentRead,
+        library: &'a delight_protocol::Library,
+        now: &str,
+    ) -> LintContext<'a> {
+        LintContext::new(view.project().id, library, self.reporter.clone(), now)
+            .with_policy(view.policy())
+    }
+
+    /// Rechecks `scope` on `view` (the project after the commit), starting
+    /// from `existing` (the stored list).
+    pub fn recheck(
+        &self,
+        view: &dyn DocumentRead,
+        existing: &[Issue],
+        scope: &RecheckScope,
+        now: &str,
+    ) -> Recheck {
+        if scope.is_empty() {
+            return Recheck {
+                issues: sorted(existing.to_vec()),
+                ..Recheck::default()
+            };
+        }
+        let library = library_of(view);
+        let ctx = self.context(view, &library, now);
+        let mut working: Vec<Issue> = existing
+            .iter()
+            .filter(|issue| still_exists(view, issue))
+            .cloned()
+            .collect();
+        let mut checked = BTreeMap::new();
+
+        let artboards: Vec<(Artboard, Option<BTreeSet<NodeId>>)> = if scope.everything {
+            all_artboards(view)
+                .into_iter()
+                .map(|artboard| (artboard, None))
+                .collect()
+        } else {
+            scope
+                .artboards
+                .iter()
+                .filter_map(|(id, nodes)| view.artboard(id).map(|a| (a, nodes.clone())))
+                .collect()
+        };
+        for (artboard, only) in artboards {
+            let nodes = artboard_nodes(view, &artboard.id);
+            let changed: Option<Vec<NodeId>> =
+                only.as_ref().map(|ids| ids.iter().cloned().collect());
+            let target = ctx.target(&artboard);
+            let mut found = ctx.lint_nodes(target, &nodes, changed.as_deref());
+            for issue in &mut found {
+                place(view, &artboard, issue);
+            }
+            let run = LintRun {
+                source: IssueSource::Delight,
+                revision: artboard.revision,
+                artboard_id: Some(artboard.id.clone()),
+                node_ids: only,
+                component_ids: None,
+                issues: found,
+            };
+            working = reconcile(working, run, artboard.revision, &[], &BTreeSet::new()).issues;
+            mark_stale(&mut working, &artboard.id, artboard.revision);
+            checked.insert(artboard.id.clone(), artboard.revision);
+        }
+
+        let definitions_checked = if let Some(only) = &scope.definitions {
+            let ids: Option<Vec<_>> = only.as_ref().map(|ids| ids.iter().cloned().collect());
+            let found = ctx.lint_definitions(ids.as_deref());
+            let run = LintRun {
+                source: IssueSource::Delight,
+                revision: library.revision,
+                artboard_id: None,
+                node_ids: None,
+                component_ids: only.clone(),
+                issues: found,
+            };
+            working = reconcile(working, run, library.revision, &[], &BTreeSet::new()).issues;
+            true
+        } else {
+            false
+        };
+
+        self.finish(view, existing, working, scope, checked, definitions_checked)
+    }
+
+    /// Applies exceptions, prunes resolved findings and diffs against the
+    /// starting list.
+    pub(crate) fn finish(
+        &self,
+        view: &dyn DocumentRead,
+        existing: &[Issue],
+        mut working: Vec<Issue>,
+        scope: &RecheckScope,
+        checked: BTreeMap<ArtboardId, Revision>,
+        definitions_checked: bool,
+    ) -> Recheck {
+        let before: BTreeMap<&IssueId, &Issue> =
+            existing.iter().map(|issue| (&issue.id, issue)).collect();
+        let reopened = apply_exceptions(view, &view.exceptions(), &mut working, &before, scope);
+        // A finding resolved by an earlier check leaves the list once its
+        // place is checked again.
+        working.retain(|issue| {
+            let was_resolved = before
+                .get(&issue.id)
+                .is_some_and(|old| old.status == IssueStatus::Resolved);
+            let rechecked = match &issue.artboard_id {
+                Some(id) => checked.contains_key(id),
+                None => definitions_checked,
+            };
+            !(issue.status == IssueStatus::Resolved && was_resolved && rechecked)
+        });
+        let issues = sorted(working);
+        let changes = diff(existing, &issues);
+        Recheck {
+            issues,
+            changes,
+            reopened,
+            checked,
+            definitions_checked,
+        }
+    }
+}
+
+/// Fills in where a finding is and who made the change behind it: the
+/// node's last editor, else the artboard's.
+pub(crate) fn place(view: &dyn DocumentRead, artboard: &Artboard, issue: &mut Issue) {
+    issue.page_id = Some(artboard.page_id.clone());
+    issue.artboard_id = Some(artboard.id.clone());
+    issue.revision = artboard.revision;
+    if let Some(author) = author_of(view, artboard, issue.node_id.as_ref()) {
+        issue.change_author = Some(author);
+    }
+}
+
+/// Whether the element a finding is on still exists.
+fn still_exists(view: &dyn DocumentRead, issue: &Issue) -> bool {
+    issue
+        .artboard_id
+        .as_ref()
+        .is_none_or(|id| view.artboard(id).is_some())
+        && issue
+            .node_id
+            .as_ref()
+            .is_none_or(|id| view.node(id).is_some())
+        && issue
+            .component_id
+            .as_ref()
+            .is_none_or(|id| view.component(id).is_some())
+}
+
+/// Open findings from other checkers (the shadcn lint, rendered checks) on
+/// `artboard_id` made for an older revision no longer describe it: they are
+/// stale until that checker runs again.
+pub fn mark_stale(issues: &mut [Issue], artboard_id: &ArtboardId, revision: Revision) -> usize {
+    let mut changed = 0;
+    for issue in issues.iter_mut() {
+        if issue.source != IssueSource::Delight
+            && issue.status == IssueStatus::Open
+            && issue.artboard_id.as_ref() == Some(artboard_id)
+            && issue.revision < revision
+        {
+            issue.status = IssueStatus::Stale;
+            changed += 1;
+        }
+    }
+    changed
+}
+
+/// Whether an exception's rule and scope cover a finding.
+pub fn covers(exception: &PolicyException, issue: &Issue) -> bool {
+    delight_lint::lifecycle::exception_covers(exception, issue)
+}
+
+/// Whether `exception` still excuses `issue`.
+///
+/// Exceptions are recorded against what an element was. A new exception
+/// covers every finding it names. After that:
+///
+/// - a layer's exception keeps covering its finding until the layer is
+///   edited;
+/// - an artboard's exception covers findings that appear on it later, and
+///   keeps covering each until its layer is edited;
+/// - a component's exception keeps covering its findings until the
+///   definition changes.
+///
+/// A finding whose exception no longer applies is open again and stays
+/// open; record a new exception to excuse it again.
+fn excuses(
+    view: &dyn DocumentRead,
+    exception: &PolicyException,
+    issue: &Issue,
+    before: Option<&Issue>,
+    scope: &RecheckScope,
+) -> bool {
+    if let Some(component_id) = &exception.scope.component_id
+        && view
+            .component(component_id)
+            .is_some_and(|component| component.revision > exception.revision)
+    {
+        return false;
+    }
+    if scope.new_exceptions.contains(&exception.id) {
+        return true;
+    }
+    let was_excepted = before.is_some_and(|old| old.status == IssueStatus::Excepted);
+    let since = before
+        .filter(|_| was_excepted)
+        .map_or(issue.revision, |old| old.revision);
+    let unchanged = issue
+        .node_id
+        .as_ref()
+        .and_then(|id| view.node(id))
+        .is_none_or(|node| node.last_edited_revision <= since);
+    if exception.scope.node_id.is_some() {
+        was_excepted && unchanged
+    } else if exception.scope.artboard_id.is_some() {
+        before.is_none() || (was_excepted && unchanged)
+    } else {
+        before.is_none() || was_excepted
+    }
+}
+
+/// Sets `excepted` or `open` on every open or excepted finding. Returns
+/// the exceptions whose findings went from excepted to open.
+fn apply_exceptions(
+    view: &dyn DocumentRead,
+    exceptions: &[PolicyException],
+    issues: &mut [Issue],
+    before: &BTreeMap<&IssueId, &Issue>,
+    scope: &RecheckScope,
+) -> Vec<ExceptionId> {
+    let mut reopened = BTreeSet::new();
+    for issue in issues.iter_mut() {
+        if !matches!(issue.status, IssueStatus::Open | IssueStatus::Excepted) {
+            continue;
+        }
+        let old = before.get(&issue.id).copied();
+        let covering: Vec<&PolicyException> = exceptions
+            .iter()
+            .filter(|exception| covers(exception, issue))
+            .collect();
+        let excused = covering
+            .iter()
+            .any(|exception| excuses(view, exception, issue, old, scope));
+        let was_excepted = old.is_some_and(|old| old.status == IssueStatus::Excepted)
+            || issue.status == IssueStatus::Excepted;
+        if excused {
+            // An excepted finding keeps the revision it was excused at, so
+            // a later edit to its layer can be told apart.
+            if let Some(old) = old.filter(|old| old.status == IssueStatus::Excepted) {
+                issue.revision = old.revision;
+            }
+            issue.status = IssueStatus::Excepted;
+        } else {
+            if was_excepted {
+                reopened.extend(covering.iter().map(|exception| exception.id.clone()));
+            }
+            issue.status = IssueStatus::Open;
+        }
+    }
+    reopened.into_iter().collect()
+}
+
+fn sorted(mut issues: Vec<Issue>) -> Vec<Issue> {
+    issues.sort_by(|a, b| a.id.cmp(&b.id));
+    issues
+}
+
+/// The changes that turn `before` into `after`, in issue ID order.
+pub fn diff(before: &[Issue], after: &[Issue]) -> Vec<Change> {
+    let old: BTreeMap<&IssueId, &Issue> = before.iter().map(|issue| (&issue.id, issue)).collect();
+    let new: BTreeMap<&IssueId, &Issue> = after.iter().map(|issue| (&issue.id, issue)).collect();
+    let ids: BTreeSet<&IssueId> = old.keys().chain(new.keys()).copied().collect();
+    let mut changes = Vec::new();
+    for id in ids {
+        match (old.get(id), new.get(id)) {
+            (_, Some(issue)) if old.get(id) != Some(issue) => {
+                changes.push(Change::IssueUpserted(IssueChanged {
+                    issue: Box::new((*issue).clone()),
+                }));
+            }
+            (Some(_), None) => changes.push(Change::IssueRemoved(Removed { id: id.0.clone() })),
+            _ => {}
+        }
+    }
+    changes
+}

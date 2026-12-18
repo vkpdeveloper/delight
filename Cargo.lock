@@ -254,6 +254,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-issues"
+version = "0.1.0"
+dependencies = [
+ "delight-engine",
+ "delight-lint",
+ "delight-protocol",
+ "serde_json",
+]
+
+[[package]]
 name = "delight-lint"
 version = "0.1.0"
 dependencies = [
