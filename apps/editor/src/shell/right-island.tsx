@@ -1,4 +1,4 @@
-import { History, Play, X } from "lucide-react";
+import { History, Link as LinkIcon, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { RightPanel } from "@/panels/right-panel";
@@ -62,16 +62,41 @@ export function RightIsland({
   );
 }
 
-/** Version history, Preview and Share; also used in the narrow layouts. */
+/**
+ * Copies a link to the selection for an agent's chat. Shown wherever the
+ * selection's details are, so it is one click from what was picked.
+ */
+export function CopyReferenceButton() {
+  const { actions } = useEditor();
+  const selected = useEditorState((s) => s.selection.length > 0);
+  return (
+    <IconButton
+      label="Copy selection reference"
+      icon={LinkIcon}
+      shortcut={formatShortcut(SHORTCUTS.copyReference)}
+      disabled={!selected}
+      onClick={() => void actions.copySelectionReference()}
+    />
+  );
+}
+
+/**
+ * The selection reference, version history, Preview and Share; also used
+ * in the narrow layouts.
+ */
 export function HeaderActions({ compact = false }: { compact?: boolean }) {
   const { actions } = useEditor();
   const preview = useEditorState((s) => s.mode === "preview");
 
   return (
     <>
+      <CopyReferenceButton />
       <IconButton
         label="Version history"
         icon={History}
+        // A narrow pane's top bar has room for it from 560px; below that
+        // it stays in the command menu.
+        className={compact ? "hidden min-[560px]:inline-flex" : undefined}
         onClick={() => actions.setHistoryOpen(true)}
       />
       <IconButton

@@ -8,6 +8,8 @@
 //!
 //! Each later area gets its own file here and one line below.
 
+mod attribution;
+mod issues;
 mod lifecycle;
 mod live;
 mod render;
@@ -41,6 +43,7 @@ impl App {
     /// hub's frame ticker when called inside a Tokio runtime.
     pub fn new(config: &Config, metrics: Arc<Metrics>) -> std::io::Result<Arc<Self>> {
         let runtime = Runtime::new(RuntimeConfig::new(config.projects_dir.clone()))?;
+        issues::attach(&runtime);
         let ticker = tokio::runtime::Handle::try_current()
             .ok()
             .map(|_| runtime.hub().spawn_ticker());
@@ -79,5 +82,7 @@ pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
 /// adds one line here: `.merge(<name>::routes(app.clone()))`. Handlers get
 /// the person from the `Viewer` extension and the runtime from the `App`.
 fn routes(app: &Arc<App>) -> Router<Arc<AppState>> {
-    Router::new().merge(render::routes(app.clone()))
+    Router::new()
+        .merge(attribution::routes(app.clone()))
+        .merge(render::routes(app.clone()))
 }

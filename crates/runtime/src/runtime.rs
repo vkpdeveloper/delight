@@ -1,6 +1,7 @@
 //! The runtime: open projects, the MCP backend over them, and the sync
 //! hub's snapshots.
 
+use crate::checks::{Checks, SharedChecker, follow_up};
 use crate::doc::{Actors, StoreDoc, lock};
 use crate::history::{StoreAssets, changes_between, checkpoint_id_for, load};
 use crate::project::{OpenProject, not_open};
@@ -9,7 +10,8 @@ use crate::tsx::{RuntimeTsx, print_markup};
 use delight_engine::{Engine, ProjectWriter, QueueLimits, Role, WriteContext, now_rfc3339};
 use delight_history::RestoreRequest;
 use delight_mcp::{
-    AssetUpload, Availability, Backend, BackendResult, CheckpointRequest, RecoverRequest,
+    AssetUpload, Availability, Backend, BackendResult, CheckpointRequest, LintRun, LintScope,
+    RecoverRequest,
 };
 use delight_protocol::mcp::{ProjectSummary, SharedSelection};
 use delight_protocol::sync::{
@@ -64,6 +66,10 @@ struct Shared {
     open: Mutex<BTreeMap<ProjectId, Arc<OpenProject>>>,
     closed: Mutex<BTreeSet<ProjectId>>,
     agents: Mutex<BTreeMap<ProjectId, Vec<Actor>>>,
+    checks: std::sync::OnceLock<Arc<dyn Checks>>,
+    /// Held while an agent's name and color are picked and registered, so
+    /// two sessions declaring at once can't take the same name.
+    claims: Mutex<()>,
 }
 
 /// Delight's runtime. Cheap to clone; clones share everything.
@@ -200,9 +206,17 @@ impl Runtime {
             open: Mutex::new(BTreeMap::new()),
             closed: Mutex::new(BTreeSet::new()),
             agents: Mutex::new(BTreeMap::new()),
+            checks: std::sync::OnceLock::new(),
+            claims: Mutex::new(()),
         });
         let hub = Hub::with_config(Arc::new(Source(shared.clone())), hub_config, clock);
         Ok(Self { shared, hub })
+    }
+
+    /// Attaches the design checks. Call before any project opens; returns
+    /// false if checks were already attached.
+    pub fn attach_checks(&self, checks: Arc<dyn Checks>) -> bool {
+        self.shared.checks.set(checks).is_ok()
     }
 
     pub fn hub(&self) -> &Hub {
@@ -283,6 +297,8 @@ impl Runtime {
         let request = request.clone();
         let hub = self.hub.clone();
         let actor = actor.clone();
+        let checks = self.shared.checks.get().cloned();
+        let handle = project.clone();
         project.submit(&lane(&actor), move |writer| {
             if let Some(bytes) = content {
                 writer.with_store_mut(|doc| doc.stage_content(bytes));
@@ -293,6 +309,10 @@ impl Runtime {
             if let Some(commit) = &outcome.commit {
                 let published = writer.read(|doc| to_sync(doc, commit, &actor));
                 hub.publish(published);
+                if let Some(checks) = &checks {
+                    let follow = writer.read(|doc| checks.after_commit(doc, commit));
+                    follow_up(&handle, writer, &hub, checks, follow);
+                }
             }
             Ok(outcome.result)
         })
@@ -430,7 +450,14 @@ impl Shared {
                 ),
             ));
         }
-        let writer = ProjectWriter::new(doc, self.engine.clone());
+        let engine = match self.checks.get() {
+            Some(checks) => self
+                .engine
+                .clone()
+                .with_checker(SharedChecker(checks.checker())),
+            None => self.engine.clone(),
+        };
+        let writer = ProjectWriter::new(doc, engine);
         let project = OpenProject::start(
             id.clone(),
             file_name.to_owned(),
@@ -705,6 +732,23 @@ impl Backend for Runtime {
         Ok(handle.read(delight_engine::DocumentRead::policy))
     }
 
+    fn lint(&self, project: &ProjectId, scope: &LintScope) -> BackendResult<Availability<LintRun>> {
+        let Some(checks) = self.shared.checks.get().cloned() else {
+            return Ok(Availability::unavailable(
+                "lint_runner_missing: no lint runner is attached to this runtime",
+            ));
+        };
+        let handle = self.handle(project)?;
+        let hub = self.hub.clone();
+        let scope = scope.clone();
+        let target = handle.clone();
+        handle.submit("checks", move |writer| {
+            let (run, follow) = writer.read(|doc| checks.run(doc, &scope))?;
+            follow_up(&target, writer, &hub, &checks, follow);
+            Ok(run)
+        })
+    }
+
     fn issues(&self, project: &ProjectId) -> BackendResult<Vec<Issue>> {
         self.store_read(project, |store| store.issues(None))
     }
@@ -785,6 +829,25 @@ impl Backend for Runtime {
             },
         );
         Ok(())
+    }
+
+    fn claim_agent(
+        &self,
+        project: &ProjectId,
+        previous: Option<&Actor>,
+        assign: &dyn Fn(&[Actor]) -> Actor,
+    ) -> BackendResult<Actor> {
+        // Most calls keep the session's actor; those need no claim.
+        let actor = assign(&self.agents(project)?);
+        if previous == Some(&actor) {
+            return Ok(actor);
+        }
+        let _claim = lock(&self.shared.claims);
+        let actor = assign(&self.agents(project)?);
+        if previous != Some(&actor) {
+            self.register_agent(project, &actor)?;
+        }
+        Ok(actor)
     }
 
     fn write(&self, request: &WriteRequest, actor: &Actor) -> BackendResult<WriteResult> {

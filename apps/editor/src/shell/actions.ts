@@ -25,6 +25,7 @@ import {
   saveAgentMotion,
   saveTheme,
 } from "@/shell/preferences";
+import { selectionReference } from "@/shell/selection-reference";
 
 /** A mutable box holding the canvas controller once the canvas is ready. */
 export interface CanvasHandle {
@@ -295,6 +296,31 @@ export function createActions(
     retrySave() {
       store.set({ saveState: { status: "saving" } });
       setTimeout(() => store.set({ saveState: { status: "saved" } }), 700);
+    },
+
+    /**
+     * Copies a design link to the selection, for pasting into an agent's
+     * chat in the host app: the agent's `selection` tool resolves it to
+     * the same layers.
+     */
+    async copySelectionReference() {
+      const state = store.get();
+      const reference = selectionReference({
+        data,
+        pageId: state.pageId,
+        selection: state.selection,
+        location: window.location,
+      });
+      if (!reference) {
+        actions.toast("Select something to copy a reference to it");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(reference.url);
+        actions.toast(`Copied a reference to ${reference.summary}`);
+      } catch {
+        actions.toast("Couldn't copy the reference", "error");
+      }
     },
 
     async share() {
