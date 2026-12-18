@@ -1,0 +1,1094 @@
+//! The runtime: open projects, the MCP backend over them, and the sync
+//! hub's snapshots.
+
+use crate::doc::{Actors, StoreDoc, lock};
+use crate::history::{StoreAssets, changes_between, checkpoint_id_for, load};
+use crate::project::{OpenProject, not_open};
+use crate::seed;
+use crate::tsx::{RuntimeTsx, print_markup};
+use delight_engine::{Engine, ProjectWriter, QueueLimits, Role, WriteContext, now_rfc3339};
+use delight_history::RestoreRequest;
+use delight_mcp::{
+    AssetUpload, Availability, Backend, BackendResult, CheckpointRequest, RecoverRequest,
+};
+use delight_protocol::mcp::{ProjectSummary, SharedSelection};
+use delight_protocol::sync::{
+    Activity, ArtboardSnapshot, Change, CursorTarget, IssuesSnapshot, LibrarySnapshot, Snapshot,
+    Subscription,
+};
+use delight_protocol::{
+    Actor, ActorId, ActorKind, AgentSessionId, Artboard, ArtboardId, Asset, AssetId, AssetKind,
+    AssetLicense, CheckNotRun, CheckStatus, CheckSummary, Checkpoint, CheckpointId, Comparison,
+    DesignLink, ErrorCode, Expectations, Generation, HistoryEntry, Issue, Library, Node, NodeId,
+    Op, OperationId, Page, PageId, Policy, Project, ProjectId, ProtocolError, RenameProject,
+    RestorePlan, VersionRef, WriteRequest, WriteResult,
+};
+use delight_store::{OpenOptions, Store};
+use delight_sync::{
+    AgentPresence, Clock, Commit as SyncCommit, CommitChange, Hub, HubConfig, SnapshotSource,
+    SourceSnapshot, SystemClock,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+/// The file extension of a project.
+pub const EXTENSION: &str = "delight";
+
+/// How the runtime runs.
+#[derive(Clone, Debug)]
+pub struct RuntimeConfig {
+    /// The folder holding the `.delight` files.
+    pub projects_dir: PathBuf,
+    pub open: OpenOptions,
+    /// Per-project write queue limits.
+    pub queue: QueueLimits,
+    pub hub: HubConfig,
+}
+
+impl RuntimeConfig {
+    pub fn new(projects_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            projects_dir: projects_dir.into(),
+            open: OpenOptions::default(),
+            queue: QueueLimits::default(),
+            hub: HubConfig::default(),
+        }
+    }
+}
+
+struct Shared {
+    config: RuntimeConfig,
+    engine: Engine,
+    actors: Actors,
+    open: Mutex<BTreeMap<ProjectId, Arc<OpenProject>>>,
+    closed: Mutex<BTreeSet<ProjectId>>,
+    agents: Mutex<BTreeMap<ProjectId, Vec<Actor>>>,
+}
+
+/// Delight's runtime. Cheap to clone; clones share everything.
+#[derive(Clone)]
+pub struct Runtime {
+    shared: Arc<Shared>,
+    hub: Hub,
+}
+
+impl std::fmt::Debug for Runtime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runtime")
+            .field("projects_dir", &self.shared.config.projects_dir)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The hub's snapshot reads.
+struct Source(Arc<Shared>);
+
+impl SnapshotSource for Source {
+    fn snapshot(&self, subscription: &Subscription) -> Result<SourceSnapshot, ProtocolError> {
+        snapshot(&self.0, subscription)
+    }
+}
+
+/// The system actor the runtime writes seeds and repairs as.
+pub fn system_actor() -> Actor {
+    Actor {
+        id: ActorId("act_delightsystem".into()),
+        kind: ActorKind::System,
+        display_name: "Delight".into(),
+        color: "#6B7280".into(),
+        agent: None,
+    }
+}
+
+fn checks() -> CheckSummary {
+    CheckSummary {
+        structure: CheckStatus::Passed,
+        shadcn: CheckStatus::Unavailable(CheckNotRun {
+            reason: "lint_runner_missing".into(),
+        }),
+        visual: CheckStatus::Unavailable(CheckNotRun {
+            reason: "render_unavailable".into(),
+        }),
+    }
+}
+
+fn not_found(kind: &str, id: &str) -> ProtocolError {
+    ProtocolError::new(ErrorCode::NotFound, format!("There is no {kind} `{id}`."))
+}
+
+fn invalid(message: impl Into<String>) -> ProtocolError {
+    ProtocolError::new(ErrorCode::InvalidRequest, message)
+}
+
+/// The write-queue lane of an actor: its agent session, else its ID.
+fn lane(actor: &Actor) -> String {
+    match &actor.agent {
+        Some(agent) => agent.session_id.0.clone(),
+        None => actor.id.0.clone(),
+    }
+}
+
+fn summary(project: Project, file_name: &str) -> ProjectSummary {
+    let link = format!("/p/{}", project.id);
+    ProjectSummary {
+        project,
+        file_name: file_name.to_owned(),
+        link,
+        missing: false,
+    }
+}
+
+/// A file name from a project name: lower-case words joined by `-`.
+fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+    }
+    let out = out.trim_end_matches('-').to_owned();
+    if out.is_empty() {
+        "project".into()
+    } else {
+        out.chars().take(60).collect()
+    }
+}
+
+fn unique_file(dir: &Path, name: &str) -> String {
+    let base = slug(name);
+    let mut candidate = format!("{base}.{EXTENSION}");
+    let mut n = 2;
+    while dir.join(&candidate).exists() {
+        candidate = format!("{base}-{n}.{EXTENSION}");
+        n += 1;
+    }
+    candidate
+}
+
+fn valid_file_name(file_name: &str) -> Result<(), ProtocolError> {
+    let ok = !file_name.is_empty()
+        && !file_name.contains(['/', '\\'])
+        && !file_name.starts_with('.')
+        && file_name.ends_with(&format!(".{EXTENSION}"));
+    if ok {
+        Ok(())
+    } else {
+        Err(invalid(format!(
+            "`{file_name}` is not a project file name; use a name like `atom.{EXTENSION}` from \
+             the project list."
+        )))
+    }
+}
+
+impl Runtime {
+    /// A runtime over the `.delight` files in `config.projects_dir`.
+    pub fn new(config: RuntimeConfig) -> std::io::Result<Self> {
+        Self::with_clock(config, Arc::new(SystemClock))
+    }
+
+    /// The same with the hub on another clock, for tests.
+    pub fn with_clock(config: RuntimeConfig, clock: Arc<dyn Clock>) -> std::io::Result<Self> {
+        std::fs::create_dir_all(&config.projects_dir)?;
+        let hub_config = config.hub.clone();
+        let shared = Arc::new(Shared {
+            config,
+            engine: Engine::new().with_tsx(RuntimeTsx),
+            actors: Actors::default(),
+            open: Mutex::new(BTreeMap::new()),
+            closed: Mutex::new(BTreeSet::new()),
+            agents: Mutex::new(BTreeMap::new()),
+        });
+        let hub = Hub::with_config(Arc::new(Source(shared.clone())), hub_config, clock);
+        Ok(Self { shared, hub })
+    }
+
+    pub fn hub(&self) -> &Hub {
+        &self.hub
+    }
+
+    pub fn projects_dir(&self) -> &Path {
+        &self.shared.config.projects_dir
+    }
+
+    /// Projects open now.
+    pub fn open_projects(&self) -> Vec<ProjectId> {
+        lock(&self.shared.open).keys().cloned().collect()
+    }
+
+    /// Writes waiting across every open project.
+    pub fn queued_writes(&self) -> usize {
+        lock(&self.shared.open)
+            .values()
+            .map(|project| project.queued())
+            .sum()
+    }
+
+    /// Finishes queued writes and closes every project.
+    pub fn shutdown(&self) {
+        let projects: Vec<_> = std::mem::take(&mut *lock(&self.shared.open))
+            .into_values()
+            .collect();
+        for project in projects {
+            project.close();
+        }
+    }
+
+    /// An agent's MCP session ended: its cursors leave every project.
+    pub fn agent_session_closed(&self, session: &AgentSessionId) {
+        let mut gone = Vec::new();
+        for list in lock(&self.shared.agents).values_mut() {
+            list.retain(|actor| {
+                let ended = actor
+                    .agent
+                    .as_ref()
+                    .is_some_and(|agent| &agent.session_id == session);
+                if ended {
+                    gone.push(actor.id.clone());
+                }
+                !ended
+            });
+        }
+        gone.sort();
+        gone.dedup();
+        for actor in gone {
+            self.hub.agent_disconnected(&actor);
+        }
+    }
+
+    /// Commits a write as `actor` with `role`: queued fairly behind the
+    /// project's other writes, committed durably, then published to the hub
+    /// (the agent's presence first, then the patch with the same cursor).
+    pub fn write_as(
+        &self,
+        request: &WriteRequest,
+        actor: &Actor,
+        role: Role,
+    ) -> Result<WriteResult, ProtocolError> {
+        self.write_with(request, actor, role, None)
+    }
+
+    fn write_with(
+        &self,
+        request: &WriteRequest,
+        actor: &Actor,
+        role: Role,
+        content: Option<Vec<u8>>,
+    ) -> Result<WriteResult, ProtocolError> {
+        let project = self.handle(&request.project_id)?;
+        self.shared.actors.remember(actor);
+        let ctx = WriteContext::new(actor.clone(), role);
+        let request = request.clone();
+        let hub = self.hub.clone();
+        let actor = actor.clone();
+        project.submit(&lane(&actor), move |writer| {
+            if let Some(bytes) = content {
+                writer.with_store_mut(|doc| doc.stage_content(bytes));
+            }
+            let outcome = writer.write(&ctx, &request);
+            writer.with_store_mut(StoreDoc::clear_staged);
+            let outcome = outcome?;
+            if let Some(commit) = &outcome.commit {
+                let published = writer.read(|doc| to_sync(doc, commit, &actor));
+                hub.publish(published);
+            }
+            Ok(outcome.result)
+        })
+    }
+
+    fn handle(&self, id: &ProjectId) -> Result<Arc<OpenProject>, ProtocolError> {
+        self.shared.handle(id)
+    }
+
+    fn scan(&self) -> Vec<(String, Project)> {
+        self.shared.scan()
+    }
+
+    fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
+        self.shared.open_file(file_name)
+    }
+
+    fn summary_of(&self, project: &OpenProject) -> ProjectSummary {
+        summary(
+            project.read(|doc| delight_engine::DocumentRead::project(doc)),
+            &project.file_name,
+        )
+    }
+
+    fn store_read<T>(
+        &self,
+        id: &ProjectId,
+        f: impl FnOnce(&Store) -> delight_store::Result<T>,
+    ) -> BackendResult<T> {
+        let project = self.handle(id)?;
+        project.read(|doc| doc.store(|store| f(store).map_err(ProtocolError::from)))
+    }
+
+    /// Actors working on a project now: its agents and the people present.
+    fn active_editors(&self, id: &ProjectId) -> Vec<Actor> {
+        let mut actors: BTreeMap<ActorId, Actor> = lock(&self.shared.agents)
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(|actor| (actor.id.clone(), actor.clone()))
+            .collect();
+        for state in self.hub.presence(id) {
+            actors.insert(state.actor.id.clone(), state.actor);
+        }
+        actors.into_values().collect()
+    }
+
+    /// Runs `f` on the project's write thread with the store.
+    fn on_store<T: Send + 'static>(
+        &self,
+        id: &ProjectId,
+        actor: &Actor,
+        f: impl FnOnce(&mut StoreDoc) -> Result<T, ProtocolError> + Send + 'static,
+    ) -> Result<T, ProtocolError> {
+        let project = self.handle(id)?;
+        self.shared.actors.remember(actor);
+        project.submit(&lane(actor), move |writer| writer.with_store_mut(f))
+    }
+}
+
+impl Shared {
+    /// An open project, opening its file if no one closed it.
+    fn handle(&self, id: &ProjectId) -> Result<Arc<OpenProject>, ProtocolError> {
+        if let Some(project) = lock(&self.open).get(id) {
+            return Ok(project.clone());
+        }
+        if lock(&self.closed).contains(id) {
+            return Err(not_open(id));
+        }
+        let file = self
+            .scan()
+            .into_iter()
+            .find(|(_, project)| project.id == *id)
+            .map(|(file, _)| file)
+            .ok_or_else(|| not_found("project", id.as_str()))?;
+        self.open_file(&file)
+    }
+
+    /// Every `.delight` file in the folder, with its project record.
+    fn scan(&self) -> Vec<(String, Project)> {
+        let dir = &self.config.projects_dir;
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        let open: BTreeMap<String, Arc<OpenProject>> = lock(&self.open)
+            .values()
+            .map(|project| (project.file_name.clone(), project.clone()))
+            .collect();
+        let mut found = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some(EXTENSION) {
+                continue;
+            }
+            let Some(file) = path.file_name().and_then(|f| f.to_str()).map(str::to_owned) else {
+                continue;
+            };
+            if let Some(project) = open.get(&file) {
+                found.push((
+                    file,
+                    project.read(|doc| delight_engine::DocumentRead::project(doc)),
+                ));
+                continue;
+            }
+            let options = OpenOptions {
+                check_integrity: false,
+                ..self.config.open.clone()
+            };
+            match Store::open(&path, &options).and_then(|store| store.project()) {
+                Ok(project) => found.push((file, project)),
+                Err(error) => tracing::warn!(%error, file = %file, "skipping a project file"),
+            }
+        }
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found
+    }
+
+    fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
+        valid_file_name(file_name)?;
+        let mut open = lock(&self.open);
+        if let Some(project) = open.values().find(|p| p.file_name == file_name) {
+            return Ok(project.clone());
+        }
+        let path = self.config.projects_dir.join(file_name);
+        if !path.exists() {
+            return Err(not_found("project file", file_name)
+                .with_next_action("List projects with `project` action `list`."));
+        }
+        let store = Store::open(&path, &self.config.open)?;
+        let doc = StoreDoc::new(store, self.actors.clone())?;
+        let id = delight_engine::DocumentRead::project(&doc).id;
+        if let Some(other) = open.get(&id) {
+            return Err(ProtocolError::new(
+                ErrorCode::Conflict,
+                format!(
+                    "`{file_name}` holds project `{id}`, which is already open from `{}`.",
+                    other.file_name
+                ),
+            ));
+        }
+        let writer = ProjectWriter::new(doc, self.engine.clone());
+        let project = OpenProject::start(
+            id.clone(),
+            file_name.to_owned(),
+            path,
+            writer,
+            self.config.queue.clone(),
+        );
+        open.insert(id.clone(), project.clone());
+        drop(open);
+        lock(&self.closed).remove(&id);
+        tracing::info!(project = %id, file = %file_name, "opened project");
+        Ok(project)
+    }
+}
+
+/// The hub's commit for an engine commit.
+fn to_sync(doc: &StoreDoc, commit: &delight_engine::Commit, actor: &Actor) -> SyncCommit {
+    let project = &commit.project;
+    let mut out = SyncCommit::new(
+        project.id.clone(),
+        project.generation,
+        project.document_revision,
+        project.library_revision,
+    )
+    .with_actor(actor.clone())
+    .with_operation(commit.operation_id.clone());
+    out.artboards = commit.receipt.result.artboards.clone();
+    if let Some(label) = &commit.label {
+        out = out.with_label(label.clone());
+    }
+    if let Some(CursorTarget::Node(node)) = &commit.cursor {
+        out = out.with_focus(node.artboard_id.clone(), node.node_id.clone());
+        if let Some(artboard) = delight_engine::DocumentRead::artboard(doc, &node.artboard_id) {
+            out = out.with_page(artboard.page_id);
+        }
+    }
+    for change in &commit.changes {
+        let entry = match change {
+            Change::NodeRemoved(removed) => match doc.removed_node_artboard(&removed.id) {
+                Some(artboard) => CommitChange::in_artboard(change.clone(), artboard),
+                None => CommitChange::new(change.clone()),
+            },
+            _ => CommitChange::new(change.clone()),
+        };
+        out.changes.push(entry);
+    }
+    out
+}
+
+fn snapshot(
+    shared: &Arc<Shared>,
+    subscription: &Subscription,
+) -> Result<SourceSnapshot, ProtocolError> {
+    let project_id = match subscription {
+        Subscription::Outline(scope)
+        | Subscription::Library(scope)
+        | Subscription::Presence(scope) => &scope.project_id,
+        Subscription::Artboard(scope) => &scope.project_id,
+        Subscription::Issues(scope) => &scope.project_id,
+    };
+    let project = shared.handle(project_id)?;
+    project.read(|doc| {
+        let record = delight_engine::DocumentRead::project(doc);
+        let generation = record.generation;
+        doc.store(|store| -> Result<SourceSnapshot, ProtocolError> {
+            Ok(match subscription {
+                Subscription::Outline(_) => SourceSnapshot {
+                    generation,
+                    revision: record.document_revision,
+                    snapshot: Snapshot::Outline(store.project_map()?),
+                },
+                Subscription::Library(_) => SourceSnapshot {
+                    generation,
+                    revision: record.library_revision,
+                    snapshot: Snapshot::Library(LibrarySnapshot {
+                        library: store.library()?,
+                        policy: store.policy()?,
+                        exceptions: store.exceptions()?,
+                    }),
+                },
+                Subscription::Artboard(scope) => {
+                    let artboard = store
+                        .artboard(&scope.artboard_id)?
+                        .ok_or_else(|| not_found("artboard", scope.artboard_id.as_str()))?;
+                    let nodes = store.artboard_nodes(&scope.artboard_id)?;
+                    SourceSnapshot {
+                        generation,
+                        revision: artboard.revision,
+                        snapshot: Snapshot::Artboard(ArtboardSnapshot { artboard, nodes }),
+                    }
+                }
+                Subscription::Issues(scope) => {
+                    let revision = match &scope.artboard_id {
+                        Some(id) => {
+                            store
+                                .artboard(id)?
+                                .ok_or_else(|| not_found("artboard", id.as_str()))?
+                                .revision
+                        }
+                        None => record.document_revision,
+                    };
+                    SourceSnapshot {
+                        generation,
+                        revision,
+                        snapshot: Snapshot::Issues(IssuesSnapshot {
+                            issues: store.issues(scope.artboard_id.as_ref())?,
+                        }),
+                    }
+                }
+                Subscription::Presence(_) => {
+                    return Err(invalid("Presence comes from the hub, not the store."));
+                }
+            })
+        })
+    })
+}
+
+impl Backend for Runtime {
+    fn list_projects(&self) -> BackendResult<Vec<ProjectSummary>> {
+        Ok(self
+            .scan()
+            .into_iter()
+            .map(|(file, project)| summary(project, &file))
+            .collect())
+    }
+
+    fn open_project(&self, file_name: &str) -> BackendResult<ProjectSummary> {
+        let project = self.open_file(file_name)?;
+        Ok(self.summary_of(&project))
+    }
+
+    fn create_project(
+        &self,
+        name: &str,
+        starter: bool,
+        actor: Option<&Actor>,
+    ) -> BackendResult<ProjectSummary> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 120 {
+            return Err(invalid("A project name is 1 to 120 characters."));
+        }
+        let file_name = {
+            let _guard = lock(&self.shared.open);
+            unique_file(&self.shared.config.projects_dir, name)
+        };
+        let path = self.shared.config.projects_dir.join(&file_name);
+        let author = actor.cloned().unwrap_or_else(system_actor);
+        seed::create_blank(&path, name, starter, &author, &self.shared.config.open)?;
+        let project = self.open_file(&file_name)?;
+        Ok(self.summary_of(&project))
+    }
+
+    fn rename_project(
+        &self,
+        project: &ProjectId,
+        name: &str,
+        actor: Option<&Actor>,
+    ) -> BackendResult<ProjectSummary> {
+        let handle = self.handle(project)?;
+        let generation = handle.read(|doc| delight_engine::DocumentRead::project(doc).generation);
+        let request = WriteRequest {
+            project_id: project.clone(),
+            operation_id: OperationId::generate(),
+            expect: Expectations {
+                generation,
+                artboards: BTreeMap::new(),
+                library: None,
+                document: None,
+            },
+            ops: vec![Op::RenameProject(RenameProject {
+                name: name.to_owned(),
+            })],
+            dry_run: false,
+            label: Some("Renaming the project".into()),
+        };
+        let (actor, role) = match actor {
+            Some(actor) => (actor.clone(), Role::Editor),
+            None => (system_actor(), Role::Maintainer),
+        };
+        self.write_as(&request, &actor, role)?;
+        Ok(self.summary_of(&handle))
+    }
+
+    fn duplicate_project(
+        &self,
+        _project: &ProjectId,
+        _name: Option<&str>,
+        _actor: Option<&Actor>,
+    ) -> BackendResult<ProjectSummary> {
+        Err(invalid("Duplicating a whole project is not available in this runtime yet.")
+            .with_next_action("Export a copy with `project` action `exportCopy`, or duplicate pages and artboards with `write`."))
+    }
+
+    fn export_project_copy(
+        &self,
+        project: &ProjectId,
+        name: Option<&str>,
+    ) -> BackendResult<ProjectSummary> {
+        let handle = self.handle(project)?;
+        let record = handle.read(|doc| delight_engine::DocumentRead::project(doc));
+        let exports = self.shared.config.projects_dir.join("exports");
+        std::fs::create_dir_all(&exports).map_err(|error| {
+            ProtocolError::new(
+                ErrorCode::Io,
+                format!("Could not make the exports folder: {error}"),
+            )
+        })?;
+        let name = name.map_or_else(|| format!("{} export", record.name), str::to_owned);
+        let file = unique_file(&exports, &name);
+        let dest = exports.join(&file);
+        handle.read(|doc| doc.store(|store| store.export_copy(&dest).map(|_| ())))?;
+        let mut out = summary(record, &format!("exports/{file}"));
+        out.link = format!("/files/exports/{file}");
+        Ok(out)
+    }
+
+    fn close_project(&self, project: &ProjectId) -> BackendResult<ProjectSummary> {
+        let handle = self.handle(project)?;
+        let out = self.summary_of(&handle);
+        lock(&self.shared.open).remove(project);
+        lock(&self.shared.closed).insert(project.clone());
+        handle.close();
+        Ok(out)
+    }
+
+    fn project(&self, project: &ProjectId) -> BackendResult<Project> {
+        let handle = self.handle(project)?;
+        Ok(handle.read(|doc| delight_engine::DocumentRead::project(doc)))
+    }
+
+    fn pages(&self, project: &ProjectId) -> BackendResult<Vec<Page>> {
+        let mut pages = self.store_read(project, |store| store.pages())?;
+        pages.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+        Ok(pages)
+    }
+
+    fn artboards(
+        &self,
+        project: &ProjectId,
+        page: Option<&PageId>,
+    ) -> BackendResult<Vec<Artboard>> {
+        let pages = match page {
+            Some(page) => vec![page.clone()],
+            None => self
+                .pages(project)?
+                .into_iter()
+                .map(|page| page.id)
+                .collect(),
+        };
+        self.store_read(project, |store| {
+            let mut all = Vec::new();
+            for page in &pages {
+                let mut artboards = store.artboards(page)?;
+                artboards.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+                all.extend(artboards);
+            }
+            Ok(all)
+        })
+    }
+
+    fn nodes(&self, project: &ProjectId, artboard: &ArtboardId) -> BackendResult<Vec<Node>> {
+        self.store_read(project, |store| store.artboard_nodes(artboard))
+    }
+
+    fn library(&self, project: &ProjectId) -> BackendResult<Library> {
+        let handle = self.handle(project)?;
+        Ok(handle.read(StoreDoc::library))
+    }
+
+    fn policy(&self, project: &ProjectId) -> BackendResult<Policy> {
+        let handle = self.handle(project)?;
+        Ok(handle.read(|doc| delight_engine::DocumentRead::policy(doc)))
+    }
+
+    fn issues(&self, project: &ProjectId) -> BackendResult<Vec<Issue>> {
+        self.store_read(project, |store| store.issues(None))
+    }
+
+    fn selections(&self, project: &ProjectId) -> BackendResult<Vec<SharedSelection>> {
+        self.handle(project)?;
+        Ok(self
+            .hub
+            .presence(project)
+            .into_iter()
+            .filter(|state| state.actor.kind == ActorKind::Person && !state.selection.is_empty())
+            .map(|state| {
+                let link = DesignLink {
+                    project_id: project.clone(),
+                    page_id: state.page_id.clone(),
+                    artboard_id: state.artboard_id.clone(),
+                    node_ids: state.selection.clone(),
+                    checkpoint_id: None,
+                }
+                .to_path();
+                SharedSelection {
+                    actor: state.actor,
+                    page_id: state.page_id,
+                    artboard_id: state.artboard_id,
+                    node_ids: state.selection,
+                    link,
+                }
+            })
+            .collect())
+    }
+
+    fn history(&self, project: &ProjectId) -> BackendResult<Vec<HistoryEntry>> {
+        self.store_read(project, |store| store.history(0, 10_000))
+    }
+
+    fn checkpoints(&self, project: &ProjectId) -> BackendResult<Vec<Checkpoint>> {
+        self.store_read(project, |store| store.checkpoints())
+    }
+
+    fn artboard(&self, project: &ProjectId, artboard: &ArtboardId) -> BackendResult<Artboard> {
+        self.store_read(project, |store| store.artboard(artboard))?
+            .ok_or_else(|| not_found("artboard", artboard.as_str()))
+    }
+
+    fn locate_node(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Option<ArtboardId>> {
+        Ok(self
+            .store_read(project, |store| store.node(node))?
+            .map(|node| node.artboard_id))
+    }
+
+    fn agents(&self, project: &ProjectId) -> BackendResult<Vec<Actor>> {
+        Ok(lock(&self.shared.agents)
+            .get(project)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    fn register_agent(&self, project: &ProjectId, actor: &Actor) -> BackendResult<()> {
+        self.handle(project)?;
+        self.shared.actors.remember(actor);
+        {
+            let mut agents = lock(&self.shared.agents);
+            let list = agents.entry(project.clone()).or_default();
+            match list.iter_mut().find(|known| known.id == actor.id) {
+                Some(known) => *known = actor.clone(),
+                None => list.push(actor.clone()),
+            }
+        }
+        self.hub.set_agent_presence(
+            project,
+            actor,
+            AgentPresence {
+                page_id: None,
+                artboard_id: None,
+                cursor: None,
+                activity: Activity::Reading,
+                label: None,
+            },
+        );
+        Ok(())
+    }
+
+    fn write(&self, request: &WriteRequest, actor: &Actor) -> BackendResult<WriteResult> {
+        self.write_as(request, actor, Role::Editor)
+    }
+
+    fn upload_asset(
+        &self,
+        upload: &AssetUpload<'_>,
+        actor: &Actor,
+    ) -> BackendResult<(Asset, WriteResult)> {
+        let handle = self.handle(upload.project_id)?;
+        let sha256 = delight_store::sha256_hex(upload.bytes);
+        let existing = handle
+            .read(StoreDoc::library)
+            .assets
+            .into_iter()
+            .find(|asset| asset.sha256 == sha256);
+        if let Some(asset) = existing {
+            let project = handle.read(|doc| delight_engine::DocumentRead::project(doc));
+            let result = WriteResult {
+                project_id: project.id.clone(),
+                operation_id: upload.operation_id.clone(),
+                actor_id: actor.id.clone(),
+                generation: project.generation,
+                document_revision: project.document_revision,
+                library_revision: project.library_revision,
+                artboards: BTreeMap::new(),
+                created: Vec::new(),
+                checks: checks(),
+                replayed: false,
+                link: format!("/p/{}", project.id),
+                dry_run: None,
+            };
+            return Ok((asset, result));
+        }
+        let asset = Asset {
+            id: AssetId::generate(),
+            name: upload.name.to_owned(),
+            kind: if upload.mime.starts_with("font/") {
+                AssetKind::Font
+            } else {
+                AssetKind::Image
+            },
+            mime: upload.mime.to_owned(),
+            sha256,
+            bytes: upload.bytes.len() as u64,
+            width: None,
+            height: None,
+            license: AssetLicense::Unknown,
+            fallback_family: None,
+        };
+        let ops = vec![Op::AddAsset(delight_protocol::AddAsset {
+            asset: asset.clone(),
+        })];
+        let request = WriteRequest {
+            project_id: upload.project_id.clone(),
+            operation_id: upload.operation_id.clone(),
+            expect: upload.expect.clone(),
+            ops,
+            dry_run: false,
+            label: Some(format!("Uploading {}", upload.name)),
+        };
+        let result = self.write_with(&request, actor, Role::Editor, Some(upload.bytes.to_vec()))?;
+        Ok((asset, result))
+    }
+
+    fn undo(
+        &self,
+        _project: &ProjectId,
+        _session: &AgentSessionId,
+        _operation_id: &OperationId,
+        _actor: &Actor,
+    ) -> BackendResult<WriteResult> {
+        Err(undo_unavailable())
+    }
+
+    fn redo(
+        &self,
+        _project: &ProjectId,
+        _session: &AgentSessionId,
+        _operation_id: &OperationId,
+        _actor: &Actor,
+    ) -> BackendResult<WriteResult> {
+        Err(undo_unavailable())
+    }
+
+    fn create_checkpoint(
+        &self,
+        request: &CheckpointRequest<'_>,
+        actor: &Actor,
+    ) -> BackendResult<Checkpoint> {
+        let name = request.name.trim().to_owned();
+        if name.is_empty() || name.chars().count() > 80 {
+            return Err(invalid("A checkpoint name is 1 to 80 characters."));
+        }
+        let note = request.note.to_owned();
+        let id = request
+            .operation_id
+            .map_or_else(CheckpointId::generate, checkpoint_id_for);
+        let author = actor.clone();
+        self.on_store(request.project_id, actor, move |doc| {
+            doc.store_mut(|store| -> Result<Checkpoint, ProtocolError> {
+                if let Some(existing) = store.checkpoint(&id)? {
+                    return Ok(existing);
+                }
+                Ok(store.create_checkpoint(&delight_store::NewCheckpoint {
+                    id,
+                    name,
+                    note,
+                    author,
+                    created_at: now_rfc3339(),
+                    automatic: false,
+                })?)
+            })
+        })
+    }
+
+    fn compare(
+        &self,
+        project: &ProjectId,
+        from: &VersionRef,
+        to: &VersionRef,
+    ) -> BackendResult<Comparison> {
+        let ids: Vec<&CheckpointId> = [from, to]
+            .into_iter()
+            .filter_map(|version| match version {
+                VersionRef::Checkpoint(checkpoint) => Some(&checkpoint.checkpoint_id),
+                VersionRef::Current => None,
+            })
+            .collect();
+        let handle = self.handle(project)?;
+        handle.read(|doc| {
+            doc.store(|store| -> Result<Comparison, ProtocolError> {
+                let (history, current) = load(store, &ids)?;
+                Ok(history.compare(from, to, &current)?)
+            })
+        })
+    }
+
+    fn plan_restore(
+        &self,
+        project: &ProjectId,
+        checkpoint: &CheckpointId,
+    ) -> BackendResult<RestorePlan> {
+        let editors = self.active_editors(project);
+        let handle = self.handle(project)?;
+        handle.read(|doc| {
+            doc.store(|store| -> Result<RestorePlan, ProtocolError> {
+                let (history, current) = load(store, &[checkpoint])?;
+                Ok(history.plan_restore(checkpoint, &current, editors)?)
+            })
+        })
+    }
+
+    fn restore(
+        &self,
+        project: &ProjectId,
+        checkpoint: &CheckpointId,
+        expected_generation: Generation,
+        actor: &Actor,
+    ) -> BackendResult<WriteResult> {
+        let restored_from = checkpoint.clone();
+        let checkpoint = checkpoint.clone();
+        let author = actor.clone();
+        let project_id = project.clone();
+        let result = self.on_store(project, actor, move |doc| {
+            let operation_id = OperationId::generate();
+            let restored = doc.store(|store| {
+                let (mut history, current) = load(store, &[&checkpoint])?;
+                let restored = history.restore(
+                    RestoreRequest {
+                        checkpoint_id: checkpoint.clone(),
+                        expected_generation,
+                        operation_id: operation_id.clone(),
+                        actor: author.clone(),
+                        at: now_rfc3339(),
+                    },
+                    &current,
+                    &StoreAssets(store),
+                )?;
+                let changes = changes_between(&current, &restored.state);
+                Ok::<_, ProtocolError>((restored, changes))
+            })?;
+            let (restored, changes) = restored;
+            let project = restored.state.project.clone();
+            let result = WriteResult {
+                project_id: project_id.clone(),
+                operation_id: operation_id.clone(),
+                actor_id: author.id.clone(),
+                generation: project.generation,
+                document_revision: project.document_revision,
+                library_revision: project.library_revision,
+                artboards: restored
+                    .state
+                    .artboards
+                    .iter()
+                    .map(|snapshot| (snapshot.artboard.id.clone(), snapshot.artboard.revision))
+                    .collect(),
+                created: Vec::new(),
+                checks: checks(),
+                replayed: false,
+                link: format!("/p/{project_id}"),
+                dry_run: None,
+            };
+            let saved = restored.saved.clone();
+            let mut entry = restored.entry.clone();
+            let committed = result.clone();
+            doc.store_mut(move |store| -> Result<(), ProtocolError> {
+                store.create_checkpoint(&delight_store::NewCheckpoint {
+                    id: saved.id,
+                    name: saved.name,
+                    note: saved.note,
+                    author: author.clone(),
+                    created_at: saved.created_at,
+                    automatic: true,
+                })?;
+                entry.sequence = store.next_history_sequence()?;
+                store.commit(&delight_store::Commit {
+                    receipt: delight_store::Receipt {
+                        operation_id,
+                        actor_id: author.id.clone(),
+                        request_hash: format!("restore:{checkpoint}"),
+                        committed_at: now_rfc3339(),
+                        result: committed,
+                    },
+                    expected: None,
+                    changes,
+                    history: Some(entry),
+                    actors: vec![author],
+                    asset_content: Vec::new(),
+                })?;
+                Ok(())
+            })?;
+            Ok(result)
+        })?;
+        self.hub.generation_changed(
+            project,
+            result.generation,
+            Some(restored_from),
+            actor.id.clone(),
+        );
+        Ok(result)
+    }
+
+    fn recover(&self, request: &RecoverRequest<'_>, actor: &Actor) -> BackendResult<WriteResult> {
+        let handle = self.handle(request.project_id)?;
+        let recovery = handle.read(|doc| {
+            doc.store(|store| {
+                let (history, current) = load(store, &[request.checkpoint_id])?;
+                Ok::<_, ProtocolError>(history.recover(
+                    &delight_history::RecoverRequest {
+                        checkpoint_id: request.checkpoint_id.clone(),
+                        artboard_id: request.artboard_id.clone(),
+                        page_id: request.page_id.clone(),
+                        mode: request.mode,
+                    },
+                    &current,
+                )?)
+            })
+        })?;
+        let write = recovery.write_request(
+            request.project_id.clone(),
+            request.operation_id.clone(),
+            Some("Recovering an earlier artboard".into()),
+        );
+        self.write_as(&write, actor, Role::Editor)
+    }
+
+    fn delete_checkpoint(
+        &self,
+        project: &ProjectId,
+        checkpoint: &CheckpointId,
+        actor: &Actor,
+    ) -> BackendResult<u64> {
+        let checkpoint = checkpoint.clone();
+        self.on_store(project, actor, move |doc| {
+            doc.store_mut(|store| -> Result<u64, ProtocolError> {
+                Ok(store.delete_checkpoint(&checkpoint)?)
+            })
+        })
+    }
+
+    fn print_tsx(
+        &self,
+        project: &ProjectId,
+        _artboard: &Artboard,
+        nodes: &[Node],
+        roots: &[NodeId],
+    ) -> BackendResult<Availability<String>> {
+        let library = self.library(project)?;
+        Ok(Availability::Available(print_markup(
+            &library, nodes, roots, 64,
+        )?))
+    }
+}
+
+fn undo_unavailable() -> ProtocolError {
+    ProtocolError::new(
+        ErrorCode::InvalidRequest,
+        "Undo and redo per actor are not available in this runtime yet.",
+    )
+    .with_next_action("Make the reverse edit with `write`, or restore a checkpoint.")
+}

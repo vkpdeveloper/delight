@@ -1,0 +1,65 @@
+# Stage 1 exit profile: six agents write to the seeded Atom project for five
+# minutes, two per artboard, and agent-sim reports write acknowledgement times.
+# This is a short check of the write path, not a performance gate.
+#
+#   export DELIGHT_DIR=$(mktemp -d)
+#   cargo run -p delight-runtime --example seed_atom -- "$DELIGHT_DIR"
+#   cargo build --release -p delight-server
+#   ./target/release/delight --projects "$DELIGHT_DIR" &
+#   cargo run --release -p delight-agent-sim -- crates/agent-sim/scripts/six-writers-5min.toml
+
+name = "six writers, five minutes"
+note = "Short check of write acknowledgement on one project, not a performance gate."
+project = "prj_atom0000001"
+duration_secs = 300
+pause_ms = 100
+
+[[agents]]
+client_name = "codex-mcp-client"
+client_version = "0.80.0"
+model = "gpt-6.3-astra"
+reasoning_effort = "low"
+artboard = "ab_profile0001"
+parent = "n_profilemain1"
+
+[[agents]]
+client_name = "claude-code"
+client_version = "2.1.0"
+model = "claude-opus"
+reasoning_effort = "medium"
+artboard = "ab_profile0001"
+parent = "n_profilemain1"
+
+[[agents]]
+client_name = "cursor-vscode"
+client_version = "1.0.0"
+model = "composer-2"
+reasoning_effort = "medium"
+client_kind = "cursor"
+artboard = "ab_settings001"
+parent = "n_settingsmain"
+
+[[agents]]
+client_name = "codex-mcp-client"
+client_version = "0.80.0"
+model = "gpt-6.3-astra"
+reasoning_effort = "high"
+artboard = "ab_settings001"
+parent = "n_settingsmain"
+
+[[agents]]
+client_name = "claude-code"
+client_version = "2.1.0"
+model = "claude-sonnet"
+reasoning_effort = "low"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "gemini-cli-mcp-client"
+client_version = "0.9.0"
+model = "gemini-pro"
+reasoning_effort = "medium"
+client_kind = "gemini"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"

@@ -16,6 +16,7 @@ pub mod access;
 pub mod actors;
 pub mod agents;
 pub mod api;
+pub mod app;
 pub mod boundary;
 pub mod config;
 pub mod editor;

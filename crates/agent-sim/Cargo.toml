@@ -1,0 +1,28 @@
+[package]
+name = "delight-agent-sim"
+version = "0.1.0"
+edition.workspace = true
+description = "Scriptable MCP agents and a write load generator for a running Delight runtime."
+
+[lib]
+name = "delight_agent_sim"
+path = "src/lib.rs"
+
+[[bin]]
+name = "delight-agent-sim"
+path = "src/main.rs"
+
+[dependencies]
+delight-starter = { path = "../starter" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "io-util"] }
+toml = "0.8"
+
+[dev-dependencies]
+delight-protocol = { path = "../protocol" }
+delight-runtime = { path = "../runtime" }
+delight-server = { path = "../../apps/server" }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tempfile = "3"
+tokio-tungstenite = "0.29"

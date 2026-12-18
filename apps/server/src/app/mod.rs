@@ -1,0 +1,64 @@
+//! The server's real backend (W2-01): the runtime crate behind the three
+//! boundaries in [`crate::boundary`].
+//!
+//! - [`tools`] runs MCP tool calls on `delight_mcp::McpTools` over the
+//!   runtime, one `AgentSession` per MCP session.
+//! - [`live`] connects each editor tab to the sync hub and runs its writes.
+//! - [`lifecycle`] reports and shuts the runtime down.
+//!
+//! Each later area gets its own file here and one line below.
+
+mod lifecycle;
+mod live;
+mod tools;
+
+use crate::{AppState, config::Config, metrics::Metrics};
+use delight_mcp::{AgentSession, McpTools};
+use delight_protocol::AgentSessionId;
+use delight_runtime::{Runtime, RuntimeConfig};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
+use tokio::task::JoinHandle;
+
+/// The runtime and what the server keeps per MCP session and editor tab.
+#[derive(Clone)]
+pub struct App {
+    runtime: Runtime,
+    tools: Arc<McpTools<Runtime>>,
+    sessions: Arc<Mutex<HashMap<AgentSessionId, Arc<Mutex<AgentSession>>>>>,
+    viewers: Arc<Mutex<HashMap<crate::boundary::ConnectionId, live::Viewer>>>,
+    ticker: Arc<Mutex<Option<JoinHandle<()>>>>,
+    metrics: Arc<Metrics>,
+}
+
+impl App {
+    /// Opens the runtime over the configured projects folder. Starts the
+    /// hub's frame ticker when called inside a Tokio runtime.
+    pub fn new(config: &Config, metrics: Arc<Metrics>) -> std::io::Result<Arc<Self>> {
+        let runtime = Runtime::new(RuntimeConfig::new(config.projects_dir.clone()))?;
+        let ticker = tokio::runtime::Handle::try_current()
+            .ok()
+            .map(|_| runtime.hub().spawn_ticker());
+        Ok(Arc::new(Self {
+            tools: Arc::new(McpTools::new(runtime.clone())),
+            runtime,
+            sessions: Arc::default(),
+            viewers: Arc::default(),
+            ticker: Arc::new(Mutex::new(ticker)),
+            metrics,
+        }))
+    }
+
+    pub fn runtime(&self) -> &Runtime {
+        &self.runtime
+    }
+}
+
+/// The server state on the real runtime.
+pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
+    let metrics = Arc::new(Metrics::new());
+    let app = App::new(&config, metrics.clone())?;
+    AppState::with(config, app.clone(), app.clone(), app, metrics)
+}
