@@ -1,6 +1,7 @@
 //! The integrity check against a running server, through MCP like any
-//! agent: every client's frame is read back layer by layer and the
-//! checkpoints are listed. Receipts cannot be read this way, so this check
+//! agent: every client's frame is read back layer by layer, with each
+//! layer's parent and place among its siblings, and the checkpoints are
+//! listed. Receipts cannot be read this way, so this check
 //! covers layers and checkpoints; the check on the stopped server's files
 //! covers receipts too.
 

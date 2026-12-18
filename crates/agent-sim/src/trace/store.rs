@@ -1,7 +1,8 @@
 //! Reads the stored state for the integrity check straight from the
 //! `.delight` files, with the server stopped: each acknowledged write's
-//! receipt, every layer the ledger names and the checkpoints. It also
-//! records the history measures (file size, checkpoints, reopen time).
+//! receipt, every layer the ledger names (with its parent and place among
+//! its siblings) and the checkpoints. It also records the history measures
+//! (file size, checkpoints, reopen time).
 
 use super::{
     dataset::Dataset,
@@ -52,6 +53,8 @@ pub fn stored_node(node: &Value) -> StoredNode {
         props,
         last_edited_by: node["lastEditedBy"].as_str().map(str::to_string),
         last_edited_revision: node["lastEditedRevision"].as_u64().unwrap_or(0),
+        parent: node["parentId"].as_str().map(str::to_string),
+        order: node["order"].as_str().unwrap_or_default().to_string(),
     }
 }
 
@@ -68,7 +71,7 @@ pub fn load(
 ) -> Result<(StoredState, Vec<FileStats>)> {
     let expected = expected_nodes(acks);
     let mut operations: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for ack in acks.iter().filter(|ack| !ack.is_checkpoint()) {
+    for ack in acks.iter().filter(|ack| ack.is_write()) {
         operations
             .entry(ack.project.as_str())
             .or_default()

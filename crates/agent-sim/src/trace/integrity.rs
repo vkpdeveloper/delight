@@ -11,6 +11,10 @@
 //!   or a layer the writer owns was changed by someone else without the
 //!   writer being told.
 //!
+//! A frame's children out of the order the writer left them in counts as a
+//! lost write too: the move (or insert, or delete) that set that order is
+//! missing from the store.
+//!
 //! The check is a pure function of the ledger and a [`StoredState`], so it
 //! is tested here without a server; [`super::store`] fills the state from
 //! the `.delight` files and [`super::live`] from a running server.
@@ -35,6 +39,10 @@ pub struct StoredNode {
     pub props: BTreeMap<String, Value>,
     pub last_edited_by: Option<String>,
     pub last_edited_revision: u64,
+    /// `None` for a direct child of the artboard.
+    pub parent: Option<String>,
+    /// The fractional key that places the layer among its siblings.
+    pub order: String,
 }
 
 /// What the store holds for the layers, receipts and checkpoints the ledger
@@ -67,7 +75,7 @@ pub struct ExpectedNode {
 pub fn expected_nodes(acks: &[Ack]) -> BTreeMap<String, ExpectedNode> {
     let mut writes: Vec<&Ack> = acks
         .iter()
-        .filter(|ack| !ack.is_checkpoint() && !ack.artboards.is_empty())
+        .filter(|ack| ack.is_write() && !ack.artboards.is_empty())
         .collect();
     writes.sort_by_key(sort_key);
     let mut nodes: BTreeMap<String, ExpectedNode> = BTreeMap::new();
@@ -114,6 +122,61 @@ pub fn expected_nodes(acks: &[Ack]) -> BTreeMap<String, ExpectedNode> {
     nodes
 }
 
+/// What the ledger says a frame's children should be at the end of the run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExpectedOrder {
+    pub artboard: String,
+    /// `None` when the writer lost track of the order.
+    pub children: Option<Vec<String>>,
+    /// The acknowledged write that set this order: the last one that
+    /// changed it, not a later edit that left it alone.
+    pub operation_id: String,
+}
+
+/// The order each frame's last acknowledged write left its children in.
+pub fn expected_orders(acks: &[Ack]) -> BTreeMap<String, ExpectedOrder> {
+    let mut writes: Vec<&Ack> = acks
+        .iter()
+        .filter(|ack| ack.is_write() && !ack.artboards.is_empty() && ack.order.is_some())
+        .collect();
+    writes.sort_by_key(sort_key);
+    let mut orders: BTreeMap<String, ExpectedOrder> = BTreeMap::new();
+    for ack in writes {
+        let Some(order) = &ack.order else {
+            continue;
+        };
+        let unchanged = orders
+            .get(&order.parent)
+            .is_some_and(|earlier| earlier.children == order.children);
+        if unchanged {
+            continue;
+        }
+        orders.insert(
+            order.parent.clone(),
+            ExpectedOrder {
+                artboard: order.artboard.clone(),
+                children: order.children.clone(),
+                operation_id: ack.operation_id.clone(),
+            },
+        );
+    }
+    // A writer that lost track of its frame's order says so in a note, which
+    // holds whatever was acknowledged before or after it.
+    for ack in acks.iter().filter(|ack| ack.is_order_note()) {
+        if let Some(order) = &ack.order {
+            orders.insert(
+                order.parent.clone(),
+                ExpectedOrder {
+                    artboard: order.artboard.clone(),
+                    children: None,
+                    operation_id: ack.operation_id.clone(),
+                },
+            );
+        }
+    }
+    orders
+}
+
 fn sort_key(ack: &&Ack) -> (String, String, u64) {
     let (artboard, revision) = ack
         .artboards
@@ -155,6 +218,10 @@ pub struct IntegrityReport {
     pub checkpoints_checked: bool,
     /// Layers whose final state was compared.
     pub nodes_checked: usize,
+    /// Frames whose children's order was compared.
+    pub orders_checked: usize,
+    /// Frames whose writer lost track of the order, so it wasn't compared.
+    pub orders_unknown: usize,
     /// Acknowledged writes with a missing or older effect in the store.
     pub lost_writes: usize,
     pub lost_checkpoints: usize,
@@ -199,7 +266,7 @@ pub fn check(label: &str, acks: &[Ack], stored: &StoredState) -> IntegrityReport
         conflicts: 0,
         problems: Vec::new(),
     };
-    let writes: Vec<&Ack> = acks.iter().filter(|ack| !ack.is_checkpoint()).collect();
+    let writes: Vec<&Ack> = acks.iter().filter(|ack| ack.is_write()).collect();
     let checkpoints: Vec<&Ack> = acks.iter().filter(|ack| ack.is_checkpoint()).collect();
 
     // Receipts: each acknowledged write is stored, with the same outcome.
@@ -342,6 +409,70 @@ pub fn check(label: &str, acks: &[Ack], stored: &StoredState) -> IntegrityReport
         }
     }
 
+    // The order of each frame's children. Layers that are missing or
+    // stored where they shouldn't be are reported above, so only the
+    // relative order of the ones on both sides is compared here.
+    let orders = expected_orders(acks);
+    let mut orders_checked = 0;
+    let mut orders_unknown = 0;
+    for (frame, want) in &orders {
+        let Some(children) = &want.children else {
+            orders_unknown += 1;
+            continue;
+        };
+        orders_checked += 1;
+        let wanted: HashSet<&str> = children.iter().map(String::as_str).collect();
+        let mut under: Vec<(&str, &StoredNode)> = stored
+            .nodes
+            .iter()
+            .filter(|(id, node)| {
+                node.parent.as_deref() == Some(frame.as_str()) && wanted.contains(id.as_str())
+            })
+            .map(|(id, node)| (id.as_str(), node))
+            .collect();
+        under.sort_by(|(a_id, a), (b_id, b)| a.order.cmp(&b.order).then_with(|| a_id.cmp(b_id)));
+        let have: Vec<&str> = under.iter().map(|(id, _)| *id).collect();
+        let present: HashSet<&str> = have.iter().copied().collect();
+        let mut misplaced = false;
+        for id in children {
+            if let Some(node) = stored.nodes.get(id)
+                && node.parent.as_deref() != Some(frame.as_str())
+                && expected.get(id).is_some_and(|node| node.exists)
+            {
+                misplaced = true;
+                findings.lost(
+                    &want.operation_id,
+                    format!(
+                        "{id} should be in {frame} after {} but is under {}",
+                        want.operation_id,
+                        node.parent.as_deref().unwrap_or(&node.artboard)
+                    ),
+                );
+            }
+        }
+        if misplaced {
+            continue;
+        }
+        let should: Vec<&str> = children
+            .iter()
+            .map(String::as_str)
+            .filter(|id| present.contains(id))
+            .collect();
+        if let Some(at) = should.iter().zip(&have).position(|(a, b)| a != b) {
+            findings.lost(
+                &want.operation_id,
+                format!(
+                    "{frame}'s children are out of the order {} left them in: place {} holds {} \
+                     instead of {}",
+                    want.operation_id,
+                    at + 1,
+                    have[at],
+                    should[at]
+                ),
+            );
+        }
+    }
+
     // Checkpoints.
     if let Some(stored_checkpoints) = &stored.checkpoints {
         for ack in &checkpoints {
@@ -366,6 +497,8 @@ pub fn check(label: &str, acks: &[Ack], stored: &StoredState) -> IntegrityReport
         receipts_checked: stored.receipts.is_some(),
         checkpoints_checked: stored.checkpoints.is_some(),
         nodes_checked: expected.len(),
+        orders_checked,
+        orders_unknown,
         lost_writes,
         lost_checkpoints: findings.lost_checkpoints,
         silent_conflicts: findings.conflicts,
@@ -381,6 +514,9 @@ pub(crate) fn consistent_state(acks: &[Ack]) -> StoredState {
     let mut receipts = HashMap::new();
     let mut checkpoints = HashSet::new();
     for ack in acks {
+        if ack.is_order_note() {
+            continue;
+        }
         if ack.is_checkpoint() {
             if let Some(id) = &ack.checkpoint_id {
                 checkpoints.insert(id.clone());
@@ -396,10 +532,21 @@ pub(crate) fn consistent_state(acks: &[Ack]) -> StoredState {
             },
         );
     }
+    let mut places: HashMap<String, (String, String)> = HashMap::new();
+    for (frame, want) in expected_orders(acks) {
+        for (index, child) in want.children.into_iter().flatten().enumerate() {
+            places.insert(child, (frame.clone(), format!("a{index:04}")));
+        }
+    }
     let nodes = expected_nodes(acks)
         .into_iter()
         .filter(|(_, want)| want.exists)
         .map(|(id, want)| {
+            let (parent, order) = places
+                .get(&id)
+                .map_or((None, String::new()), |(frame, order)| {
+                    (Some(frame.clone()), order.clone())
+                });
             (
                 id,
                 StoredNode {
@@ -407,6 +554,8 @@ pub(crate) fn consistent_state(acks: &[Ack]) -> StoredState {
                     props: want.props,
                     last_edited_by: Some(want.actor_id),
                     last_edited_revision: want.revision,
+                    parent,
+                    order,
                 },
             )
         })
@@ -421,7 +570,7 @@ pub(crate) fn consistent_state(acks: &[Ack]) -> StoredState {
 
 #[cfg(test)]
 mod tests {
-    use super::super::ledger::{NodeChange, NodeTouch};
+    use super::super::ledger::{ChildOrder, NodeChange, NodeTouch};
     use super::*;
     use serde_json::json;
 
@@ -443,6 +592,7 @@ mod tests {
             removed: Vec::new(),
             checkpoint_id: None,
             replayed: false,
+            order: None,
         }
     }
 
@@ -535,6 +685,8 @@ mod tests {
                 props: BTreeMap::new(),
                 last_edited_by: Some("act_a".into()),
                 last_edited_revision: 2,
+                parent: None,
+                order: String::new(),
             },
         );
         let report = check("after restart", &acks, &stored);
@@ -588,6 +740,132 @@ mod tests {
         let report = check("after run", &acks, &stored);
         assert_eq!(report.lost_checkpoints, 1);
         assert!(!report.passed);
+    }
+
+    fn ordered(mut ack: Ack, children: Option<&[&str]>) -> Ack {
+        ack.order = Some(ChildOrder {
+            parent: "n_frame".into(),
+            artboard: "ab_1".into(),
+            children: children.map(|ids| ids.iter().map(|id| id.to_string()).collect()),
+        });
+        ack
+    }
+
+    /// One writer's frame: three sections inserted, then the last moved to
+    /// the front, then an edit that leaves the order as it is.
+    fn frame_ledger() -> Vec<Ack> {
+        let mut setup = write("op_f0", "act_a", 1, 2);
+        setup.kind = "setup".into();
+        setup.changes = vec![change("n_frame", true, "frame")];
+        let setup = ordered(setup, Some(&[][..]));
+        let mut inserts = Vec::new();
+        let mut children: Vec<&str> = Vec::new();
+        for (i, id) in ["n_s1", "n_s2", "n_s3"].into_iter().enumerate() {
+            let before = 2 + i as u64;
+            let mut insert = write(&format!("op_f{}", i + 1), "act_a", before, before + 1);
+            insert.kind = "insert".into();
+            insert.changes = vec![change(id, true, id)];
+            children.push(id);
+            inserts.push(ordered(insert, Some(children.as_slice())));
+        }
+        let mut move_s3 = write("op_f4", "act_a", 5, 6);
+        move_s3.kind = "move".into();
+        move_s3.touched = vec![NodeTouch {
+            id: "n_s3".into(),
+            artboard: "ab_1".into(),
+        }];
+        let move_s3 = ordered(move_s3, Some(&["n_s3", "n_s1", "n_s2"][..]));
+        let mut edit = write("op_f5", "act_a", 6, 7);
+        edit.changes = vec![change("n_s1", false, "edited")];
+        let edit = ordered(edit, Some(&["n_s3", "n_s1", "n_s2"][..]));
+        let mut acks = vec![edit, move_s3, setup];
+        acks.extend(inserts);
+        acks
+    }
+
+    #[test]
+    fn trace_integrity_passes_when_the_children_keep_their_order() {
+        let acks = frame_ledger();
+        let report = check("after run", &acks, &consistent_state(&acks));
+        assert!(report.passed, "{:?}", report.problems);
+        assert_eq!(report.orders_checked, 1);
+        assert_eq!(report.orders_unknown, 0);
+        let orders = expected_orders(&acks);
+        assert_eq!(
+            orders["n_frame"].children.as_deref(),
+            Some(&["n_s3".to_string(), "n_s1".into(), "n_s2".into()][..])
+        );
+        // The edit after the move left the order alone.
+        assert_eq!(orders["n_frame"].operation_id, "op_f4");
+    }
+
+    #[test]
+    fn trace_integrity_fails_when_a_move_is_undone() {
+        let acks = frame_ledger();
+        let mut stored = consistent_state(&acks);
+        // The store has the order from before the move: n_s3 back at the end.
+        stored.nodes.get_mut("n_s3").unwrap().order = "a9999".into();
+        let report = check("after restart", &acks, &stored);
+        assert!(!report.passed);
+        assert_eq!(report.lost_writes, 1, "{:?}", report.problems);
+        assert_eq!(report.silent_conflicts, 0);
+        assert!(
+            report.problems[0].contains("op_f4")
+                && report.problems[0].contains("place 1 holds n_s1 instead of n_s3"),
+            "{:?}",
+            report.problems
+        );
+    }
+
+    #[test]
+    fn trace_integrity_fails_when_a_child_leaves_its_frame() {
+        let acks = frame_ledger();
+        let mut stored = consistent_state(&acks);
+        stored.nodes.get_mut("n_s2").unwrap().parent = Some("n_elsewhere".into());
+        let report = check("after run", &acks, &stored);
+        assert_eq!(report.lost_writes, 1, "{:?}", report.problems);
+        assert!(
+            report.problems[0].contains("n_elsewhere"),
+            "{:?}",
+            report.problems
+        );
+    }
+
+    #[test]
+    fn trace_integrity_skips_an_order_the_writer_lost_track_of() {
+        let mut acks = frame_ledger();
+        // A write the writer gave up on may have moved a section; its next
+        // acknowledged write no longer claims an order.
+        let mut edit = write("op_f6", "act_a", 8, 9);
+        edit.changes = vec![change("n_s2", false, "edited")];
+        acks.push(ordered(edit, None));
+        let mut stored = consistent_state(&acks);
+        stored.nodes.get_mut("n_s3").unwrap().order = "a9999".into();
+        let report = check("after run", &acks, &stored);
+        assert!(report.passed, "{:?}", report.problems);
+        assert_eq!(report.orders_checked, 0);
+        assert_eq!(report.orders_unknown, 1);
+    }
+
+    #[test]
+    fn trace_integrity_skips_an_order_noted_as_unknown() {
+        // The writer's last write was given up on and may have landed: no
+        // acknowledged write follows, only the note.
+        let mut acks = frame_ledger();
+        let mut note = write("order_f9", "act_a", 0, 0);
+        note.kind = super::super::ledger::ORDER_UNKNOWN.into();
+        note.expected.clear();
+        note.artboards.clear();
+        acks.push(ordered(note, None));
+        let mut stored = consistent_state(&acks);
+        // The note isn't a write: no receipt is needed for it.
+        assert!(!stored.receipts.as_ref().unwrap().contains_key("order_f9"));
+        stored.nodes.get_mut("n_s3").unwrap().order = "a9999".into();
+        let report = check("after run", &acks, &stored);
+        assert!(report.passed, "{:?}", report.problems);
+        assert_eq!(report.acknowledged_writes, 6);
+        assert_eq!(report.orders_checked, 0);
+        assert_eq!(report.orders_unknown, 1);
     }
 
     #[test]

@@ -10,7 +10,7 @@
 
 use super::{
     conn::{self, Answer, Server},
-    ledger::{Ack, LedgerWriter, NodeChange, NodeTouch},
+    ledger::{Ack, ChildOrder, LedgerWriter, NodeChange, NodeTouch, ORDER_UNKNOWN},
     mix::{self, Holdings, OpKind},
     probe::BurstLog,
     profile::Cadence,
@@ -153,6 +153,9 @@ pub struct Writer {
     revision: u64,
     frame: String,
     subtrees: Vec<Subtree>,
+    /// Whether `subtrees` is surely the frame's order in the store. A write
+    /// that timed out and was then given up may have landed after all.
+    order_known: bool,
     counter: u64,
     rng: Rng,
     report: ClientReport,
@@ -222,6 +225,7 @@ impl Writer {
             revision,
             frame,
             subtrees: Vec::new(),
+            order_known: true,
             counter: 0,
             rng,
             report,
@@ -298,6 +302,47 @@ impl Writer {
             "n_{}w{:03}k{:07}",
             self.shared.tag, self.plan.index, self.counter
         )
+    }
+
+    /// The frame's children as the writer expects them after a write.
+    fn child_order(&self) -> ChildOrder {
+        ChildOrder {
+            parent: self.frame.clone(),
+            artboard: self.plan.artboard.clone(),
+            children: self
+                .order_known
+                .then(|| self.subtrees.iter().map(|s| s.root.clone()).collect()),
+        }
+    }
+
+    /// Notes in the ledger that the frame's children can no longer be
+    /// predicted: a write may have landed unseen and the writer gave up on
+    /// it, so no later acknowledged write is needed to record the loss.
+    fn lose_order(&mut self) -> Result<()> {
+        if !self.order_known {
+            return Ok(());
+        }
+        self.order_known = false;
+        let operation_id = format!(
+            "order_{}w{:03}c{:07}",
+            self.shared.tag, self.plan.index, self.counter
+        );
+        self.shared.ledger.append(&Ack {
+            project: self.plan.project.clone(),
+            operation_id,
+            actor_id: self.actor_id.clone(),
+            kind: ORDER_UNKNOWN.into(),
+            generation: self.generation,
+            expected: BTreeMap::new(),
+            artboards: BTreeMap::new(),
+            changes: Vec::new(),
+            touched: Vec::new(),
+            removed: Vec::new(),
+            checkpoint_id: None,
+            replayed: false,
+            order: Some(self.child_order()),
+        })?;
+        Ok(())
     }
 
     fn holdings(&self) -> Holdings {
@@ -581,6 +626,8 @@ impl Writer {
         let mut sent: Vec<Value> = Vec::new();
         let mut tries = 0usize;
         let mut replaying: Option<usize> = None;
+        // A try timed out or broke off, so it may have landed unseen.
+        let mut unsure = false;
         let fail = |report: &mut ClientReport, reason: String| {
             if measured {
                 report.counters.failed += 1;
@@ -594,6 +641,9 @@ impl Writer {
                     &mut self.report,
                     format!("{} gave up after {MAX_TRIES} tries", pending.kind),
                 );
+                if unsure {
+                    self.lose_order()?;
+                }
                 return Ok(false);
             }
             let args = match replaying {
@@ -661,6 +711,7 @@ impl Writer {
                         removed: std::mem::take(&mut pending.removed),
                         checkpoint_id: None,
                         replayed: result["replayed"].as_bool().unwrap_or(false),
+                        order: Some(self.child_order()),
                     })?;
                     if measured {
                         self.report.counters.accepted += 1;
@@ -700,6 +751,9 @@ impl Writer {
                             &mut self.report,
                             format!("{}: {}", pending.kind, conn::describe(&error)),
                         );
+                        if unsure {
+                            self.lose_order()?;
+                        }
                         return Ok(false);
                     }
                 }
@@ -730,9 +784,13 @@ impl Writer {
                         &mut self.report,
                         format!("{}: {}", pending.kind, conn::describe(&error)),
                     );
+                    if unsure {
+                        self.lose_order()?;
+                    }
                     return Ok(false);
                 }
                 Answer::TimedOut => {
+                    unsure = true;
                     if measured {
                         self.report.counters.timed_out += 1;
                         self.report.counters.retried += 1;
@@ -742,13 +800,17 @@ impl Writer {
                     replaying = sent.len().checked_sub(1);
                 }
                 Answer::Failed(message) => {
+                    unsure = true;
                     if measured {
                         self.report.counters.retried += 1;
                     }
                     let expired = session_expired(&message);
                     self.report.counters.last_failure = Some(message);
                     if expired {
-                        self.reconnect().await?;
+                        if let Err(err) = self.reconnect().await {
+                            self.lose_order()?;
+                            return Err(err);
+                        }
                     } else {
                         tokio::time::sleep(Duration::from_millis(500)).await;
                     }
@@ -847,6 +909,7 @@ impl Writer {
                     removed: Vec::new(),
                     checkpoint_id: Some(id.to_string()),
                     replayed: false,
+                    order: None,
                 })?;
                 if measured {
                     self.report.checkpoints += 1;
