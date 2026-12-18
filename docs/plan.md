@@ -528,7 +528,7 @@ Shared server start used by Wave 2 and 3 entries, referred to as **RUN**:
 export DELIGHT_DIR=$(mktemp -d)
 cargo run -p delight-runtime --example seed_atom -- "$DELIGHT_DIR"
 cargo build --release -p delight-server
-./target/release/delight --project-dir "$DELIGHT_DIR" &   # option name as W1-01 defines it
+./target/release/delight --projects "$DELIGHT_DIR" &   # W1-01 names the option --projects
 sleep 2 && curl -sf http://127.0.0.1:7410/health
 ```
 
@@ -610,7 +610,7 @@ sleep 2 && curl -sf http://127.0.0.1:7410/health
 - **Contracts:** `mcp` (`ProjectInput`, `ProjectAction`, `ProjectOutput`, `ProjectSummary`), `error` (`newer_format`, `not_found`, `integrity_failed`, `disk_full`).
 - **Scope:** the compiled editor embedded; CLI to choose the project directory and print the viewer and MCP addresses; container with a persistent project directory; start screen with recent authorized files, New, Open, Locate for a missing file, and a compatibility message for a newer format (`newer_format`) before any write; project create, open, rename, duplicate, export copy and close; resource controls (cache caps across projects, idle project eviction, headless rendering off by default on the small host).
 - **Acceptance tests (spec, stage 4 exit):** copy a project file to a fresh directory, start the binary with networking off and `PATH` stripped of Node and Bun, reopen and edit it; the container image starts with `--memory=1g --cpus=1`.
-- **Mac Mini commands:** **S**, then `cargo build --release -p delight-server`, `env -i HOME=$HOME ./target/release/delight --project-dir <copy>`, and `docker build -f packaging/Dockerfile -t delight:test .` if a container runtime is installed (report if not).
+- **Mac Mini commands:** **S**, then `cargo build --release -p delight-server`, `env -i HOME=$HOME ./target/release/delight --projects <copy>`, and `docker build -f packaging/Dockerfile -t delight:test .` if a container runtime is installed (report if not).
 
 ### W2-09 Design system and token export
 
