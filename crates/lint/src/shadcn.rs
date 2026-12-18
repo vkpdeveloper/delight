@@ -35,9 +35,11 @@ use std::time::{Duration, Instant};
 pub const SHADCN_LINT_VERSION: &str = "0.2.5";
 
 /// The toolchain's `package.json`, with the exact pinned versions. The
-/// repository installs it as the `crates/lint/toolchain` workspace, so a
-/// plain `bun install` sets up a trusted runner for tests; elsewhere,
-/// installing it in any directory does the same.
+/// repository's `postinstall` installs it on its own in
+/// `crates/lint/toolchain` (never as a workspace, so its TypeScript 6 is not
+/// mixed with the workspaces' TypeScript 7), so a plain `bun install` sets up
+/// a trusted runner for tests; elsewhere, installing it in any directory does
+/// the same.
 pub const TOOLCHAIN_PACKAGE_JSON: &str = include_str!("../toolchain/package.json");
 
 /// The toolchain directory inside this repository, installed by the

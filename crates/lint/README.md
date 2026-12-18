@@ -35,11 +35,18 @@ The runner is found from the environment:
 - `DELIGHT_LINT_TOOLCHAIN`: the toolchain directory. Defaults to
   `~/.delight/lint-toolchain`.
 
-The pinned versions live in `toolchain/package.json`, which is a workspace
-of this repository, so a plain `bun install` at the repository root installs
-the toolchain in `crates/lint/toolchain`. `shadcn::bundled_toolchain()` points
-at it. On another machine, copy that `package.json` into the directory named
-by `DELIGHT_LINT_TOOLCHAIN` and run `bun install` there.
+The pinned versions live in `toolchain/package.json`, with their own
+`toolchain/bun.lock`. The toolchain is installed on its own, not as a
+workspace of this repository: it pins TypeScript 6 for the parser, while the
+workspaces use TypeScript 7, whose package has no compiler API. In one shared
+tree a hoisted install puts `ts-api-utils` at the root next to TypeScript 7,
+and ESLint crashes. The repository's `postinstall` runs
+`bun install --cwd crates/lint/toolchain --frozen-lockfile`, so a plain
+`bun install` at the repository root still installs the toolchain in
+`crates/lint/toolchain`. `shadcn::bundled_toolchain()` points at it. After
+changing `toolchain/package.json`, run `bun install` in `crates/lint/toolchain`
+to update its lockfile. On another machine, copy that `package.json` into the
+directory named by `DELIGHT_LINT_TOOLCHAIN` and run `bun install` there.
 
 ## Tests
 

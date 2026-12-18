@@ -4,10 +4,10 @@
   "packageManager": "bun@1.4.4",
   "workspaces": [
     "apps/*",
-    "packages/*",
-    "crates/lint/toolchain"
+    "packages/*"
   ],
   "scripts": {
+    "postinstall": "bun install --cwd crates/lint/toolchain --frozen-lockfile",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
