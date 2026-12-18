@@ -243,6 +243,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-auth"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "delight-protocol",
+ "delight-server",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "delight-engine"
 version = "0.1.0"
 dependencies = [
@@ -323,6 +338,7 @@ name = "delight-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "delight-auth",
  "delight-mcp",
  "delight-protocol",
  "delight-runtime",

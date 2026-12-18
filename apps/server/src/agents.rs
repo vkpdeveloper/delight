@@ -14,6 +14,7 @@ use crate::{
         sha256_hex, write_private,
     },
 };
+use delight_auth::Permissions;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -45,6 +46,9 @@ pub struct Agent {
     /// Project files this token may use. Empty means all of them.
     #[serde(default)]
     pub projects: Vec<String>,
+    /// What this token may do. Tokens paired before permissions existed hold all of them.
+    #[serde(default)]
+    pub permissions: Permissions,
 }
 
 impl Agent {
@@ -60,6 +64,7 @@ impl Agent {
             "createdAt": self.created_at,
             "revokedAt": self.revoked_at,
             "projects": self.projects,
+            "permissions": self.permissions,
         })
     }
 }
@@ -162,8 +167,20 @@ impl AgentStore {
         write_private(&self.path, &bytes).map_err(|e| Error::io(e, "the agent list"))
     }
 
-    /// Creates a credential. The token is returned once and never stored.
+    /// Creates a credential with every permission. The token is returned
+    /// once and never stored.
     pub fn pair(&self, name: &str, projects: Vec<String>) -> Result<Paired> {
+        self.pair_with(name, projects, Permissions::all())
+    }
+
+    /// Creates a credential limited to `permissions`. The token is returned
+    /// once and never stored.
+    pub fn pair_with(
+        &self,
+        name: &str,
+        projects: Vec<String>,
+        permissions: Permissions,
+    ) -> Result<Paired> {
         let name = clean_label(name, 60);
         if name.is_empty() {
             return Err(Error::invalid(
@@ -195,6 +212,7 @@ impl AgentStore {
             created_at: now_unix(),
             revoked_at: None,
             projects,
+            permissions,
         };
         agents.push(agent.clone());
         self.save(&agents)?;
@@ -322,6 +340,29 @@ mod tests {
         drop(state);
         assert!(store.authenticate(&paired.token).is_none());
         assert_eq!(store.active_count(), 0);
+    }
+
+    #[test]
+    fn tokens_keep_their_permissions() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = AgentStore::new(dir.path().join("agents.json"));
+        let read_only = store
+            .pair_with("Reader", Vec::new(), Permissions::read_only())
+            .unwrap();
+        let found = store.authenticate(&read_only.token).unwrap();
+        assert_eq!(found.permissions, Permissions::read_only());
+        assert_eq!(found.summary()["permissions"], json!(["read", "subscribe"]));
+
+        // A token paired before permissions existed keeps all of them.
+        let older: Agent = serde_json::from_value(json!({
+            "id": "agt_old",
+            "name": "Older",
+            "color": "#E5484D",
+            "tokenSha256": "00",
+            "createdAt": 1,
+        }))
+        .unwrap();
+        assert!(older.permissions.is_all());
     }
 
     #[test]
