@@ -140,10 +140,7 @@ function CommandMenuContent() {
   const [state] = useState(() => store.get());
 
   // Agents come and go, so their Follow commands are read at open too.
-  const [all] = useState(() => [
-    ...commands,
-    ...agentCommands(actions, data),
-  ]);
+  const [all] = useState(() => [...commands, ...agentCommands(actions, data)]);
   const groups = useMemo(
     () => commandMenuGroups(query, all, state, data, actions.focusNode),
     [query, all, state, data, actions],

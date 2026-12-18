@@ -93,12 +93,14 @@ export function selectionReference({
   }
 
   const where = artboardName(data, link.artboardId);
-  const only = selection.length === 1 ? findNode(data, selection[0] ?? "") : null;
+  const only =
+    selection.length === 1 ? findNode(data, selection[0] ?? "") : null;
   let summary: string;
   if (only && only.node.id === only.artboard.id) summary = only.artboard.name;
   else if (only) summary = `${only.node.name} in ${only.artboard.name}`;
   else {
-    const count = selection.length === 1 ? "1 layer" : `${selection.length} layers`;
+    const count =
+      selection.length === 1 ? "1 layer" : `${selection.length} layers`;
     summary = where ? `${count} in ${where}` : count;
   }
 

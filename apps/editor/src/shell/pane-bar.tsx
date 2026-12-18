@@ -32,6 +32,7 @@ export function PaneBar({ layout }: { layout: Exclude<ShellLayout, "full"> }) {
   return (
     <div
       inert={hidden}
+      data-pane-bar={layout}
       className={cn(
         "pointer-events-none absolute inset-x-2 top-2 z-20 flex items-start justify-between gap-2 transition-[opacity,translate] duration-220 ease-delight",
         hidden && "-translate-y-2 opacity-0",
