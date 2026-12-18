@@ -605,15 +605,58 @@ fn two_clients_on_billing_are_told_apart() {
             });
             (a.join().unwrap(), b.join().unwrap())
         });
-        results.push(a);
-        results.push(b);
+        results.push((round, "codex", a));
+        results.push((round, "claude", b));
     }
-    let committed = results.iter().filter(|r| r.error().is_none()).count();
+    let committed = results
+        .iter()
+        .filter(|(_, _, r)| r.error().is_none())
+        .count();
     println!(
         "{committed} of {} concurrent Billing writes committed",
         results.len()
     );
     assert!(committed >= 3, "at least one write per round commits");
+
+    // A write that lost its race is refused with the current revision, and
+    // the agent sends it again against that revision, as a real agent does.
+    // Under load one agent can lose every race, so without this it might end
+    // with nothing committed.
+    for (round, who, result) in &results {
+        let Some(error) = result.error() else {
+            continue;
+        };
+        assert!(
+            matches!(
+                error.code,
+                ErrorCode::StaleRevision | ErrorCode::StaleGeneration | ErrorCode::Conflict
+            ),
+            "a lost race is a stale write, not {:?}: {}",
+            error.code,
+            error.message
+        );
+        let (session, label) = match *who {
+            "codex" => (&mut codex, "Codex button"),
+            _ => (&mut claude, "Claude button"),
+        };
+        let rev = revision(&env.runtime, atom::ARTBOARD_BILLING);
+        write(
+            tools,
+            session,
+            write_args(
+                &format!("op_{who}_billing_{round}_retry"),
+                0,
+                json!({ (atom::ARTBOARD_BILLING): rev }),
+                json!([button_op(
+                    &format!("n_{who}bill{round:03}"),
+                    atom::BILLING_MAIN,
+                    atom::ARTBOARD_BILLING,
+                    label
+                )]),
+                "Adding a button again",
+            ),
+        );
+    }
 
     let codex_info = codex_actor.agent.as_ref().unwrap();
     let claude_info = claude_actor.agent.as_ref().unwrap();
@@ -722,4 +765,48 @@ fn generation_is_zero_after_seeding() {
     assert_eq!(projects.len(), 1);
     assert_eq!(projects[0].project.name, "Atom");
     assert_eq!(projects[0].file_name, atom::FILE);
+}
+
+#[test]
+fn agents_declaring_at_once_get_unique_names() {
+    // Many agents declare at the same moment, the way agent-sim starts its
+    // writers. A person tells them apart by name, so no two may share one.
+    const AGENTS: usize = 48;
+    let env = env();
+    let clients = [
+        "codex-mcp-client",
+        "claude-code",
+        "cursor-vscode",
+        "gemini-cli-mcp-client",
+    ];
+    let start = std::sync::Barrier::new(AGENTS);
+    let tools = &env.tools;
+    let actors: Vec<_> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..AGENTS)
+            .map(|index| {
+                let start = &start;
+                scope.spawn(move || {
+                    let mut agent = session(clients[index % clients.len()], "1.0.0");
+                    start.wait();
+                    context(tools, &mut agent, "model", "low", None)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+
+    let mut names: Vec<&str> = actors.iter().map(|a| a.display_name.as_str()).collect();
+    for name in &names {
+        assert_eq!(name.split(' ').count(), 2, "two-word name: {name}");
+    }
+    names.sort_unstable();
+    let before = names.len();
+    names.dedup();
+    assert_eq!(names.len(), before, "every agent has its own name");
+
+    // The first twelve colors are all different too.
+    let mut colors: Vec<&str> = actors.iter().map(|a| a.color.as_str()).collect();
+    colors.sort_unstable();
+    colors.dedup();
+    assert_eq!(colors.len(), 12, "the twelve agent colors are all in use");
 }

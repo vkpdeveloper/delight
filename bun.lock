@@ -6,7 +6,6 @@
       "name": "delight",
       "devDependencies": {
         "@biomejs/biome": "2.6.11",
-        "@playwright/test": "1.66.0",
         "turbo": "2.11.17",
       },
     },
@@ -14,9 +13,7 @@
       "name": "@delight/editor",
       "dependencies": {
         "@base-ui/react": "1.9.0",
-        "@delight/canvas": "workspace:*",
         "@delight/protocol": "workspace:*",
-        "@delight/sync-client": "workspace:*",
         "@fontsource-variable/geist": "5.3.1",
         "@fontsource-variable/geist-mono": "5.3.1",
         "class-variance-authority": "0.7.1",

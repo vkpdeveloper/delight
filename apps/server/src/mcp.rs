@@ -27,7 +27,6 @@ use axum::{
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use delight_auth::Permissions;
 use delight_protocol::{
     AgentSessionId, ClientInfo, ErrorCode, ProtocolError,
     mcp::{SERVER_INSTRUCTIONS, TOOL_NAMES, call_mutates, tools},
@@ -59,8 +58,6 @@ pub struct Session {
     pub agent_id: String,
     pub agent_name: String,
     pub allowed_files: Vec<String>,
-    /// What the agent's token may do.
-    pub permissions: Permissions,
     pub client: ClientInfo,
     pub protocol: String,
     pub created_at: u64,
@@ -112,7 +109,6 @@ impl Sessions {
             agent_id: agent.id.clone(),
             agent_name: agent.name.clone(),
             allowed_files: agent.projects.clone(),
-            permissions: agent.permissions,
             client,
             protocol,
             created_at: now,
@@ -388,12 +384,6 @@ async fn call_tool(
             );
         }
     };
-    // What the token may do, and whether the input is safe to hand on.
-    if let Err(error) = delight_auth::check_tool(session.permissions, name, &arguments)
-        .and_then(|()| delight_auth::input::check_tool_input(name, &arguments))
-    {
-        return rpc_result(id, tool_error(&error));
-    }
     let mutates = call_mutates(name, &arguments);
     session.calls.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();

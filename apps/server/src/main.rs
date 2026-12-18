@@ -1,7 +1,6 @@
-use delight_auth::Permissions;
 use delight_server::{
     AppState,
-    access::create_signin_link_with,
+    access::create_signin_link,
     agents::{AgentStore, connect_examples},
     config::{self, Command, Config},
 };
@@ -37,9 +36,8 @@ fn main() -> ExitCode {
             config,
             name,
             projects,
-            permissions,
             json,
-        } => pair(&config, &name, projects, permissions, json),
+        } => pair(&config, &name, projects, json),
         Command::ListAgents(config) => {
             let agents = AgentStore::new(config.agents_path()).list();
             if agents.is_empty() {
@@ -58,8 +56,7 @@ fn main() -> ExitCode {
                 } else {
                     agent.projects.join(", ")
                 };
-                let can = agent.permissions;
-                println!("{}  {}  ({state}, {scope}, {can})", agent.id, agent.name);
+                println!("{}  {}  ({state}, {scope})", agent.id, agent.name);
             }
             ExitCode::SUCCESS
         }
@@ -77,30 +74,22 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Command::SigninLink(config, permissions) => {
-            match create_signin_link_with(&config, permissions) {
-                Ok(link) => {
-                    println!("Open this link within 15 minutes to sign in. It works once:\n{link}");
-                    ExitCode::SUCCESS
-                }
-                Err(err) => {
-                    eprintln!("{}", err.message());
-                    ExitCode::FAILURE
-                }
+        Command::SigninLink(config) => match create_signin_link(&config) {
+            Ok(link) => {
+                println!("Open this link within 15 minutes to sign in. It works once:\n{link}");
+                ExitCode::SUCCESS
             }
-        }
+            Err(err) => {
+                eprintln!("{}", err.message());
+                ExitCode::FAILURE
+            }
+        },
     }
 }
 
-fn pair(
-    config: &Config,
-    name: &str,
-    projects: Vec<String>,
-    permissions: Permissions,
-    as_json: bool,
-) -> ExitCode {
+fn pair(config: &Config, name: &str, projects: Vec<String>, as_json: bool) -> ExitCode {
     let store = AgentStore::new(config.agents_path());
-    let paired = match store.pair_with(name, projects, permissions) {
+    let paired = match store.pair(name, projects) {
         Ok(paired) => paired,
         Err(err) => {
             eprintln!("{}", err.message());
@@ -119,10 +108,7 @@ fn pair(
         return ExitCode::SUCCESS;
     }
     let examples = connect_examples(&mcp_url);
-    println!(
-        "Paired {} ({}), allowed: {}.",
-        paired.agent.name, paired.agent.id, paired.agent.permissions
-    );
+    println!("Paired {} ({}).", paired.agent.name, paired.agent.id);
     println!();
     println!("Token (shown once, Delight keeps only a hash):");
     println!("  {}", paired.token);

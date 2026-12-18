@@ -3,13 +3,7 @@ import "@fontsource-variable/geist-mono";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "@/App";
-import { installFrameProbe } from "@/motion";
-import "@/motion/motion.css";
 import "./index.css";
-
-// Playwright reads frame timing from `window.__delightFrameProbe`; it only
-// watches frames while a test has started it.
-installFrameProbe();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing root element");
