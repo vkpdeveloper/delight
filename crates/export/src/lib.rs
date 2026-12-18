@@ -20,6 +20,7 @@
 
 pub mod classes;
 pub mod components;
+mod json;
 mod jsx;
 pub mod names;
 pub mod theme;
@@ -355,6 +356,58 @@ fn text_file(path: &str, contents: String) -> ExportFile {
     }
 }
 
+/// Gives an SVG a `<title>` as the first child of its root element, so
+/// linters and assistive tools can name it. An SVG that already has a title,
+/// or whose root element can't be found, is left as it is.
+fn svg_with_title(svg: &str, title: &str) -> String {
+    let title = title.trim();
+    if title.is_empty() || svg.contains("<title") {
+        return svg.to_owned();
+    }
+    let Some(start) = svg.find("<svg") else {
+        return svg.to_owned();
+    };
+    let mut quote: Option<char> = None;
+    let mut end = None;
+    for (i, c) in svg[start..].char_indices() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '>') => {
+                end = Some(start + i);
+                break;
+            }
+            (None, _) => {}
+        }
+    }
+    let Some(end) = end else {
+        return svg.to_owned();
+    };
+    if svg[..end].ends_with('/') {
+        return svg.to_owned();
+    }
+    let escaped = title
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let (head, rest) = svg.split_at(end + 1);
+    // Keep the file's own layout: on its own line, indented like the next.
+    let indent: String = rest
+        .strip_prefix('\n')
+        .map(|next| {
+            next.chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .collect()
+        })
+        .unwrap_or_default();
+    if rest.starts_with('\n') {
+        format!("{head}\n{indent}<title>{escaped}</title>{rest}")
+    } else {
+        format!("{head}<title>{escaped}</title>{rest}")
+    }
+}
+
 fn string_prop<'a>(node: &'a Node, key: &str) -> Option<&'a str> {
     match node.props.get(&PropKey::new(key)) {
         Some(PropValue::String(s)) => Some(s.value.as_str()),
@@ -455,6 +508,9 @@ struct Exporter<'a> {
     bindings: Vec<BindingRef>,
     used: BTreeMap<ComponentId, Vec<InstanceUse>>,
     assets: BTreeSet<AssetId>,
+    /// Alt text of the first image that shows each asset, used as the
+    /// `<title>` of an exported SVG.
+    asset_titles: BTreeMap<AssetId, String>,
     families: BTreeSet<String>,
     unverified: Vec<String>,
     lossy: Vec<String>,
@@ -504,6 +560,7 @@ impl<'a> Exporter<'a> {
             bindings: Vec::new(),
             used: BTreeMap::new(),
             assets: BTreeSet::new(),
+            asset_titles: BTreeMap::new(),
             families: BTreeSet::new(),
             unverified: Vec::new(),
             lossy: Vec::new(),
@@ -648,7 +705,12 @@ impl<'a> Exporter<'a> {
                     format!("/assets/{}", asset_file_name(asset)),
                 )];
                 match alt {
-                    Some(alt) => img.push(Attr::str("alt", alt)),
+                    Some(alt) => {
+                        self.asset_titles
+                            .entry(asset.id.clone())
+                            .or_insert_with(|| alt.to_owned());
+                        img.push(Attr::str("alt", alt));
+                    }
                     None => {
                         img.push(Attr::str("alt", ""));
                         self.note_unverified(format!(
@@ -1076,6 +1138,20 @@ impl<'a> Exporter<'a> {
 
     fn binary_file(&self, asset: &Asset, path: &str) -> ExportFile {
         if let Some(text) = self.snapshot.asset_text.get(&asset.id) {
+            if asset.mime == "image/svg+xml" {
+                let title = self
+                    .asset_titles
+                    .get(&asset.id)
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        let stem = asset
+                            .name
+                            .rsplit_once('.')
+                            .map_or(asset.name.as_str(), |(stem, _)| stem);
+                        stem.replace(['-', '_'], " ").trim().to_owned()
+                    });
+                return text_file(path, svg_with_title(text, &title));
+            }
             return text_file(path, text.clone());
         }
         ExportFile {
@@ -1119,10 +1195,16 @@ impl<'a> Exporter<'a> {
     fn imports(printer: &mut Printer, imports: &BTreeMap<String, BTreeSet<String>>) {
         for (path, names) in imports {
             let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            printer.line(
-                0,
-                &format!("import {{ {} }} from \"{path}\";", names.join(", ")),
-            );
+            let one_line = format!("import {{ {} }} from \"{path}\";", names.join(", "));
+            if one_line.chars().count() <= 80 {
+                printer.line(0, &one_line);
+                continue;
+            }
+            printer.line(0, "import {");
+            for name in names {
+                printer.line(1, &format!("{name},"));
+            }
+            printer.line(0, &format!("}} from \"{path}\";"));
         }
     }
 
@@ -1457,13 +1539,13 @@ impl<'a> Exporter<'a> {
             setup,
             open_issues: open_issues.iter().map(|i| i.id.clone()).collect(),
         };
-        let json = serde_json::to_string_pretty(&report).map_err(|error| {
+        let compact = serde_json::to_string(&report).map_err(|error| {
             ProtocolError::new(
                 ErrorCode::Internal,
                 format!("Could not write the report: {error}"),
             )
         })?;
-        files.push(text_file(REPORT_PATH, format!("{json}\n")));
+        files.push(text_file(REPORT_PATH, json::layout(&compact)));
         files.sort_by(|a, b| a.path.cmp(&b.path));
         files.dedup_by(|a, b| a.path == b.path);
 
