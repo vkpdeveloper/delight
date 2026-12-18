@@ -5,8 +5,10 @@ import {
   type ReactNode,
   useCallback,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import type { CanvasEngine } from "../engine";
 import type { ArtboardReveal } from "../reveal";
 import { safeAttrs, safeStyle, safeTag, VOID_TAGS } from "../sanitize";
@@ -15,9 +17,31 @@ import type { CanvasNode, NodeId } from "../types";
 import {
   ArtboardContext,
   type ArtboardScope,
+  InstanceRootContext,
   type RenderInstance,
   useArtboardScope,
 } from "./context";
+
+/** Tags the browser lets hold a shadow root. */
+const SHADOW_HOSTS = new Set([
+  "article",
+  "aside",
+  "blockquote",
+  "div",
+  "footer",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "main",
+  "nav",
+  "p",
+  "section",
+  "span",
+]);
 
 function noSubscription(): () => void {
   return () => {};
@@ -72,31 +96,43 @@ export const NodeView = memo(function NodeView({ id }: { id: NodeId }) {
   const { engine, reveal, renderInstance } = useArtboardScope();
   const node = useNode(engine.store, id);
   useRevealRevision(reveal, id);
-  const ref = useCallback(
-    (el: HTMLElement | SVGElement | null) => {
-      if (el) return engine.registerNode(id, el);
-      return undefined;
-    },
+  const register = useCallback(
+    (el: HTMLElement | SVGElement) => engine.registerNode(id, el),
     [engine, id],
+  );
+  const ref = useCallback(
+    (el: HTMLElement | SVGElement | null) => (el ? register(el) : undefined),
+    [register],
   );
   if (!node) return null;
 
   const tag = safeTag(node.tag);
   const props: Record<string, unknown> = {
     ...safeAttrs(node),
-    ref,
     "data-node-id": id,
     className: node.className || undefined,
     style: nodeStyle(node),
   };
-  if (VOID_TAGS.has(tag)) return createElement(tag, props);
+  if (node.slot) props.slot = node.slot;
+  if (VOID_TAGS.has(tag)) return createElement(tag, { ...props, ref });
 
   let content: ReactNode = visibleChildren(node, reveal).map((child) => (
     <NodeView key={child} id={child} />
   ));
-  if (node.kind === "instance" && renderInstance) {
-    const rendered = renderInstance(node);
-    if (rendered !== undefined) content = rendered;
+  if (node.kind === "instance" && renderInstance && SHADOW_HOSTS.has(tag)) {
+    const drawing = renderInstance(node);
+    if (drawing !== undefined) {
+      return (
+        <InstanceView
+          tag={tag}
+          props={props}
+          register={register}
+          drawing={drawing}
+        >
+          {content}
+        </InstanceView>
+      );
+    }
   }
   if (node.kind === "text" && node.text) {
     content =
@@ -109,8 +145,64 @@ export const NodeView = memo(function NodeView({ id }: { id: NodeId }) {
         node.text
       );
   }
-  return createElement(tag, props, content);
+  return createElement(tag, { ...props, ref }, content);
 });
+
+/** The shadow root an element holds, attaching one the first time. */
+function shadowRootOf(el: HTMLElement): ShadowRoot | null {
+  if (el.shadowRoot) return el.shadowRoot;
+  try {
+    return el.attachShadow({ mode: "open" });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A linked instance drawn by the host: the host's drawing goes into the
+ * element's own shadow root, and the instance's children stay in the light
+ * tree as canvas layers, slotted into the drawing. The element is still the
+ * layer the canvas measures, selects and moves.
+ */
+function InstanceView({
+  tag,
+  props,
+  register,
+  drawing,
+  children,
+}: {
+  tag: string;
+  props: Record<string, unknown>;
+  register: (el: HTMLElement) => () => void;
+  drawing: ReactNode;
+  children: ReactNode;
+}) {
+  // `false` when the element can't hold a shadow root: the children then
+  // draw as plain layers.
+  const [root, setRoot] = useState<ShadowRoot | null | false>(null);
+  const ref = useCallback(
+    (el: HTMLElement | null) => {
+      if (!el) return undefined;
+      const unregister = register(el);
+      setRoot(shadowRootOf(el) ?? false);
+      return unregister;
+    },
+    [register],
+  );
+  return createElement(
+    tag,
+    { ...props, ref },
+    children,
+    root
+      ? createPortal(
+          <InstanceRootContext.Provider value={root}>
+            {drawing}
+          </InstanceRootContext.Provider>,
+          root,
+        )
+      : null,
+  );
+}
 
 function useMode(engine: CanvasEngine) {
   return useSyncExternalStore(

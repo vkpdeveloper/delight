@@ -68,6 +68,11 @@ export class PreviewCache {
     return entry;
   }
 
+  /** The artboards that have a picture. */
+  ids(): IterableIterator<NodeId> {
+    return this.entries.keys();
+  }
+
   peek(id: NodeId): PreviewEntry | undefined {
     return this.entries.get(id);
   }
@@ -134,10 +139,7 @@ export function* captureDisplayList(
   const scale = root.width > 0 ? root.width / artboardSize.width : 1;
   const range = document.createRange();
   const stack: Element[] = [];
-  for (let i = artboardEl.children.length - 1; i >= 0; i--) {
-    const child = artboardEl.children[i];
-    if (child) stack.push(child);
-  }
+  pushChildren(artboardEl, stack);
   let visited = 0;
   while (stack.length > 0 && items.length < maxItems) {
     const el = stack.pop();
@@ -218,9 +220,20 @@ export function* captureDisplayList(
   return items;
 }
 
+/**
+ * Queue the elements drawn inside `el`, in the order they draw. A shadow
+ * host draws its shadow tree, and a `<slot>` draws the elements assigned to
+ * it (or its own fallback when none are), so a linked instance's drawing and
+ * the layers slotted into it are both captured.
+ */
 function pushChildren(el: Element, stack: Element[]): void {
-  for (let i = el.children.length - 1; i >= 0; i--) {
-    const child = el.children[i];
+  let children: ArrayLike<Element> = el.shadowRoot?.children ?? el.children;
+  if (el instanceof HTMLSlotElement) {
+    const assigned = el.assignedElements({ flatten: true });
+    if (assigned.length > 0) children = assigned;
+  }
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
     if (child) stack.push(child);
   }
 }

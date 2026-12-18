@@ -4,12 +4,30 @@ import type { ArtboardReveal } from "../reveal";
 import type { CanvasNode } from "../types";
 
 /**
- * Renders the inside of a linked component instance. Return `undefined` to
- * fall back to the instance's own children.
+ * Draws a linked component instance. What it returns renders in the
+ * instance's own open shadow root, so the host's styles never meet the
+ * editor's; `useInstanceRoot()` inside it gives that root, to attach
+ * stylesheets. The instance's children stay canvas layers: each is slotted
+ * by its `slot` into the matching `<slot name>` of what this returns.
+ * Return `undefined` to draw the instance's children as plain layers.
+ *
+ * It is called again when the instance's own record changes, not when its
+ * children change; children re-render themselves.
  */
 export type RenderInstance = (node: CanvasNode) => ReactNode | undefined;
 
 export const EngineContext = createContext<CanvasEngine | null>(null);
+
+/** The shadow root an instance is drawn in. */
+export const InstanceRootContext = createContext<ShadowRoot | null>(null);
+
+/**
+ * The shadow root of the instance being drawn, inside what `renderInstance`
+ * returns. `null` anywhere else.
+ */
+export function useInstanceRoot(): ShadowRoot | null {
+  return useContext(InstanceRootContext);
+}
 
 export interface ArtboardScope {
   engine: CanvasEngine;

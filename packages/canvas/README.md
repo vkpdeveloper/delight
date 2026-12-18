@@ -37,7 +37,12 @@ const store = createCanvasStore(snapshot); // { pageId, name, artboards, nodes }
   flex, grid or flow layout), and `agent` (a click on an agent's cursor or tag).
 - **Host UI over the canvas**: pass children. They render in screen space,
   and pointer and key events inside them never reach the canvas.
-- **Instances**: pass `renderInstance(node)` to draw linked components.
+- **Instances**: pass `renderInstance(node)` to draw linked components. The
+  drawing goes into the instance element's own open shadow root (read it with
+  `useInstanceRoot()` to add stylesheets), and the instance's children stay
+  canvas layers, slotted in by each child's `slot`. Call
+  `engine.refreshDrawing()` when the drawing's styles change, so pictures are
+  taken again.
 - **The engine**: `onReady(engine)` or `useCanvasEngine()` inside children
   gives `fitPage`, `fitSelection`, `actualSize`, `zoomIn`, `zoomOut`,
   `scrollIntoView`, `alignSelection`, `distributeSelection`,

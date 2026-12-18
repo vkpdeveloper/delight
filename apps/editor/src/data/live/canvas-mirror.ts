@@ -111,6 +111,7 @@ function diffRecord(
     set("locked", next.locked);
   if (current.componentId !== next.componentId)
     set("componentId", next.componentId);
+  if (current.slot !== next.slot) set("slot", next.slot);
   if (current.className !== next.className) set("className", next.className);
   if (!shallowEqual(current.style, next.style)) set("style", next.style);
   if (!shallowEqual(current.attrs, next.attrs)) set("attrs", next.attrs);
@@ -331,13 +332,15 @@ export class CanvasMirror {
         const hasAbsoluteChild = grandkids.some(
           (item) => baseString(item, "position") === "absolute",
         );
+        const inInstance = parentNode?.kind === "instance";
         const ctx: StyleContext = {
           library,
           modes,
           parent: parentLayout,
           hasAbsoluteChild,
+          inInstance,
         };
-        const key = `${modesKey}|${parentId}|${parentLayout?.layout ?? ""}|${parentLayout?.direction ?? ""}|${hasAbsoluteChild}`;
+        const key = `${modesKey}|${parentId}|${parentLayout?.layout ?? ""}|${parentLayout?.direction ?? ""}|${hasAbsoluteChild}|${inInstance}`;
         const hit = this.records.get(kid);
         let record: Record_;
         if (hit && hit.key === key && hit.library === library) {

@@ -237,6 +237,8 @@ export class CanvasEngine {
 
   private previews = new PreviewCache();
   private captureQueue = new Set<NodeId>();
+  /** Artboards whose picture predates a `refreshDrawing`. */
+  private staleDrawings = new Set<NodeId>();
   private capture: {
     id: NodeId;
     version: number;
@@ -519,6 +521,7 @@ export class CanvasEngine {
     for (const cleanup of this.cleanups) cleanup();
     this.cleanups = [];
     this.previews.clear();
+    this.staleDrawings.clear();
   }
 
   get root(): HTMLElement | null {
@@ -1451,6 +1454,21 @@ export class CanvasEngine {
     this.requestFrame();
   }
 
+  /**
+   * Tell the canvas that nodes draw differently though their records did
+   * not change, as when the stylesheet behind instance drawings changes. It
+   * measures again and retakes the artboards' pictures: mounted artboards
+   * now, the others when they next mount.
+   */
+  refreshDrawing(): void {
+    for (const id of this.previews.ids()) {
+      if (!this.readyAt.has(id)) this.staleDrawings.add(id);
+    }
+    for (const id of this.readyAt.keys()) this.captureQueue.add(id);
+    this.overviewDirty = true;
+    this.invalidateLayout();
+  }
+
   /** The topmost artboard under a viewport point. */
   artboardAt(point: Point): NodeId | null {
     const page = this.screenToPage(point);
@@ -1766,7 +1784,12 @@ export class CanvasEngine {
       this.chromeDirty = true;
       this.layoutVersion++;
       const preview = this.previews.peek(id);
-      if (!preview || preview.version !== this.store.artboardVersion(id))
+      const stale = this.staleDrawings.delete(id);
+      if (
+        stale ||
+        !preview ||
+        preview.version !== this.store.artboardVersion(id)
+      )
         this.captureQueue.add(id);
       fading = true;
     }

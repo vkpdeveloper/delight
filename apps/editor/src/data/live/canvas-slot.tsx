@@ -17,7 +17,6 @@ import {
 } from "@delight/protocol";
 import {
   type PointerEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -39,33 +38,13 @@ import type {
 import { useEditor } from "@/shell/context";
 import { assetPath } from "./assets";
 import { canvasCommitToWrite } from "./canvas-edits";
+import { CanvasInstance, useInstanceStyles } from "./canvas-instances";
 import { useLiveSession, useLiveVersion } from "./context";
 
 const NO_AGENTS: never[] = [];
 
 function px(value: number): PropValue {
   return { kind: "number", value: Math.round(value), unit: "px" };
-}
-
-/** A placeholder for a linked component, until components draw on the canvas. */
-function InstanceBox({ name }: { name: string }): ReactNode {
-  return (
-    <span
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 24,
-        padding: "4px 8px",
-        border: "1px dashed rgb(127 127 127 / 0.5)",
-        borderRadius: 6,
-        font: "500 12px/1.2 var(--font-sans, system-ui)",
-        color: "rgb(127 127 127)",
-      }}
-    >
-      {name}
-    </span>
-  );
 }
 
 /** What a creation tool makes where the person clicks. */
@@ -331,13 +310,33 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
     current.onSelectionChange([plan.select]);
   };
 
+  // Linked instances draw as the real components, sharing one stylesheet.
+  // When it changes the canvas measures them again and retakes its pictures.
+  const view = session.view();
+  const instanceStyles = useInstanceStyles(view.library);
+  useEffect(() => {
+    if (!engine) return;
+    engine.refreshDrawing();
+    return instanceStyles.onChange(() => engine.refreshDrawing());
+  }, [engine, instanceStyles]);
+  const projectId = session.projectId;
+  const assetUrl = useCallback(
+    (assetId: string) => assetPath(projectId, assetId),
+    [projectId],
+  );
   const renderInstance = useCallback(
-    (node: CanvasNode) => <InstanceBox name={node.name} />,
-    [],
+    (node: CanvasNode) => (
+      <CanvasInstance
+        node={node}
+        source={session}
+        styles={instanceStyles}
+        assetUrl={assetUrl}
+      />
+    ),
+    [session, instanceStyles, assetUrl],
   );
 
   const preview = props.mode === "preview";
-  const view = session.view();
   void version;
 
   return (

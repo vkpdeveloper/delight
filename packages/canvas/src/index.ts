@@ -31,7 +31,11 @@ export {
 } from "./engine";
 export { invertOps } from "./history";
 export { DEFAULT_LOD_CONFIG, type LodConfig } from "./lod";
-export { type RenderInstance, useCanvasEngine } from "./react/context";
+export {
+  type RenderInstance,
+  useCanvasEngine,
+  useInstanceRoot,
+} from "./react/context";
 export { DelightCanvas, type DelightCanvasProps } from "./react/DelightCanvas";
 export {
   useCanvasCamera,
