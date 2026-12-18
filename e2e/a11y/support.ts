@@ -531,11 +531,28 @@ export async function labelNotInName(page: Page): Promise<NameProblem[]> {
       }
       return out;
     };
+    const NAMED_BY_CONTENT = [
+      "button",
+      "link",
+      "tab",
+      "menuitem",
+      "menuitemcheckbox",
+      "menuitemradio",
+      "option",
+      "checkbox",
+      "radio",
+      "switch",
+      "treeitem",
+    ];
     const SELECTOR =
       "button[aria-label],a[aria-label],[role=button][aria-label],[role=tab][aria-label],[role=menuitem][aria-label],[role=option][aria-label],button[aria-labelledby],[role=tab][aria-labelledby]";
     const problems: { role: string; visible: string; name: string }[] = [];
     for (const el of document.querySelectorAll(SELECTOR)) {
       if (el.closest("[inert]") || inDesign(el)) continue;
+      // A combobox or other field shows its value, not its label, so the
+      // words on it aren't a label that must be in its name.
+      const role = el.getAttribute("role");
+      if (role !== null && !NAMED_BY_CONTENT.includes(role)) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 1 || r.height <= 1) continue;
       const shown = words(visibleText(el));

@@ -156,13 +156,19 @@ for (const zoom of ZOOMED) {
       );
       await page.keyboard.press("Escape");
 
-      // The pane bar has its own Delight menu; the one in the closed Layers
-      // drawer is inert and off screen.
-      await page
-        .getByRole("button", { name: "Delight menu" })
-        .filter({ visible: true })
-        .first()
-        .click();
+      // At 200% the window is a narrow pane, where the Delight menu lives in
+      // the Layers drawer; it is inert until the drawer opens.
+      const layers = page.getByRole("complementary", {
+        name: "Layers",
+        exact: true,
+      });
+      if ((await layers.getAttribute("inert")) !== null) {
+        await focusCanvas(page);
+        await page.keyboard.press("Alt+Digit1");
+        await expect(layers).not.toHaveAttribute("inert", "");
+        await settle(page);
+      }
+      await layers.getByRole("button", { name: "Delight menu" }).click();
       const menu = page.getByRole("menu");
       await expect(menu).toBeVisible();
       await settle(page);

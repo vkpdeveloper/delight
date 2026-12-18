@@ -513,7 +513,7 @@ async function editorActions(
         .fill(`Follow ${amber.displayName}`);
       await page.keyboard.press("Enter");
       await expect(
-        page.getByText(`Following ${amber.displayName}`),
+        page.getByText(`Following ${amber.displayName}`, { exact: true }),
       ).toBeVisible();
       await writer.addText(amber, "Follow me", "Add a note", 300, 300);
       await page.waitForTimeout(800);

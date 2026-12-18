@@ -50,6 +50,29 @@ async function expectFocusOn(target: Locator, what: string): Promise<void> {
   await expect.poll(() => hasFocus(target), { message: what }).toBe(true);
 }
 
+/**
+ * Checks that focus is inside `container` once it settles. A modal's focus
+ * guards hold focus for a frame before sending it back inside, so this
+ * polls briefly, then names where focus went if it never came back.
+ */
+async function expectStillInside(
+  page: Page,
+  container: Locator,
+  what: string,
+): Promise<void> {
+  const inside = await expect
+    .poll(() => hasFocus(container), { timeout: 1000 })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(
+    inside,
+    `${what}; focus went to ${describeStop(await focused(page))}`,
+  ).toBe(true);
+}
+
 /** Tabs `times` times and checks focus never leaves `container`. */
 async function expectFocusContained(
   page: Page,
@@ -59,17 +82,19 @@ async function expectFocusContained(
 ): Promise<void> {
   for (let i = 0; i < times; i++) {
     await page.keyboard.press("Tab");
-    expect(
-      await hasFocus(container),
-      `${what}: Tab ${i + 1} stayed inside; focus went to ${describeStop(await focused(page))}`,
-    ).toBe(true);
+    await expectStillInside(
+      page,
+      container,
+      `${what}: Tab ${i + 1} stayed inside`,
+    );
   }
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press("Shift+Tab");
-    expect(
-      await hasFocus(container),
-      `${what}: Shift+Tab ${i + 1} stayed inside; focus went to ${describeStop(await focused(page))}`,
-    ).toBe(true);
+    await expectStillInside(
+      page,
+      container,
+      `${what}: Shift+Tab ${i + 1} stayed inside`,
+    );
   }
 }
 
