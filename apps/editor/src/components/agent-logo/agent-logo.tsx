@@ -1,14 +1,31 @@
-// AgentLogo: the real logo of the tool an agent runs in, so a Claude Code
-// agent shows Claude Code's mark and a Codex agent Codex's. `tile` draws it
-// as the tool's app icon, on the tool's own colours, and `mark` draws the
-// logo alone in the current text colour.
+// AgentLogo: the real marks of the agent tools that connect to Delight, one
+// set for every place the editor names one: the Connect an agent dialog,
+// avatars, cursors and who made a change. `mark` (the default) draws the
+// logo alone, in its own colours where it has them and in the text colour
+// otherwise; `tile` draws it as the tool's app icon, on its own colours.
+// See README.md for where the marks come from.
 
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
-import type { AgentBrand } from "./brands";
+import { AGENT_BRANDS, type AgentBrand } from "./brands";
 import { ANTIGRAVITY_BLOBS, LOGO_PATHS } from "./logo-paths";
 
 export type AgentLogoVariant = "tile" | "mark";
+
+/** Every tool with a mark; `other` is a plain agent's head. */
+export type AgentLogoName = AgentBrand;
+export const AGENT_LOGO_NAMES: readonly AgentLogoName[] = AGENT_BRANDS;
+
+/**
+ * Marks drawn in their own colour when shown alone; the rest take the text
+ * colour, so they read in light and dark. Codex, Gemini and Antigravity draw
+ * their own art.
+ */
+const MARK_COLORS: Partial<Record<AgentBrand, string>> = {
+  claudeCode: "#d97757",
+  claude: "#d97757",
+  junie: "#47e054",
+};
 
 interface TileColors {
   /** The app icon's background. */
@@ -237,9 +254,17 @@ function Tile({ brand, uid }: { brand: AgentBrand; uid: string }) {
   );
 }
 
+/** The logo alone: its own colours where it has them, else the text colour. */
+function LoneMark({ brand, uid }: { brand: AgentBrand; uid: string }) {
+  if (brand === "codex") return <CodexArt uid={uid} />;
+  if (brand === "gemini") return <GeminiArt uid={uid} />;
+  if (brand === "antigravity") return <AntigravityArt uid={uid} />;
+  return <Mark brand={brand} fill={MARK_COLORS[brand] ?? "currentColor"} />;
+}
+
 export interface AgentLogoProps {
-  brand: AgentBrand;
-  /** `tile` (the default) is the tool's app icon; `mark` the logo alone. */
+  name: AgentLogoName;
+  /** `mark` (the default) is the logo alone; `tile` the tool's app icon. */
   variant?: AgentLogoVariant;
   /**
    * Names the logo for screen readers, such as "Claude Code". Without it
@@ -251,11 +276,12 @@ export interface AgentLogoProps {
 
 /** An agent tool's logo, sized by `className` (16 px by default). */
 export function AgentLogo({
-  brand,
-  variant = "tile",
+  name,
+  variant = "mark",
   label,
   className,
 }: AgentLogoProps) {
+  const brand = name;
   // Gradient, mask and filter ids must be unique on the page, and plain
   // letters so they work inside url(#…).
   const uid = `agent-logo-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
@@ -263,8 +289,8 @@ export function AgentLogo({
     <svg
       aria-hidden={label === undefined ? true : undefined}
       aria-label={label}
-      className={cn("size-4 shrink-0", className)}
-      data-agent-brand={brand}
+      className={cn("inline-block size-4 shrink-0", className)}
+      data-agent-logo={brand}
       data-variant={variant}
       focusable="false"
       role={label === undefined ? undefined : "img"}
@@ -273,7 +299,7 @@ export function AgentLogo({
       {variant === "tile" ? (
         <Tile brand={brand} uid={uid} />
       ) : (
-        <Mark brand={brand} fill="currentColor" />
+        <LoneMark brand={brand} uid={uid} />
       )}
     </svg>
   );

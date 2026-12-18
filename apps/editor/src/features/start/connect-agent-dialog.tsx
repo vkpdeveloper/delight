@@ -1,14 +1,18 @@
-// Connect an agent: pick the agent tool you use, make a token for it, and
-// copy one command (or config block) that adds Delight's MCP server to it.
-// Under that, one prompt that any agent can follow to set itself up, and the
-// raw MCP address. The last tool picked is remembered in this browser; the
-// token lives only in this page's memory, because the server shows it once.
+// Connect an agent: make one token, pick your agent from a row of tiles, and
+// copy the one command that adds Delight's MCP server to it. "Other agents"
+// gives a prompt any agent can follow instead. The last agent picked is
+// remembered in this browser; the token lives only in this page's memory,
+// because the server shows it once.
 
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
-import { Check, Copy, ExternalLink, KeyRound, X } from "lucide-react";
+import { Check, Copy, KeyRound, MessageSquareText, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  AgentLogo,
+  type AgentLogoName,
+} from "@/components/agent-logo/agent-logo";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,10 +25,10 @@ import { cn } from "@/lib/utils";
 import {
   AGENT_TOOLS,
   type AgentTool,
-  agentPrompt,
   agentSetup,
-  agentToolInfo,
   isAgentTool,
+  type SetupCommand,
+  tokenName,
 } from "./agent-setup";
 import { initialAgentTool, saveAgentTool } from "./home-preferences";
 
@@ -40,6 +44,17 @@ export interface ConnectAgentDialogProps {
 }
 
 const COPIED_MS = 2000;
+
+const LOGOS: Record<Exclude<AgentTool, "other">, AgentLogoName> = {
+  claudeCode: "claudeCode",
+  codex: "codex",
+  cursor: "cursor",
+  copilot: "copilot",
+  antigravity: "antigravity",
+  claudeDesktop: "claude",
+  opencode: "opencode",
+  junie: "junie",
+};
 
 function defaultDescribe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -68,51 +83,58 @@ function useCopy() {
 
 type Copier = ReturnType<typeof useCopy>;
 
-function CodeBlock({
+function ToolLogo({ tool }: { tool: AgentTool }) {
+  if (tool === "other") {
+    return <Icon icon={MessageSquareText} className="size-6" />;
+  }
+  return <AgentLogo name={LOGOS[tool]} className="size-6" />;
+}
+
+function CommandBlock({
   id,
-  label,
-  code,
-  copyLabel,
+  command,
   ready,
   copier,
-  tall = false,
+  tall,
 }: {
   id: string;
-  label: string;
-  code: string;
-  copyLabel: string;
+  command: SetupCommand;
   /** False until a token is filled in; copying waits for it. */
   ready: boolean;
   copier: Copier;
-  tall?: boolean;
+  tall: boolean;
 }) {
   const done = copier.copied === id;
   const captionId = useId();
   return (
     <figure aria-labelledby={captionId} className="m-0 flex flex-col gap-1.5">
-      <figcaption id={captionId} className="text-muted-foreground text-xs">
-        {label}
-      </figcaption>
-      <div className="relative rounded-md bg-field">
-        <pre
-          className={cn(
-            "overflow-auto whitespace-pre-wrap break-all py-2 pr-10 pl-2.5 font-mono text-2xs text-foreground",
-            tall ? "max-h-56" : "max-h-40",
-          )}
+      <div className="flex items-center gap-2">
+        <figcaption
+          id={captionId}
+          className="min-w-0 flex-1 text-muted-foreground text-xs"
         >
-          <code>{code}</code>
-        </pre>
-        <IconButton
-          label={done ? "Copied" : copyLabel}
-          icon={done ? Check : Copy}
+          {command.label}
+        </figcaption>
+        <Button
+          variant={done ? "ghost" : "secondary"}
+          size="sm"
           disabled={!ready}
-          onClick={() => void copier.copy(id, code)}
-          className={cn(
-            "absolute top-1 right-1",
-            done && "text-iris hover:text-iris",
-          )}
-        />
+          onClick={() => void copier.copy(id, command.code)}
+          className={cn(done && "text-iris hover:text-iris")}
+        >
+          <Icon icon={done ? Check : Copy} />
+          {done ? "Copied" : command.copyLabel}
+        </Button>
       </div>
+      <pre
+        className={cn(
+          "m-0 overflow-auto whitespace-pre-wrap break-all rounded-md bg-field px-3 py-2.5 font-mono text-2xs text-foreground",
+          tall ? "max-h-56" : "max-h-36",
+          !ready && "text-muted-foreground",
+        )}
+      >
+        <code>{command.code}</code>
+      </pre>
     </figure>
   );
 }
@@ -125,35 +147,30 @@ export function ConnectAgentDialog({
   describeError = defaultDescribe,
 }: ConnectAgentDialogProps) {
   const [tool, setTool] = useState<AgentTool>(initialAgentTool);
-  // Tokens made in this visit, by tool. Never stored: the server shows each
-  // one once, and it goes straight into the commands below.
-  const [tokens, setTokens] = useState<Partial<Record<AgentTool, string>>>({});
+  // One token for this visit, filled in to every command. Never stored: the
+  // server shows it once.
+  const [token, setToken] = useState<string | null>(null);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const copier = useCopy();
-  const tabList = useRef<HTMLDivElement>(null);
+  const makeButton = useRef<HTMLButtonElement>(null);
+  const tileList = useRef<HTMLDivElement>(null);
 
-  const info = agentToolInfo(tool);
-  const token = tokens[tool] ?? null;
-  const input = { url: mcpUrl, token };
-  const setup = agentSetup(tool, input);
+  const setup = agentSetup(tool, { url: mcpUrl, token });
   const ready = token !== null;
 
   const choose = (next: unknown) => {
     if (!isAgentTool(next)) return;
     setTool(next);
-    setError(null);
     saveAgentTool(next);
   };
 
   const makeToken = async () => {
     if (pairing) return;
-    const forTool = tool;
     setPairing(true);
     setError(null);
     try {
-      const made = await pair(agentToolInfo(forTool).pairName);
-      setTokens((current) => ({ ...current, [forTool]: made }));
+      setToken(await pair(tokenName(new Date())));
     } catch (failure) {
       setError(describeError(failure));
     } finally {
@@ -166,22 +183,23 @@ export function ConnectAgentDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="w-[min(760px,calc(100vw-24px))]"
-        // Start on the picked tool, so the arrow keys move through the tools.
+        className="w-[min(800px,calc(100vw-24px))]"
+        // Start on the next thing to do: making the token, then the agent.
         initialFocus={() =>
-          tabList.current?.querySelector<HTMLElement>(
-            '[role="tab"][aria-selected="true"]',
-          ) ?? true
+          (ready
+            ? tileList.current?.querySelector<HTMLElement>(
+                '[role="tab"][aria-selected="true"]',
+              )
+            : makeButton.current) ?? true
         }
       >
-        <div className="flex items-start gap-3 px-5 pt-5 pb-3">
+        <div className="flex items-start gap-3 px-5 pt-5 pb-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <DialogTitle className="font-semibold text-lg">
               Connect an agent
             </DialogTitle>
             <DialogDescription className="text-sm">
-              Pick the agent tool you use. Delight makes a token for it and puts
-              it in one command you run once.
+              Make a token, pick your agent, and run one command.
             </DialogDescription>
           </div>
           <BaseDialog.Close
@@ -189,125 +207,89 @@ export function ConnectAgentDialog({
           />
         </div>
 
-        <BaseTabs.Root
-          value={tool}
-          onValueChange={choose}
-          orientation="vertical"
-          className="grid min-h-0 flex-1 grid-cols-1 border-border border-t sm:grid-cols-[11rem_minmax(0,1fr)]"
-        >
-          <BaseTabs.List
-            ref={tabList}
-            aria-label="Agent tool"
-            className="flex flex-wrap gap-1 border-border border-b p-3 sm:flex-col sm:flex-nowrap sm:overflow-y-auto sm:border-r sm:border-b-0"
-          >
-            {AGENT_TOOLS.map((each) => (
-              <BaseTabs.Tab
-                key={each.id}
-                value={each.id}
-                className="flex h-7.5 select-none items-center rounded-md px-2 text-left text-muted-foreground text-sm outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-active:bg-iris-soft data-active:font-medium data-active:text-iris"
-              >
-                {each.label}
-              </BaseTabs.Tab>
-            ))}
-          </BaseTabs.List>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
+          <div className="flex flex-col gap-2 rounded-lg bg-island p-3 ring-1 ring-border">
+            <div className="flex items-center gap-3">
+              <Icon
+                icon={ready ? Check : KeyRound}
+                className={ready ? "text-iris" : "text-muted-foreground"}
+              />
+              <p className="min-w-0 flex-1 text-sm">
+                {ready
+                  ? "Token ready. It's in every command below until you reload this page."
+                  : "Your agent signs in to Delight with a token. Make one to fill in the commands."}
+              </p>
+              {ready ? null : (
+                <Button
+                  ref={makeButton}
+                  variant="default"
+                  size="md"
+                  onClick={() => void makeToken()}
+                  disabled={pairing}
+                >
+                  {pairing ? "Making token…" : "Make token"}
+                </Button>
+              )}
+            </div>
+            {error !== null ? (
+              <p role="alert" className="text-destructive text-xs">
+                Delight couldn't make a token. {error}
+              </p>
+            ) : null}
+          </div>
 
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5">
+          <BaseTabs.Root
+            value={tool}
+            onValueChange={choose}
+            className="flex flex-col gap-4"
+          >
+            <BaseTabs.List
+              ref={tileList}
+              aria-label="Agent"
+              className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9"
+            >
+              {AGENT_TOOLS.map((each) => (
+                <BaseTabs.Tab
+                  key={each.id}
+                  value={each.id}
+                  className="flex min-h-19 select-none flex-col items-center justify-center gap-2 rounded-lg bg-canvas px-1 py-3 text-center text-foreground text-xs outline-none ring-1 ring-border transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-active:bg-iris-soft data-active:font-medium data-active:text-iris data-active:ring-2 data-active:ring-iris"
+                >
+                  <ToolLogo tool={each.id} />
+                  <span className="leading-tight">{each.label}</span>
+                </BaseTabs.Tab>
+              ))}
+            </BaseTabs.List>
+
             {AGENT_TOOLS.map((each) => (
               <BaseTabs.Panel
                 key={each.id}
                 value={each.id}
-                className="flex flex-col gap-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-popover"
+                className="flex flex-col gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-popover"
               >
                 {each.id === tool ? (
-                  setup.unavailable !== undefined ? (
-                    <p className="text-sm">{setup.unavailable}</p>
-                  ) : (
-                    <>
-                      <TokenRow
-                        label={info.label}
-                        made={ready}
-                        pairing={pairing}
-                        error={error}
-                        onMake={() => void makeToken()}
+                  <>
+                    <p className="text-sm">{setup.intro}</p>
+                    {setup.commands.map((command, index) => (
+                      <CommandBlock
+                        key={command.label}
+                        id={`${tool}:${index}`}
+                        command={command}
+                        ready={ready}
+                        copier={copier}
+                        tall={tool === "other"}
                       />
-                      <p className="text-sm">{setup.intro}</p>
-                      {setup.installLink ? (
-                        ready ? (
-                          <a
-                            href={setup.installLink.href}
-                            className={cn(
-                              buttonVariants({
-                                variant: "secondary",
-                                size: "md",
-                              }),
-                              "self-start",
-                            )}
-                          >
-                            <Icon icon={ExternalLink} />
-                            {setup.installLink.label}
-                          </a>
-                        ) : (
-                          <Button
-                            variant="secondary"
-                            size="md"
-                            disabled
-                            className="self-start"
-                          >
-                            <Icon icon={ExternalLink} />
-                            {setup.installLink.label}
-                          </Button>
-                        )
-                      ) : null}
-                      {setup.snippets.map((snippet, index) => (
-                        <CodeBlock
-                          key={snippet.label}
-                          id={`${tool}:${index}`}
-                          label={snippet.label}
-                          code={snippet.code}
-                          copyLabel={snippet.copyLabel}
-                          ready={ready}
-                          copier={copier}
-                        />
-                      ))}
-                      {setup.note ? (
-                        <p className="text-muted-foreground text-xs">
-                          {setup.note}
-                        </p>
-                      ) : null}
-                    </>
-                  )
+                    ))}
+                    {setup.note ? (
+                      <p className="text-muted-foreground text-xs">
+                        {setup.note}
+                      </p>
+                    ) : null}
+                  </>
                 ) : null}
               </BaseTabs.Panel>
             ))}
-
-            {setup.unavailable === undefined ? (
-              <section
-                aria-labelledby="agent-prompt-title"
-                className="flex flex-col gap-2 border-border border-t pt-4"
-              >
-                <h3
-                  id="agent-prompt-title"
-                  className="font-medium text-foreground text-sm"
-                >
-                  Or let the agent set itself up
-                </h3>
-                <p className="text-muted-foreground text-xs">
-                  Paste this prompt into any agent. It adds Delight to its own
-                  settings and checks that the tools show up.
-                </p>
-                <CodeBlock
-                  id="prompt"
-                  label="Prompt"
-                  code={agentPrompt(input)}
-                  copyLabel="Copy prompt"
-                  ready={ready}
-                  copier={copier}
-                  tall
-                />
-              </section>
-            ) : null}
-          </div>
-        </BaseTabs.Root>
+          </BaseTabs.Root>
+        </div>
 
         <div className="flex items-center gap-2 border-border border-t px-5 py-2.5 text-xs">
           <span className="shrink-0 text-muted-foreground">MCP address</span>
@@ -333,50 +315,5 @@ export function ConnectAgentDialog({
         </span>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function TokenRow({
-  label,
-  made,
-  pairing,
-  error,
-  onMake,
-}: {
-  label: string;
-  made: boolean;
-  pairing: boolean;
-  error: string | null;
-  onMake: () => void;
-}) {
-  return (
-    <div className="flex flex-col gap-2 rounded-lg bg-island p-3 ring-1 ring-border">
-      <div className="flex items-center gap-3">
-        <Icon
-          icon={made ? Check : KeyRound}
-          className={made ? "text-iris" : "text-muted-foreground"}
-        />
-        <p className="min-w-0 flex-1 text-sm">
-          {made
-            ? `Token made for ${label} and filled in below. Delight shows it only here, so copy it before you close this.`
-            : `Delight gives each agent its own token. Make one for ${label} to fill it in below.`}
-        </p>
-        {made ? null : (
-          <Button
-            variant="default"
-            size="md"
-            onClick={onMake}
-            disabled={pairing}
-          >
-            {pairing ? "Making token…" : "Make token"}
-          </Button>
-        )}
-      </div>
-      {error !== null ? (
-        <p role="alert" className="text-destructive text-xs">
-          Delight couldn't make a token. {error}
-        </p>
-      ) : null}
-    </div>
   );
 }

@@ -121,7 +121,11 @@ export function Avatar({ collaborator, size = "md", className }: AvatarProps) {
       )}
     >
       {logo ? (
-        <AgentLogo brand={brand} className="size-full rounded-md" />
+        <AgentLogo
+          name={brand}
+          variant="tile"
+          className="size-full rounded-md"
+        />
       ) : null}
       <span className="sr-only">{collaborator.name}</span>
       {agent && isWorking(collaborator) ? (

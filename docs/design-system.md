@@ -15,13 +15,13 @@ This is the design system for **Delight**: its look, tokens, type, spacing, comp
 
 ### Delight’s character
 
-Delight should feel calm, clear and quick: a tool that gets out of the way so the work is the only thing that stands out. It is simple to pick up, pleasant to look at for hours, and never flashy. No glows, no gradients in the interface, no glassy blur, no animation that is only decoration.
+Delight should feel calm, clear and quick: a tool that gets out of the way so the work is the only thing that stands out. It is simple to pick up, pleasant to look at for hours, and never flashy. Reserve gradients for the Delight mark and primary actions. Avoid glows, glassy blur and purely decorative animation.
 
 **The five things that define Delight’s look and feel (proposed)**
 
 1. **Calm canvas, floating islands.** The canvas runs edge to edge. The layers panel, the inspector and the tool dock float above it as rounded white islands with a hairline border and one soft shadow, 8px in from the window edge. The canvas never feels boxed in by chrome.
 2. **Warm stone neutrals.** Greys are slightly warm, like stone, never blue-grey or pure grey. Text is a soft near-black. The result reads friendly and quiet instead of clinical.
-3. **One accent: Delight iris.** A soft indigo, the same family as the spec’s own indigo primitive, used for selection, focus, the primary button and the active state, and nowhere else. Every other color on screen belongs to the person’s design or to an agent.
+3. **One blue accent.** The selection handles on the Delight mark set the focus color. Selection, primary actions and active tools use the same family of blues. Every other color on screen belongs to the person’s design or to an agent.
 4. **Agents are teammates you can see.** Each agent has its own color and a rounded-square avatar (people are circles). While it works, a small tag on the artboard says who it is and what it is doing, its writes land inside a dashed outline in its color, and a plain-language activity list sits in the inspector. Nothing about an agent glows or flashes.
 5. **Readable, not cramped.** 13px panel text, 28px fields and 30px rows: compact enough for a pro tool, roomy enough that a first-time user is never squinting. Every control has a visible label or tooltip with its shortcut.
 
@@ -75,6 +75,8 @@ Delight’s interface is quiet on purpose: warm stone neutrals for every surface
 
 All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc was written.
 
+The mark in `apps/editor/public/favicon.svg` is a tilted selection frame with four handles and two eyes. It uses a blue gradient from `#368AFF` to `#1D4CF8`. Primary buttons use the same direction with a darker first stop (`#2A66FF`) so white text stays legible in both themes.
+
 ### Light editor theme (proposed)
 
 | Role          | Value   | Use                                                                        |
@@ -88,8 +90,9 @@ All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc w
 | Text          | #1C1B19 | Main text and values (17:1 on white)                                       |
 | Muted text    | #6B6862 | Labels, section icons, placeholders (5.5:1 on white)                       |
 | Faint text    | #8A877F | Disabled text and decorative marks only; never text a person reads (3.6:1) |
-| Iris          | #5452D1 | Selection, focus ring, primary button, active tool, links (6:1 with white) |
-| Iris soft     | #EEEEFC | Selected layer row, active tool background                                 |
+| Iris          | #1D4CF8 | Selection, active tools and links (6.1:1 with white)                       |
+| Focus ring    | #1F5DFF | Matches the selection handles on the mark                                 |
+| Iris soft     | #EBF1FF | Selected layer row, active tool background                                 |
 | Destructive   | #B91C1C | Delete and error text, white text on it (4.5:1 on its own 12% tint)        |
 
 ### Dark editor theme (proposed)
@@ -106,8 +109,8 @@ All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc w
 | Text                     | #EDECE8                          |
 | Muted text               | #A3A19B                          |
 | Faint text               | #77756F                          |
-| Iris                     | #8F8CF7, with #17162B text on it |
-| Iris soft                | #26254A                          |
+| Iris and focus ring      | #6B9BFF, with #0A1A4A text on it |
+| Iris soft                | #1A2850                          |
 | Destructive              | #F87171, with #161615 text on it |
 
 ### Agent colors (proposed)
@@ -236,7 +239,7 @@ The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui 
 
 ### Button variants (CVA, proposed)
 
-- `default`: iris fill, white text. One per view.
+- `default` uses the blue gradient and white text. One per view.
 - `secondary`: white with a hairline ring.
 - `ghost`: no fill until hover.
 - `destructive`: red text on ghost; filled red only inside confirm dialogs.
@@ -319,7 +322,7 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --card-foreground: #1c1b19;
   --popover: #ffffff;
   --popover-foreground: #1c1b19;
-  --primary: #5452d1; /* Delight iris */
+  --primary: #1d4cf8; /* Delight iris */
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
   --secondary-foreground: #1c1b19;
@@ -331,7 +334,7 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --destructive-foreground: #ffffff;
   --border: #e6e4df;
   --input: #f6f5f2;
-  --ring: #5452d1;
+  --ring: #1f5dff;
 
   /* editor-only roles */
   --canvas: #f1f0ec;
@@ -339,8 +342,8 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --field: #f6f5f2;
   --segment: #edece8;
   --text-faint: #8a877f;
-  --iris: #5452d1;
-  --iris-soft: #eeeefc;
+  --iris: var(--primary);
+  --iris-soft: #ebf1ff;
   --agent-1: #0f766e;
   --agent-2: #b45309;
   --agent-3: #be123c;
@@ -359,8 +362,8 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --card-foreground: #edece8;
   --popover: #262624;
   --popover-foreground: #edece8;
-  --primary: #8f8cf7;
-  --primary-foreground: #17162b;
+  --primary: #6b9bff;
+  --primary-foreground: #0a1a4a;
   --secondary: #262624;
   --secondary-foreground: #edece8;
   --muted: #2a2a27;
@@ -371,15 +374,15 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --destructive-foreground: #161615;
   --border: #34332f;
   --input: #2a2a27;
-  --ring: #8f8cf7;
+  --ring: #6b9bff;
 
   --canvas: #161615;
   --island: #1f1f1d;
   --field: #2a2a27;
   --segment: #2a2a27;
   --text-faint: #77756f;
-  --iris: #8f8cf7;
-  --iris-soft: #26254a;
+  --iris: var(--primary);
+  --iris-soft: #1a2850;
   --agent-1: #2dd4bf;
   --agent-2: #fbbf24;
   --agent-3: #fb7185;
@@ -397,6 +400,7 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --background-image-brand: linear-gradient(160deg, #2a66ff, #1d4cf8);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -495,7 +499,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "bg-brand text-white hover:brightness-95",
         secondary:
           "bg-secondary text-secondary-foreground ring-1 ring-border hover:bg-accent",
         ghost: "text-foreground hover:bg-accent",
@@ -528,7 +532,7 @@ export type ButtonVariants = VariantProps<typeof buttonVariants>;
 
 ### What makes Delight feel fast
 
-- A quiet interface: few colors, no gradients, no blur, no shadows on the canvas, so there is little to paint.
+- A quiet interface: few colors, no blur, no shadows on the canvas, so there is little to paint.
 - Direct manipulation is never animated; only floating menus and agent content fade.
 - Agent work appears where it will end up (outline first), so nothing shifts and the eye never has to search.
 - The canvas is real HTML and CSS, so what you see is what exports.

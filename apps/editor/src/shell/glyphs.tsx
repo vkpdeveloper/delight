@@ -31,23 +31,16 @@ export function ComponentGlyph({
   );
 }
 
-/** The Delight mark: an iris rounded square with a soft crescent. */
+/** Shared with the browser tab and the server's sign-in pages. */
 export function DelightMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 20 20"
+    <img
+      src="/favicon.svg"
+      alt=""
       width={20}
       height={20}
-      aria-hidden="true"
-      focusable="false"
-      className={cn("shrink-0", className)}
-    >
-      <rect width="20" height="20" rx="6" className="fill-iris" />
-      <path
-        d="M7 5.5h3.25a4.5 4.5 0 0 1 0 9H7z"
-        className="fill-primary-foreground"
-      />
-      <circle cx="10" cy="10" r="1.6" className="fill-iris" />
-    </svg>
+      draggable={false}
+      className={cn("size-5 shrink-0 select-none", className)}
+    />
   );
 }

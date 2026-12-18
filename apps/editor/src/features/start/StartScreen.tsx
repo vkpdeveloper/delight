@@ -602,7 +602,7 @@ export function StartScreen({
                       id="connect-agent-description"
                       className="text-muted-foreground"
                     >
-                      Set up Claude Code, Codex, Cursor or another agent tool.
+                      Set up Claude Code, Codex, Cursor or another agent.
                     </span>
                   </span>
                 </button>

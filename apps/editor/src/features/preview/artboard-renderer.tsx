@@ -28,7 +28,7 @@ import type {
 } from "./types";
 
 /** Iris, the editor's selection color. */
-export const SELECTION_COLOR = "#5452D1";
+export const SELECTION_COLOR = "#1D4CF8";
 
 /** Events edit mode keeps from reaching the design. */
 const BLOCKED_EVENTS = [

@@ -46,9 +46,7 @@ describe("Avatar", () => {
     const avatar = container.firstElementChild as HTMLElement;
     expect(avatar.dataset.agentBrand).toBe("codex");
     expect(avatar.dataset.initials).toBeUndefined();
-    expect(
-      avatar.querySelector('svg[data-agent-brand="codex"]'),
-    ).not.toBeNull();
+    expect(avatar.querySelector('svg[data-agent-logo="codex"]')).not.toBeNull();
     expect(avatar.textContent).toBe("Amber Falcon");
   });
 

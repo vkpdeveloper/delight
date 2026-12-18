@@ -67,7 +67,8 @@ export function ActorAvatar({
     >
       {logo ? (
         <AgentLogo
-          brand={brand}
+          name={brand}
+          variant="tile"
           className={cn(
             "size-full",
             size === "sm" ? "rounded-[4px]" : "rounded-md",

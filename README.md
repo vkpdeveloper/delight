@@ -1,4 +1,4 @@
-# Delight
+# <img src="apps/editor/public/favicon.svg" width="32" height="32" alt=""> Delight
 
 A self-hosted design canvas for people and coding agents.
 

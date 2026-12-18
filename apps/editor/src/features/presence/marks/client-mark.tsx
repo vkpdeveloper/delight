@@ -38,7 +38,8 @@ export function ClientMark({
       data-client-kind={kind}
     >
       <AgentLogo
-        brand={brand}
+        name={brand}
+        variant="tile"
         className={cn("size-3 rounded-[3px]", logoClassName)}
       />
       {showLabel ? (

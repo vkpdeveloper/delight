@@ -79,7 +79,7 @@ describe("PreviewStage", () => {
     expect(nodeElement(IDS.heading).hasAttribute("data-delight-selected")).toBe(
       true,
     );
-    expect(style("chrome")).toContain("outline: 2px solid #5452D1");
+    expect(style("chrome")).toContain("outline: 2px solid #1D4CF8");
 
     toPreview();
     expect(nodeElement(IDS.heading).hasAttribute("data-delight-selected")).toBe(

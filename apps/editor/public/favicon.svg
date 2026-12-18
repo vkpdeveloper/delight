@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" role="img" aria-label="Delight">
+  <linearGradient id="blue" x1="0.2" y1="0" x2="0.6" y2="1">
+    <stop offset="0" stop-color="#368aff"/>
+    <stop offset="1" stop-color="#1d4cf8"/>
+  </linearGradient>
+  <g transform="rotate(-8 32 32)" fill="#fff">
+    <rect x="8" y="11" width="48" height="42" rx="2" fill="url(#blue)"/>
+    <rect x="19.5" y="24" width="8" height="14" rx="4"/>
+    <rect x="34.5" y="24" width="8" height="14" rx="4"/>
+    <g fill="#1f5dff">
+      <rect x="4" y="7" width="14" height="14" rx="1.5"/>
+      <rect x="46" y="7" width="14" height="14" rx="1.5"/>
+      <rect x="4" y="43" width="14" height="14" rx="1.5"/>
+      <rect x="46" y="43" width="14" height="14" rx="1.5"/>
+    </g>
+    <rect x="7" y="10" width="8" height="8" rx="0.5"/>
+    <rect x="49" y="10" width="8" height="8" rx="0.5"/>
+    <rect x="7" y="46" width="8" height="8" rx="0.5"/>
+    <rect x="49" y="46" width="8" height="8" rx="0.5"/>
+  </g>
+</svg>

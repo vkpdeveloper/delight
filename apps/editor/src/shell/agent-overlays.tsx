@@ -25,7 +25,8 @@ function LogoChip({ agent }: { agent: Collaborator }) {
   if (brand === undefined || brand === "other") return null;
   return (
     <AgentLogo
-      brand={brand}
+      name={brand}
+      variant="tile"
       className="size-4 rounded-full shadow-[0_0_0_1px_rgb(0_0_0/0.08)]"
     />
   );
