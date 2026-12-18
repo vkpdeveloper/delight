@@ -14,7 +14,9 @@ use tokio::{
 };
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream,
-    tungstenite::{Message, client::IntoClientRequest},
+    tungstenite::{
+        Error as WsError, Message, client::IntoClientRequest, protocol::WebSocketConfig,
+    },
 };
 
 pub const WAIT: Duration = Duration::from_secs(10);
@@ -493,9 +495,15 @@ impl Ws {
                 value.parse().unwrap(),
             );
         }
-        let (socket, _) = tokio_tungstenite::connect_async(request)
-            .await
-            .expect("ws connect");
+        // Like a browser tab, take snapshots of any size: a resync after a
+        // load test can be larger than the library's default frame limit.
+        let config = WebSocketConfig::default()
+            .max_frame_size(Some(256 << 20))
+            .max_message_size(Some(256 << 20));
+        let (socket, _) =
+            tokio_tungstenite::connect_async_with_config(request, Some(config), false)
+                .await
+                .expect("ws connect");
         socket
     }
 
@@ -553,6 +561,7 @@ pub async fn next(socket: &mut Socket) -> Option<Value> {
             Ok(Message::Text(text)) => {
                 return Some(serde_json::from_str(text.as_str()).expect("json"));
             }
+            Err(WsError::Capacity(err)) => panic!("a message was over the client's limit: {err}"),
             Ok(Message::Close(_)) | Err(_) => return None,
             Ok(_) => continue,
         }
