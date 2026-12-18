@@ -11,7 +11,7 @@ use delight_mcp::{Backend, CheckpointRequest};
 use delight_protocol::sync::{Activity, CursorTarget, ServerMessage};
 use delight_protocol::{
     ActorKind, ArtboardId, ClientKind, ErrorCode, Generation, Node, NodeId, OperationId, PageId,
-    PropKey, PropValue, ScalarValue,
+    PropKey, ScalarValue,
 };
 use delight_runtime::seed::atom;
 use serde_json::json;
@@ -53,6 +53,44 @@ fn button_op(id: &str, parent: &str, artboard: &str, label: &str) -> serde_json:
             }
         }]
     })
+}
+
+/// The color token a Button instance's fill resolves to: its `variant`
+/// option (or the default) in the project's Button definition, read from
+/// that option's `bg-<token>` class.
+fn button_fill_token(runtime: &delight_runtime::Runtime, button: &Node) -> String {
+    let instance = button.instance.as_ref().expect("an instance");
+    let library = runtime.library(&project()).expect("library");
+    let definition = library
+        .components
+        .iter()
+        .find(|component| component.id == instance.component_id)
+        .expect("the Button definition");
+    let axis = definition
+        .variants
+        .iter()
+        .find(|axis| axis.name == "variant")
+        .expect("the variant axis");
+    let chosen = instance
+        .variants
+        .get("variant")
+        .cloned()
+        .unwrap_or_else(|| axis.default_option.clone());
+    let option = axis
+        .options
+        .iter()
+        .find(|option| option.name == chosen)
+        .expect("the chosen variant");
+    option
+        .classes
+        .split_whitespace()
+        .find_map(|class| {
+            class
+                .strip_prefix("bg-")
+                .filter(|token| !token.contains('/'))
+        })
+        .expect("a fill token class")
+        .to_string()
 }
 
 fn set_label(id: &str, label: &str) -> serde_json::Value {
@@ -151,15 +189,16 @@ fn vertical_slice_agent_and_person_then_restart_and_restore() {
         "the button is linked to the library Button"
     );
 
-    // The person changes the fill token around the button while watching.
-    // (An instance can't override a property its component sets.)
-    let fill = json!({ "kind": "token", "variableId": variable("secondary") });
+    // The person changes the button's fill token while watching, through
+    // the variant the Button exposes to instances (an instance can't set
+    // `fill` itself).
+    assert_eq!(button_fill_token(&env.runtime, &button), "primary");
     let request: delight_protocol::WriteRequest = serde_json::from_value(write_args(
         "op_slice_person_token",
         0,
         json!({ (atom::ARTBOARD_PROFILE): after_agent }),
-        json!([{ "op": "patchNode", "nodeId": atom::PROFILE_MAIN, "set": { "fill": fill.clone() } }]),
-        "Changing the background color",
+        json!([{ "op": "setInstance", "nodeId": "n_slicebutton1", "variants": { "variant": "secondary" } }]),
+        "Changing the button color",
     ))
     .expect("request");
     let by_person = env
@@ -171,6 +210,12 @@ fn vertical_slice_agent_and_person_then_restart_and_restore() {
     assert!(seen.iter().any(|m| matches!(m,
         ServerMessage::Patch(p) if p.revision == after_person && p.actor_id.as_ref() == Some(&viewer.id))));
     assert_eq!(revision(&env.runtime, atom::ARTBOARD_PROFILE), after_person);
+    let button = node(&env.runtime, "n_slicebutton1").expect("the button exists");
+    assert_eq!(
+        button_fill_token(&env.runtime, &button),
+        "secondary",
+        "the button now fills with the secondary token"
+    );
     println!("agent revision {after_agent}, person revision {after_person}: both sides agree");
 
     // Save this version.
@@ -225,10 +270,9 @@ fn vertical_slice_agent_and_person_then_restart_and_restore() {
     assert_eq!(restored.generation, plan.expected_generation + 1);
     let button = node(&runtime, "n_slicebutton1").expect("the button is back");
     assert_eq!(label_of(&button).as_deref(), Some("Start trial"));
-    let main = node(&runtime, atom::PROFILE_MAIN).expect("the main frame");
     assert_eq!(
-        main.props.get(&PropKey::new("fill")),
-        Some(&serde_json::from_value::<PropValue>(fill).unwrap()),
+        button_fill_token(&runtime, &button),
+        "secondary",
         "the person's token change is part of the restored version"
     );
     let stale = call_err(
