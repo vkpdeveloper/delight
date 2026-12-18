@@ -124,6 +124,34 @@ describe("AssetsPanel", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("leaves server details out of a failed upload", async () => {
+    const upload = vi.fn(async () => {
+      throw new Error(
+        "os error 13 writing /var/lib/delight/assets/tmp-91.part",
+      );
+    });
+    const { write } = setup(upload);
+    chooseFiles("huge.png");
+    expect(
+      await screen.findByText("huge.png couldn't be uploaded. Try again."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/os error|\/var\//)).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("keeps the file name when it looks technical", async () => {
+    const upload = vi.fn(async () => {
+      throw new Error("The file is larger than 20 MB.");
+    });
+    setup(upload);
+    chooseFiles("tokens.json");
+    expect(
+      await screen.findByText(
+        "tokens.json couldn't be uploaded. The file is larger than 20 MB.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("renames an asset from the keyboard", async () => {
     const { write } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Rename Hero photo" }));

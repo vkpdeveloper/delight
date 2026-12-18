@@ -19,10 +19,12 @@ import {
   Button,
   Collapsible,
   ErrorNotice,
+  Notice,
   SearchField,
   TextField,
 } from "@/features/library/ui";
 import { useWrite } from "@/features/library/write";
+import { readableError } from "@/lib/readable-error";
 import {
   assetMatches,
   describeAsset,
@@ -109,8 +111,10 @@ function AssetsPanelInner({
           notes.push(`Added ${asset.name}.`);
         }
       } catch (error) {
+        // Keep a reason a person can act on, such as the size limit, and
+        // leave out codes, paths and server details.
         setUploadError(
-          `${file.name} couldn't be uploaded. ${error instanceof Error ? error.message : ""}`.trim(),
+          `${file.name} couldn't be uploaded. ${readableError(error, "Try again.")}`,
         );
       } finally {
         setUploading((list) => list.filter((name) => name !== file.name));
@@ -164,7 +168,9 @@ function AssetsPanelInner({
       <output className="block px-1 text-xs text-muted-foreground empty:hidden">
         {uploading.length > 0 ? `Uploading ${uploading.join(", ")}…` : message}
       </output>
-      {uploadError ? <ErrorNotice error={{ message: uploadError }} /> : null}
+      {/* Already readable, so a file named like data.json isn't mistaken
+          for a technical error and replaced. */}
+      {uploadError ? <Notice tone="error" title={uploadError} /> : null}
       <ErrorNotice error={runner.error} />
       <Collapsible
         title={`Images (${images.length})`}
@@ -287,9 +293,7 @@ function FontItem({
     <>
       <span>{fontStatusText(row)}</span>
       {row.usedBy.length > 0 ? (
-        <span>
-          Used by <span className="font-mono">{row.usedBy.join(", ")}</span>
-        </span>
+        <span>Used by {row.usedBy.join(", ")}</span>
       ) : null}
     </>
   );

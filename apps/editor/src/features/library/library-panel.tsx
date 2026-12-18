@@ -379,7 +379,7 @@ function ComponentRow({
                               onInsert({ [axis.name]: option.name })
                             }
                             className={cn(
-                              "cursor-grab rounded-md bg-muted font-mono text-2xs text-foreground active:cursor-grabbing",
+                              "cursor-grab rounded-md bg-muted text-foreground text-xs active:cursor-grabbing",
                               "hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
                               renderThumbnail
                                 ? "flex w-full flex-col items-stretch gap-1 p-1 text-left"
