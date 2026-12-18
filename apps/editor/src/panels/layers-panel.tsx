@@ -1,25 +1,36 @@
-import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronRight, EyeOff, File, Lock, Search, X } from "lucide-react";
-import { type KeyboardEvent, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/components/ui/field";
+import { Check, ChevronRight, EyeOff, Lock, Search } from "lucide-react";
+import {
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { PanelSearch, PanelSectionHeader } from "@/components/ui/panel-section";
 import { cn } from "@/lib/utils";
 import { LayerIcon } from "@/panels/layer-icon";
 import { type LayerRow, visibleLayerRows } from "@/panels/layer-rows";
+import { SHORTCUTS } from "@/shell/commands";
 import { useEditor, useEditorState } from "@/shell/context";
+import { formatShortcut } from "@/shell/shortcuts";
 
 /**
  * Pages and the layer tree. This is the shell's own simple tree over
  * stand-in data; the layers and search work replaces the tree with the
- * virtualized one once the document model is wired up.
+ * virtualized one once the document model is wired up. It keeps the same
+ * grid as the real panels (see components/ui/panel-section).
  */
 export function LayersPanel({ idPrefix }: { idPrefix: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageList />
-      <LayerSearch idPrefix={idPrefix} />
-      <LayerTree />
+      <div className="flex min-h-0 flex-1 flex-col border-t pt-1">
+        <LayerSearch idPrefix={idPrefix} />
+        <LayerTree />
+      </div>
     </div>
   );
 }
@@ -27,84 +38,115 @@ export function LayersPanel({ idPrefix }: { idPrefix: string }) {
 function PageList() {
   const { data, actions } = useEditor();
   const pageId = useEditorState((s) => s.pageId);
+  const [open, setOpen] = useState(true);
+  const listId = useId();
+  const current = data.pages.find((page) => page.id === pageId);
 
   return (
-    <Collapsible.Root defaultOpen className="shrink-0 border-b px-2 pb-2">
-      <Collapsible.Trigger className="group/pages flex h-7 w-full items-center gap-1 rounded-md px-1 text-left text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-        <Icon
-          icon={ChevronRight}
-          className="size-3.5 transition-transform duration-150 ease-delight group-data-panel-open/pages:rotate-90"
-        />
-        Pages
-        <span className="ml-auto tabular-nums">{data.pages.length}</span>
-      </Collapsible.Trigger>
-      <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-200 ease-delight data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
-        <ul aria-label="Pages" className="flex flex-col gap-px">
-          {data.pages.map((page) => {
-            const current = page.id === pageId;
-            return (
-              <li key={page.id}>
-                <button
-                  type="button"
-                  aria-current={current ? "page" : undefined}
-                  onClick={() => actions.setPage(page.id)}
-                  className={cn(
-                    "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-                    current && "bg-iris-soft text-iris hover:bg-iris-soft",
-                  )}
-                >
-                  <Icon
-                    icon={File}
-                    className={current ? "text-iris" : "text-muted-foreground"}
-                  />
-                  <span className="truncate">{page.name}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </Collapsible.Panel>
-    </Collapsible.Root>
+    <section
+      aria-label="Pages"
+      className={cn(
+        "flex max-h-[40%] shrink-0 flex-col",
+        open ? "pb-2" : "pb-1",
+      )}
+    >
+      <PanelSectionHeader
+        title="Pages"
+        open={open}
+        onOpenChange={setOpen}
+        controls={listId}
+        detail={open ? undefined : current?.name}
+      />
+      <ul
+        id={listId}
+        hidden={!open}
+        aria-label="Page list"
+        className="flex min-h-0 flex-col overflow-y-auto px-2"
+      >
+        {data.pages.map((page) => {
+          const isCurrent = page.id === pageId;
+          return (
+            <li key={page.id}>
+              <button
+                type="button"
+                aria-current={isCurrent ? "page" : undefined}
+                onClick={() => actions.setPage(page.id)}
+                className={cn(
+                  "flex h-7.5 w-full items-center rounded-md pr-2 pl-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  isCurrent && "font-medium",
+                )}
+              >
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  {isCurrent ? (
+                    <Icon icon={Check} className="size-3.5" />
+                  ) : null}
+                </span>
+                <span className="truncate">{page.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
 function LayerSearch({ idPrefix }: { idPrefix: string }) {
   const { actions } = useEditor();
   const query = useEditorState((s) => s.layerQuery);
+  const [searching, setSearching] = useState(query !== "");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (searching) inputRef.current?.focus();
+  }, [searching]);
+
+  const close = () => {
+    actions.setLayerQuery("");
+    setSearching(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+
+  if (!searching && query === "") {
+    return (
+      <PanelSectionHeader
+        title="Layers"
+        actions={
+          <IconButton
+            ref={buttonRef}
+            data-layer-search=""
+            label="Find layers"
+            shortcut={formatShortcut(SHORTCUTS.findLayer)}
+            icon={Search}
+            className="size-6"
+            onClick={() => setSearching(true)}
+          />
+        }
+      />
+    );
+  }
 
   return (
-    <div className="shrink-0 px-2 pt-2 pb-1">
-      <Field
+    <div className="flex h-8 shrink-0 items-center px-2">
+      <PanelSearch
         id={`${idPrefix}-layer-search`}
         data-layer-search=""
-        type="search"
-        label="Find a layer"
-        placeholder="Find a layer"
-        autoComplete="off"
-        spellCheck={false}
-        prefix={<Icon icon={Search} className="size-3.5" />}
+        inputRef={inputRef}
+        label="Find layers"
         value={query}
-        onChange={(event) => actions.setLayerQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && query) {
-            event.preventDefault();
-            actions.setLayerQuery("");
-          }
+        onValueChange={actions.setLayerQuery}
+        onClose={close}
+        onBlur={() => {
+          if (query === "") setSearching(false);
         }}
-        suffix={
-          query ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Clear search"
-              className="size-5 text-muted-foreground"
-              onClick={() => actions.setLayerQuery("")}
-            >
-              <Icon icon={X} className="size-3.5" />
-            </Button>
-          ) : null
-        }
-        className="[&_input::-webkit-search-cancel-button]:hidden"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          if (query) actions.setLayerQuery("");
+          else close();
+        }}
+        className="flex-1"
       />
     </div>
   );
@@ -186,7 +228,7 @@ function LayerTree() {
 
   if (rows.length === 0) {
     return (
-      <p className="px-4 py-6 text-center text-muted-foreground text-xs">
+      <p className="py-1.5 pr-3 pl-7 text-muted-foreground text-sm">
         {query ? `No layers match “${query}”.` : "This page is empty."}
       </p>
     );
@@ -197,7 +239,7 @@ function LayerTree() {
       role="tree"
       aria-label="Layers"
       aria-multiselectable="true"
-      className="scrollbar-quiet min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2"
+      className="scrollbar-quiet min-h-0 flex-1 overflow-y-auto px-2 pb-2"
     >
       {rows.map((row) => {
         const { node } = row;
@@ -234,10 +276,10 @@ function LayerTree() {
                 actions.select([node.id]);
               }
             }}
-            style={{ paddingLeft: 4 + row.depth * 12 }}
+            style={{ paddingLeft: 4 + row.depth * 16 }}
             className={cn(
-              "group/row flex h-7.5 cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-              isSelected && "bg-iris-soft text-iris hover:bg-iris-soft",
+              "group/row flex h-7.5 cursor-default select-none items-center rounded-md pr-2 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              isSelected && "bg-iris-soft hover:bg-iris-soft",
               node.hidden && "text-muted-foreground",
             )}
           >
@@ -262,17 +304,23 @@ function LayerTree() {
             />
             <span
               className={cn(
-                "min-w-0 flex-1 truncate",
+                "ml-1.5 min-w-0 flex-1 truncate",
                 node.kind === "artboard" && "font-medium",
               )}
             >
               {node.name}
             </span>
             {node.locked ? (
-              <Icon icon={Lock} className="size-3.5 text-muted-foreground" />
+              <Icon
+                icon={Lock}
+                className="ml-1 size-3.5 text-muted-foreground"
+              />
             ) : null}
             {node.hidden ? (
-              <Icon icon={EyeOff} className="size-3.5 text-muted-foreground" />
+              <Icon
+                icon={EyeOff}
+                className="ml-1 size-3.5 text-muted-foreground"
+              />
             ) : null}
           </div>
         );

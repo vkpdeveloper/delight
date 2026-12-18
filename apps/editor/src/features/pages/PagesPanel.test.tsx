@@ -28,7 +28,7 @@ function pageButtons(): HTMLElement[] {
 
 function pageButton(name: string): HTMLElement {
   const button = pageButtons().find(
-    (item) => item.firstElementChild?.textContent === name,
+    (item) => item.querySelector("[data-page-name]")?.textContent === name,
   );
   if (button === undefined) {
     throw new Error(`no row for page ${name}`);
@@ -55,15 +55,26 @@ function setup(pages: Page[] = fixturePages, currentPageId = "pg_home0001") {
 }
 
 describe("PagesPanel", () => {
-  test("lists pages in order with their artboard counts", () => {
+  test("lists pages in order by name and marks the open one", () => {
     setup();
     expect(screen.getByRole("list", { name: "Page list" })).toBeTruthy();
     expect(pageButtons().map((button) => button.textContent)).toEqual(
-      ["2 artboards", "1 artboard", "0 artboards"].map(
-        (count, index) => `${fixturePages[index].name}${count}`,
-      ),
+      fixturePages.map((page) => page.name),
     );
     expect(pageButton("Home").getAttribute("aria-current")).toBe("page");
+    expect(pageButton("Checkout").getAttribute("aria-current")).toBeNull();
+  });
+
+  test("the Pages section folds and names the open page while folded", () => {
+    setup();
+    const toggle = screen.getByRole("button", { name: /^Pages/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toBe("PagesHome");
+    expect(screen.queryByRole("list", { name: "Page list" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add page" }));
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
   });
 
   test("deleting a populated page lists artboards and editors first", () => {

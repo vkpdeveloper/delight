@@ -254,17 +254,25 @@ export function createActions(
       store.set({ layerQuery: query });
     },
 
-    /** Shows the layer search and puts the cursor in it. */
+    /**
+     * Shows the layer search and puts the cursor in it. The layers panel
+     * keeps its search folded behind a button until it's wanted, so a
+     * folded search is opened with that button, which focuses the field.
+     */
     focusLayerSearch() {
       actions.showLeft("layers");
       nextFrame(() => {
-        const inputs = document.querySelectorAll<HTMLInputElement>(
+        const targets = document.querySelectorAll<HTMLElement>(
           "[data-layer-search]",
         );
-        for (const input of inputs) {
-          if (input.closest("[inert]")) continue;
-          input.focus();
-          input.select();
+        for (const target of targets) {
+          if (target.closest("[inert]")) continue;
+          if (target instanceof HTMLInputElement) {
+            target.focus();
+            target.select();
+          } else {
+            target.click();
+          }
           break;
         }
       });

@@ -173,6 +173,8 @@ test("a clicked tool shows no ring when a shortcut key follows, and Tab brings r
 test("a clicked text field keeps its ring", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openEditor(page, server, { path: profileLink() });
+  // The layer search folds into the Layers header until it's opened.
+  await page.getByRole("button", { name: "Find layers" }).click();
   const search = page.getByRole("searchbox", { name: "Find layers" });
   await search.click();
   await page.mouse.move(1, 1);

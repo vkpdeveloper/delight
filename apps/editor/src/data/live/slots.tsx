@@ -103,7 +103,9 @@ function LayersSlot(_props: PanelSlotProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="max-h-[40%] shrink-0 overflow-auto border-b border-[var(--dl-border,rgb(127_127_127/0.2))]">
+      {/* Pages take up to 40% of the panel and scroll under their title;
+          one hairline separates them from the layers. */}
+      <div className="flex max-h-[40%] shrink-0 flex-col">
         <PagesPanel
           pages={view.pages}
           artboards={allArtboards}
@@ -115,7 +117,7 @@ function LayersSlot(_props: PanelSlotProps) {
           createId={newPageId}
         />
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 border-t pt-1">
         <LayersPanel
           artboards={artboards}
           nodes={nodes}

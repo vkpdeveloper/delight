@@ -277,7 +277,11 @@ describe("LayersPanel", () => {
 
   test("finding layers expands only the branches that hold matches", () => {
     render(<Harness onWrite={() => {}} onSelectionChange={() => {}} />);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find layers" }), {
+    expect(screen.queryByRole("searchbox", { name: "Find layers" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Find layers/ }));
+    const search = screen.getByRole("searchbox", { name: "Find layers" });
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, {
       target: { value: "logo" },
     });
     expect(rows().map((item) => item.getAttribute("data-layer-id"))).toEqual([
@@ -285,6 +289,10 @@ describe("LayersPanel", () => {
       "n_header01",
       "n_logo0001",
     ]);
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect((search as HTMLInputElement).value).toBe("");
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(screen.queryByRole("searchbox", { name: "Find layers" })).toBeNull();
   });
 
   test("the actions menu lists every layer action with a shortcut", () => {

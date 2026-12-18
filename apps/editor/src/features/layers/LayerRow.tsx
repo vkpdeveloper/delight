@@ -67,7 +67,8 @@ export interface LayerRowProps {
   handlers: RowHandlers;
 }
 
-const INDENT = 12;
+/** One gutter per level, so a child's chevron sits under its parent's icon. */
+const INDENT = 16;
 
 function RenameInput({
   initial,
@@ -104,7 +105,7 @@ function RenameInput({
       ref={ref}
       aria-label="Layer name"
       defaultValue={initial}
-      className="h-6 min-w-0 flex-1 rounded-md bg-background px-1 text-sm outline-none ring-2 ring-ring"
+      className="ml-0.5 h-6 min-w-0 flex-1 rounded-sm bg-field px-1 text-sm outline-none ring-2 ring-ring"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
@@ -172,7 +173,7 @@ function LayerRowView({
       data-layer-id={row.id}
       data-agent-tint={tint?.color}
       data-drop={dropMark}
-      className={`group absolute top-0 right-0 left-0 flex items-center gap-1 rounded-md pr-1 text-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
+      className={`group absolute top-0 right-0 left-0 flex items-center rounded-md text-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
         selected ? "bg-iris-soft text-foreground" : "hover:bg-accent"
       } ${dropMark === "inside" ? "ring-2 ring-ring ring-inset" : ""}`}
       style={{ height: ROW_HEIGHT }}
@@ -221,7 +222,7 @@ function LayerRowView({
           className={`pointer-events-none absolute right-1 h-0.5 rounded-full bg-primary ${
             dropMark === "before" ? "top-0" : "bottom-0"
           }`}
-          style={{ left: 8 + row.depth * INDENT }}
+          style={{ left: 20 + row.depth * INDENT }}
         />
       ) : null}
       <span className="shrink-0" style={{ width: 4 + row.depth * INDENT }} />
@@ -243,7 +244,9 @@ function LayerRowView({
       ) : (
         <span className="size-4 shrink-0" />
       )}
-      <span className={selected ? "text-primary" : "text-muted-foreground"}>
+      <span
+        className={`flex shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`}
+      >
         <KindIcon kind={node === undefined ? "artboard" : node.kind} />
       </span>
       {renaming ? (
@@ -254,7 +257,7 @@ function LayerRowView({
         />
       ) : (
         <span
-          className={`min-w-0 flex-1 truncate ${
+          className={`ml-1.5 min-w-0 flex-1 truncate pr-1 ${
             hidden ? "text-muted-foreground" : ""
           } ${item.kind === "artboard" ? "font-medium" : ""}`}
           data-layer-name=""
@@ -267,13 +270,13 @@ function LayerRowView({
         // layer's own name, so it shows the agent's colored initials only.
         // The name and mark stay for screen readers, and hovering or
         // focusing the badge shows the name, client, model and effort.
-        <span className="flex shrink-0 items-center text-xs text-muted-foreground [&_[data-actor-name]]:sr-only [&_[data-client-kind]]:sr-only">
+        <span className="ml-1 flex shrink-0 items-center text-xs text-muted-foreground [&_[data-actor-name]]:sr-only [&_[data-client-kind]]:sr-only">
           <span className="sr-only">Last edited by </span>
           {renderActor(actor)}
         </span>
       ) : null}
       {node !== undefined && !renaming ? (
-        <span className="flex shrink-0 items-center">
+        <span className="ml-1 flex shrink-0 items-center">
           <button
             type="button"
             tabIndex={-1}

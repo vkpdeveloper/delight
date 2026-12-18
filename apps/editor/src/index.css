@@ -118,7 +118,8 @@
 
   --canvas: #161615;
   --island: #1f1f1d;
-  --raised: #262624;
+  /* The active segment sits a step above its track, never below it. */
+  --raised: #3a3934;
   --field: #2a2a27;
   --segment: #2a2a27;
   --text-faint: #77756f;
