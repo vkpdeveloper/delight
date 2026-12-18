@@ -167,11 +167,21 @@ test("with reduced motion, agents' cursors and new layers fade in place", async 
     const cursor = page.getByTestId(`presence-cursor-${actorId}`);
     await expect(cursor).toHaveAttribute("data-motion", "fade");
 
+    // One write first, untraced, so the page's first-write work is done and
+    // the traced one measures the steady path, as in the test above.
+    const warmUp = newId("n");
+    await agent.addText(ATOM.billing, warmUp, "warm up", { x: 40, y: 220 });
+    await expect(
+      page.locator(`[data-artboard-id] [data-node-id="${warmUp}"]`),
+    ).toBeVisible();
+    await page.waitForTimeout(300);
+
     const nodeId = newId("n");
     const trace = await traced(page, { actorId, nodeId }, () =>
       agent.addText(ATOM.billing, nodeId, "faded in", { x: 260, y: 120 }),
     );
     // Read on every frame while the layer arrived: at most it fades.
+    console.log(`reduced motion write trace: ${JSON.stringify(trace)}`);
     expect(trace.moved, "the new layer only fades in").toEqual([]);
     const shownMs = trace.patchToShownMs ?? Infinity;
     expect(shownMs).toBeLessThanOrEqual(BUDGET_MS);

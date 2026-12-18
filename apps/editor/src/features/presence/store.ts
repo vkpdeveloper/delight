@@ -11,7 +11,11 @@ import type {
 } from "@delight/protocol";
 import { durations } from "./motion";
 import { browserScheduler } from "./scheduler";
-import { sequenceAgentWrite, WRITE_APPLY_DEADLINE_MS } from "./sequence";
+import {
+  sequenceAgentWrite,
+  WRITE_APPLY_DEADLINE_MS,
+  WRITE_REVEAL_DEADLINE_MS,
+} from "./sequence";
 import type {
   ArrivalGate,
   FrameScheduler,
@@ -28,6 +32,12 @@ export interface PresenceStoreOptions {
    * the change is on screen within 80 ms of the patch arriving.
    */
   writeDelayMs?: number;
+  /**
+   * How long a new layer stays hidden at most while its agent's cursor
+   * travels to it. Defaults to `writeDelayMs` when that is given, and to
+   * 28 ms otherwise.
+   */
+  revealDelayMs?: number;
 }
 
 export interface PresenceStoreController extends PresenceStore {
@@ -87,6 +97,8 @@ export function createPresenceStore(
   const listeners = new Set<() => void>();
   const writeDelayMs = options.writeDelayMs ?? WRITE_APPLY_DEADLINE_MS;
   const sequencer = sequenceAgentWrite({ scheduler, delayMs: writeDelayMs });
+  const revealDelayMs =
+    options.revealDelayMs ?? options.writeDelayMs ?? WRITE_REVEAL_DEADLINE_MS;
   // Each hold's release, and the timer that forgets it once the canvas has
   // surely let the hold go by itself (an agent that never lands, say).
   const gateReleases = new Map<
@@ -151,7 +163,7 @@ export function createPresenceStore(
     ) {
       return false;
     }
-    const release = gate.hold(actorId, writeDelayMs);
+    const release = gate.hold(actorId, revealDelayMs);
     const timer = scheduler.setTimeout(
       () => forgetGate(actorId, release),
       GATE_FORGET_MS,

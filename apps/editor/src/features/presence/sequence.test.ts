@@ -4,6 +4,8 @@ import {
   WRITE_APPLY_DEADLINE_MS,
   WRITE_ARRIVAL_DELAY_MS,
   WRITE_PAINT_BUDGET_MS,
+  WRITE_REVEAL_BUDGET_MS,
+  WRITE_REVEAL_DEADLINE_MS,
 } from "./sequence";
 import { createManualScheduler } from "./testing";
 
@@ -71,6 +73,13 @@ describe("sequenceAgentWrite", () => {
       WRITE_ARRIVAL_DELAY_MS,
     );
     expect(WRITE_PAINT_BUDGET_MS).toBeGreaterThanOrEqual(2 * (1000 / 60));
+  });
+
+  test("a hidden new layer is let go early enough for its fade to show inside the 80 ms", () => {
+    expect(WRITE_REVEAL_DEADLINE_MS + WRITE_REVEAL_BUDGET_MS).toBe(
+      WRITE_ARRIVAL_DELAY_MS,
+    );
+    expect(WRITE_REVEAL_BUDGET_MS).toBeGreaterThanOrEqual(3 * (1000 / 60));
   });
 
   test("reports idle only when no patch waits", () => {

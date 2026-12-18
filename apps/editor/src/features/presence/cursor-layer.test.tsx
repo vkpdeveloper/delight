@@ -506,7 +506,7 @@ describe("CursorLayer", () => {
       );
     });
     expect(applied).toHaveBeenCalledTimes(1);
-    expect(hold).toHaveBeenCalledWith(amberFalcon.id, 44);
+    expect(hold).toHaveBeenCalledWith(amberFalcon.id, 28);
     act(() => {
       scheduler.advance(32);
     });

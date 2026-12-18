@@ -55,6 +55,7 @@ export {
   sequenceAgentWrite,
   WRITE_APPLY_DEADLINE_MS,
   WRITE_ARRIVAL_DELAY_MS,
+  WRITE_REVEAL_DEADLINE_MS,
 } from "./sequence";
 export {
   createPresenceStore,
