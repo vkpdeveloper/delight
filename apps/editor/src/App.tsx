@@ -1,11 +1,21 @@
+import { LiveEditor } from "@/data/live/live-editor";
 import { standInData } from "@/data/stand-in";
+import { MotionRoot } from "@/motion";
+import { matchRoute } from "@/routes/match";
 import { EditorProvider } from "@/shell/context";
 import { EditorShell } from "@/shell/editor-shell";
 
 export default function App() {
+  const route = matchRoute(window.location.pathname, window.location.search);
   return (
-    <EditorProvider data={standInData}>
-      <EditorShell />
-    </EditorProvider>
+    <MotionRoot>
+      {route.kind === "project" ? (
+        <LiveEditor projectId={route.projectId} />
+      ) : (
+        <EditorProvider data={standInData}>
+          <EditorShell />
+        </EditorProvider>
+      )}
+    </MotionRoot>
   );
 }
