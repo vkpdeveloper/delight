@@ -326,6 +326,7 @@ dependencies = [
  "delight-mcp",
  "delight-protocol",
  "delight-runtime",
+ "delight-store",
  "delight-sync",
  "futures-util",
  "rust-embed",
