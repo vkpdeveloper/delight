@@ -12,10 +12,10 @@ perf/load/run.sh small-server --warmup 1 --minutes 5 --target http://127.0.0.1:7
 
 ## Profiles
 
-| Profile | Server | Dataset | Clients | Full run | p95 target |
-| --- | --- | --- | --- | --- | --- |
-| `small-server` | W2-08 image, `--memory=1g --cpus=1` (no swap) when a container runtime answers, else the release binary, labelled "not resource-limited" | 6 projects of 100,000 layers | first half: 6 projects, one client each; second half: 6 clients on one project | 10 + 480 min | 100 ms |
-| `mac-mini-stretch` | release binary | 10 projects of 100,000 layers | 100 clients, 10 per project | 10 + 1440 min | 50 ms |
+| Profile            | Server                                                                                                                                   | Dataset                       | Clients                                                                        | Full run      | p95 target |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------ | ------------- | ---------- |
+| `small-server`     | W2-08 image, `--memory=1g --cpus=1` (no swap) when a container runtime answers, else the release binary, labelled "not resource-limited" | 6 projects of 100,000 layers  | first half: 6 projects, one client each; second half: 6 clients on one project | 10 + 480 min  | 100 ms     |
+| `mac-mini-stretch` | release binary                                                                                                                           | 10 projects of 100,000 layers | 100 clients, 10 per project                                                    | 10 + 1440 min | 50 ms      |
 
 The plan's "5 projects repeated across 10" for the stretch run is taken as 10
 projects seeded the same way, 10 clients each.
@@ -65,17 +65,17 @@ the server through MCP.
 
 ## Run folder
 
-| File | What it holds |
-| --- | --- |
+| File                         | What it holds                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `summary.md`, `summary.json` | The result: hardware, dataset, configuration, git SHA, targets, latency by operation type, clients, live updates, memory, queue, history and integrity. |
-| `trace.json` | Everything the trace measured. |
-| `dataset.json` | The seeded projects. |
-| `acks.jsonl` | Every acknowledged write and checkpoint, with what the store must hold. |
-| `integrity-*.json` | One report per integrity check. |
-| `store-*.json` | Project file sizes, checkpoints and open times. |
-| `samples.csv` | `epoch_ms,rss_bytes,cpu_pct` every 5 s. |
-| `run-info.txt` | Machine and server facts from `run.sh`. |
-| `server.log`, `data/` | The server's log and its projects. |
+| `trace.json`                 | Everything the trace measured.                                                                                                                          |
+| `dataset.json`               | The seeded projects.                                                                                                                                    |
+| `acks.jsonl`                 | Every acknowledged write and checkpoint, with what the store must hold.                                                                                 |
+| `integrity-*.json`           | One report per integrity check.                                                                                                                         |
+| `store-*.json`               | Project file sizes, checkpoints and open times.                                                                                                         |
+| `samples.csv`                | `epoch_ms,rss_bytes,cpu_pct` every 5 s.                                                                                                                 |
+| `run-info.txt`               | Machine and server facts from `run.sh`.                                                                                                                 |
+| `server.log`, `data/`        | The server's log and its projects.                                                                                                                      |
 
 Commit-to-paint needs the editor's own frame timing and is reported as not
 measured; the summary shows the end-to-end time instead. Strict lint waits
