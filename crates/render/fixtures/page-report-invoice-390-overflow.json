@@ -7,10 +7,7 @@
     "height": 900,
     "deviceScaleFactor": 1
   },
-  "fonts": [
-    "Geist Variable",
-    "ui-sans-serif (fallback)"
-  ],
+  "fonts": ["Geist Variable", "ui-sans-serif (fallback)"],
   "nodes": [
     {
       "nodeId": "n_billingmain1",
@@ -20,7 +17,7 @@
       "height": 844,
       "clientWidth": 390,
       "clientHeight": 844,
-      "scrollWidth": 415.0,
+      "scrollWidth": 415,
       "scrollHeight": 844,
       "overflowX": "visible",
       "overflowY": "visible",
@@ -54,7 +51,7 @@
       "height": 24,
       "clientWidth": 342,
       "clientHeight": 24,
-      "scrollWidth": 391.0,
+      "scrollWidth": 391,
       "scrollHeight": 24,
       "overflowX": "visible",
       "overflowY": "visible",

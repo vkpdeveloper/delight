@@ -139,11 +139,6 @@
   },
   "width": 390,
   "modes": {},
-  "checks": [
-    "layout",
-    "overflow",
-    "contrast",
-    "accessibility"
-  ],
+  "checks": ["layout", "overflow", "contrast", "accessibility"],
   "screenshot": false
 }
