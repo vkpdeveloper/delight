@@ -73,6 +73,31 @@ async function expectStillInside(
   ).toBe(true);
 }
 
+/**
+ * Esc closes the innermost layer first. A button that shows its tooltip
+ * on keyboard focus takes the first Esc for that tooltip (WCAG 1.4.13), so
+ * this closes such a tooltip, and checks that it closed, before the Esc
+ * that the test is about. Menu triggers (aria-haspopup) are left alone.
+ */
+async function dismissFocusTooltip(page: Page): Promise<void> {
+  const tooltipOpen = () =>
+    page.evaluate(() => {
+      const active = document.activeElement;
+      return (
+        active !== null &&
+        active.hasAttribute("data-popup-open") &&
+        !active.hasAttribute("aria-haspopup")
+      );
+    });
+  // Past the tooltip's delay, so one that is coming has opened.
+  await page.waitForTimeout(600);
+  if (!(await tooltipOpen())) return;
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(tooltipOpen, { message: "Esc closes the focused button's tooltip" })
+    .toBe(false);
+}
+
 /** Tabs `times` times and checks focus never leaves `container`. */
 async function expectFocusContained(
   page: Page,
@@ -299,8 +324,13 @@ test.describe("normal window", () => {
     await expect(history).toBeVisible();
     await expectFocusOn(history, "focus moves into version history");
     await expectFocusContained(page, history, "version history");
+    await dismissFocusTooltip(page);
+    const onEsc = describeStop(await focused(page));
     await page.keyboard.press("Escape");
-    await expect(history).toBeHidden();
+    await expect(
+      history,
+      `version history: Esc closes it (focus was on ${onEsc})`,
+    ).toBeHidden();
     await expectFocusOn(
       historyButton,
       "version history: focus back on its button",
@@ -427,6 +457,7 @@ test.describe("agent pane", () => {
         ).toBe(false);
       }
       // Esc closes it and hands focus back to the canvas.
+      await dismissFocusTooltip(page);
       await page.keyboard.press("Escape");
       await expect(drawer).toHaveAttribute("inert", "");
       await expectFocusOn(canvas, `${name} drawer: focus back on the canvas`);
@@ -434,8 +465,13 @@ test.describe("agent pane", () => {
       await page.keyboard.press(keys);
       await expect(drawer).not.toHaveAttribute("inert", "");
       await expectFocusOn(drawer, `${name} drawer takes focus again`);
+      await dismissFocusTooltip(page);
+      const onEsc = describeStop(await focused(page));
       await page.keyboard.press("Escape");
-      await expect(drawer).toHaveAttribute("inert", "");
+      await expect(
+        drawer,
+        `${name} drawer: the second Esc closes it (focus was on ${onEsc})`,
+      ).toHaveAttribute("inert", "");
       await expectFocusOn(canvas, `${name} drawer: focus back again`);
     }
   });
