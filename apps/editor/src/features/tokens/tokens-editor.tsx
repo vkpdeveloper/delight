@@ -256,7 +256,7 @@ function TokensEditorInner({
                               modeId: mode.id,
                             })
                           }
-                          aria-label={`${mode.name} mode settings`}
+                          aria-label={`${mode.name}${mode.id === collection.defaultModeId ? ", Default," : ""} mode settings`}
                           className="flex h-6 max-w-full items-center gap-1.5 rounded-md px-1 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           <span className="truncate">{mode.name}</span>
@@ -410,7 +410,7 @@ function TokenRow({
           variant="ghost"
           size="xs"
           onClick={onDetails}
-          aria-label={`Details and actions for ${variable.name}`}
+          aria-label={`More details and actions for ${variable.name}`}
         >
           More
         </Button>
