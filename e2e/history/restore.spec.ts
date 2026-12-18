@@ -107,7 +107,9 @@ test("restore with agents connected, then recover one artboard", async ({
         () => undefined,
         (error: unknown) => error,
       );
-    expect(errorCode(stale)).toBe("stale_generation");
+    expect(errorCode(stale), `the old agent's write: ${String(stale)}`).toBe(
+      "stale_generation",
+    );
 
     // The design before the restore was saved automatically.
     const listed = (await checkpoint(codex.agent, {

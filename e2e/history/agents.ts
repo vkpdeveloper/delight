@@ -151,6 +151,8 @@ type ProbeWindow = Window & {
 
 /** The tool's error code, from a ToolError or any thrown value. */
 export function errorCode(error: unknown): string | undefined {
-  const body = (error as { error?: { code?: string } } | undefined)?.error;
-  return body?.code;
+  // A tool error carries the tool's answer, `{ error: { code, … } }`.
+  type Body = { code?: string; error?: { code?: string } };
+  const body = (error as { error?: Body } | undefined)?.error;
+  return body?.error?.code ?? body?.code;
 }
