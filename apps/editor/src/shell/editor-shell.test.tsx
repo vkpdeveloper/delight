@@ -11,7 +11,11 @@ import { standInData } from "@/data/stand-in";
 import type { CanvasSlotProps } from "@/shell/canvas-contract";
 import { EditorProvider } from "@/shell/context";
 import { EditorShell } from "@/shell/editor-shell";
-import type { PanelSlotProps, ShellSlots } from "@/shell/slots";
+import type {
+  HistorySlotProps,
+  PanelSlotProps,
+  ShellSlots,
+} from "@/shell/slots";
 import { setReducedMotion, setViewport } from "@/test/media";
 
 function renderShell(slots?: ShellSlots) {
@@ -337,5 +341,41 @@ describe("EditorShell in a 480px agent pane", () => {
     });
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) expect(button).toBeDisabled();
+  });
+});
+
+function FixtureHistory({ open, onOpenChange, layout }: HistorySlotProps) {
+  return open ? (
+    <div>
+      <p>Fixture history in {layout}</p>
+      <button type="button" onClick={() => onOpenChange(false)}>
+        Close fixture history
+      </button>
+    </div>
+  ) : null;
+}
+
+describe("EditorShell history slot", () => {
+  beforeEach(() => {
+    setReducedMotion(true);
+  });
+
+  it("opens the feature in the history slot instead of the stand-in", async () => {
+    const user = userEvent.setup();
+    renderShell({ history: FixtureHistory });
+    expect(screen.queryByText(/^Fixture history/)).not.toBeInTheDocument();
+    await user.click(
+      screen.getAllByRole("button", {
+        name: "Version history",
+      })[0] as HTMLElement,
+    );
+    expect(screen.getByText("Fixture history in full")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Version history" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Close fixture history" }),
+    );
+    expect(screen.queryByText(/^Fixture history/)).not.toBeInTheDocument();
   });
 });

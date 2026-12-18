@@ -207,11 +207,33 @@ function ShellFrame() {
         <OnceOpened open={(s) => s.shortcutsOpen}>
           <ShortcutsDialog />
         </OnceOpened>
-        <OnceOpened open={(s) => s.historyOpen}>
-          <HistorySheet />
-        </OnceOpened>
+        <HistorySlot layout={layout} />
       </div>
     </TooltipProvider>
+  );
+}
+
+/**
+ * Version history: the feature in the `history` slot when there is one,
+ * otherwise the stand-in sheet, mounted once it has first opened.
+ */
+function HistorySlot({ layout }: { layout: ShellLayout }) {
+  const Feature = useSlot("history");
+  const { actions } = useEditor();
+  const open = useEditorState((s) => s.historyOpen);
+  if (Feature) {
+    return (
+      <Feature
+        open={open}
+        onOpenChange={actions.setHistoryOpen}
+        layout={layout}
+      />
+    );
+  }
+  return (
+    <OnceOpened open={(s) => s.historyOpen}>
+      <HistorySheet />
+    </OnceOpened>
   );
 }
 
