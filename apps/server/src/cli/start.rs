@@ -18,7 +18,8 @@
 //! Every route needs a signed-in person, and checks what their sign-in may
 //! do the way the `project` tool checks an agent: creating, renaming and
 //! duplicating need `write`, exporting a copy needs `export`, and the rest
-//! need `read`.
+//! need `read`. Closing needs `write` too, because it stops the project for
+//! everyone using it, not just for the person who pressed Close.
 
 use super::{
     duplicate,
@@ -474,7 +475,8 @@ async fn close(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<ProjectBody>,
 ) -> Result<Json<Value>> {
-    allow(&viewer, Permission::Read, "project close")?;
+    // Closing stops the shared writer for everyone, so it needs Write.
+    allow(&viewer, Permission::Write, "project close")?;
     let project = project_tool(
         &state,
         json!({"action": "close", "projectId": body.project_id}),
@@ -518,7 +520,7 @@ pub fn locate_for(state: &AppState, viewer: &str, from: &str, to: &str) -> Resul
         .next("Choose the file that holds this project, or open that file on its own."));
     }
     recents
-        .relocate(viewer, &from, &to)
+        .relocate(viewer, &recent.project_id, &from, &to)
         .map_err(|err| Error::io(err, "the recent files list"))?
         .ok_or_else(|| {
             Error::new(

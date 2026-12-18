@@ -116,11 +116,21 @@ impl Recents {
         })
     }
 
-    /// Points a person's entry at the file where the project now lives.
-    pub fn relocate(&self, viewer: &str, from: &str, to: &str) -> std::io::Result<Option<Recent>> {
+    /// Points a person's entry at the file where the project now lives. Only
+    /// the entry that still names `from` and `project_id` moves, so an entry
+    /// that another tab replaced in the meantime is left alone.
+    pub fn relocate(
+        &self,
+        viewer: &str,
+        project_id: &ProjectId,
+        from: &str,
+        to: &str,
+    ) -> std::io::Result<Option<Recent>> {
         self.update(|file| {
             let list = file.people.entry(viewer.to_owned()).or_default();
-            let found = list.iter().position(|r| r.file_name == from)?;
+            let found = list
+                .iter()
+                .position(|r| r.file_name == from && &r.project_id == project_id)?;
             let mut recent = list.remove(found);
             list.retain(|r| r.file_name != to);
             recent.file_name = to.to_owned();
@@ -177,8 +187,15 @@ mod tests {
         recents.renamed(&id(2), "Beta 2").unwrap();
         assert_eq!(recents.list("vw_b")[0].name, "Beta 2");
 
+        // An entry that names another project at that file is left alone.
+        assert!(
+            recents
+                .relocate("vw_a", &id(1), "beta.delight", "beta-moved.delight")
+                .unwrap()
+                .is_none()
+        );
         let moved = recents
-            .relocate("vw_a", "beta.delight", "beta-moved.delight")
+            .relocate("vw_a", &id(2), "beta.delight", "beta-moved.delight")
             .unwrap();
         assert_eq!(moved.unwrap().file_name, "beta-moved.delight");
         assert_eq!(recents.list("vw_a")[0].file_name, "beta-moved.delight");
