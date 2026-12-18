@@ -22,6 +22,9 @@ pub mod recents;
 pub mod resources;
 pub mod start;
 
+#[cfg(test)]
+mod start_tests;
+
 use crate::config::{self, Command};
 use std::process::ExitCode;
 
