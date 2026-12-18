@@ -195,7 +195,7 @@ fn plain_of(value: &PropValue) -> Option<f64> {
 }
 
 /// What kind of class family a property belongs to.
-enum Family {
+enum ClassFamily {
     /// Spacing steps and spacing tokens: `gap-4`, `p-card`. `sizes` adds
     /// fractions and container sizes; `negative` allows `-left-4`.
     Spacing {
@@ -224,8 +224,8 @@ enum Family {
     Unstyled,
 }
 
-fn family(base: &str) -> Family {
-    use Family::*;
+fn family(base: &str) -> ClassFamily {
+    use ClassFamily::*;
     let spacing = |root, sizes, negative| Spacing {
         root,
         sizes,
@@ -340,38 +340,40 @@ fn token_class(theme: &Theme, base: &str, id: &VariableId) -> ClassMatch {
         class: format!("{root}-({hint}{css})"),
     };
     match family(base) {
-        Family::Spacing { root, sizes, .. } => named(Namespace::Spacing, root)
+        ClassFamily::Spacing { root, sizes, .. } => named(Namespace::Spacing, root)
             .or_else(|| sizes.then(|| named(Namespace::Container, root)).flatten())
             .unwrap_or_else(|| by_var(root, "")),
-        Family::Color(root) => named(Namespace::Color, root).unwrap_or_else(|| by_var(root, "")),
-        Family::StrokeWidth => by_var("border", "length:"),
-        Family::Radius => {
+        ClassFamily::Color(root) => {
+            named(Namespace::Color, root).unwrap_or_else(|| by_var(root, ""))
+        }
+        ClassFamily::StrokeWidth => by_var("border", "length:"),
+        ClassFamily::Radius => {
             named(Namespace::Radius, "rounded").unwrap_or_else(|| by_var("rounded", ""))
         }
-        Family::Shadow => {
+        ClassFamily::Shadow => {
             named(Namespace::Shadow, "shadow").unwrap_or_else(|| by_var("shadow", ""))
         }
-        Family::Opacity => by_var("opacity", ""),
-        Family::FontFamily => {
+        ClassFamily::Opacity => by_var("opacity", ""),
+        ClassFamily::FontFamily => {
             named(Namespace::Font, "font").unwrap_or_else(|| by_var("font", "family-name:"))
         }
-        Family::FontWeight => {
+        ClassFamily::FontWeight => {
             named(Namespace::FontWeight, "font").unwrap_or_else(|| by_var("font", "number:"))
         }
-        Family::FontSize => theme
+        ClassFamily::FontSize => theme
             .entries(Namespace::Text)
             .find(|(_, entry)| entry.token.as_ref() == Some(id) && !entry.typography)
             .map(|(name, _)| ClassMatch::Exact {
                 class: class("text", name),
             })
             .unwrap_or_else(|| by_var("text", "length:")),
-        Family::LineHeight => {
+        ClassFamily::LineHeight => {
             named(Namespace::Leading, "leading").unwrap_or_else(|| by_var("leading", ""))
         }
-        Family::LetterSpacing => {
+        ClassFamily::LetterSpacing => {
             named(Namespace::Tracking, "tracking").unwrap_or_else(|| by_var("tracking", ""))
         }
-        Family::TextStyle => theme
+        ClassFamily::TextStyle => theme
             .entries(Namespace::Text)
             .find(|(_, entry)| entry.token.as_ref() == Some(id) && entry.typography)
             .map(|(name, _)| ClassMatch::Exact {
@@ -519,8 +521,8 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
         _ => None,
     };
     match family(base) {
-        Family::Unstyled => ClassMatch::NoClass,
-        Family::Spacing {
+        ClassFamily::Unstyled => ClassMatch::NoClass,
+        ClassFamily::Spacing {
             root,
             sizes,
             negative,
@@ -528,8 +530,8 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
             Some(n) => spacing_class(theme, root, sizes, negative, n),
             None => none(),
         },
-        Family::Color(root) => color_class(theme, root, value),
-        Family::Words(table) => {
+        ClassFamily::Color(root) => color_class(theme, root, value),
+        ClassFamily::Words(table) => {
             let PropValue::String(s) = value else {
                 return none();
             };
@@ -541,13 +543,13 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 None => none(),
             }
         }
-        Family::Bool(yes, no) => match value {
+        ClassFamily::Bool(yes, no) => match value {
             PropValue::Bool(b) => ClassMatch::Exact {
                 class: (if b.value { yes } else { no }).to_owned(),
             },
             _ => none(),
         },
-        Family::ObjectPosition => {
+        ClassFamily::ObjectPosition => {
             let PropValue::String(s) = value else {
                 return none();
             };
@@ -563,7 +565,7 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 ),
             }
         }
-        Family::StrokeWidth => {
+        ClassFamily::StrokeWidth => {
             let Some(n) = number else { return none() };
             let Some(width) = to_px(n) else {
                 return unsupported(
@@ -591,13 +593,13 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 Some(arbitrary_number("border", n)),
             )
         }
-        Family::Radius => {
+        ClassFamily::Radius => {
             let arbitrary = number
                 .filter(|n| to_px(n).is_some() || n.unit == Unit::Em)
                 .map(|n| arbitrary_number("rounded", n));
             match_named(theme, Namespace::Radius, "rounded", value, px_of, arbitrary)
         }
-        Family::Shadow => {
+        ClassFamily::Shadow => {
             let PropValue::Shadows(list) = value else {
                 return none();
             };
@@ -615,7 +617,7 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 arbitrary,
             )
         }
-        Family::Opacity => {
+        ClassFamily::Opacity => {
             let Some(v) = plain_of(value) else {
                 return none();
             };
@@ -636,7 +638,7 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 Some(format!("opacity-[{}]", fmt_num(v))),
             )
         }
-        Family::Rotation => {
+        ClassFamily::Rotation => {
             let Some(n) = number.filter(|n| n.unit == Unit::Deg) else {
                 return none();
             };
@@ -662,13 +664,13 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 Some(arbitrary),
             )
         }
-        Family::Count(root) => match plain_of(value) {
+        ClassFamily::Count(root) => match plain_of(value) {
             Some(v) if v >= 1.0 && near(v, v.round()) => ClassMatch::Exact {
                 class: format!("{root}-{}", fmt_num(v.round())),
             },
             _ => none(),
         },
-        Family::FontFamily => {
+        ClassFamily::FontFamily => {
             let PropValue::String(s) = value else {
                 return none();
             };
@@ -676,7 +678,7 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 .then(|| format!("font-[{}]", to_class_text(s.value.trim())));
             match_named(theme, Namespace::Font, "font", value, |_| None, arbitrary)
         }
-        Family::FontWeight => {
+        ClassFamily::FontWeight => {
             let Some(v) = plain_of(value) else {
                 return none();
             };
@@ -689,13 +691,13 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 Some(format!("font-[{}]", fmt_num(v))),
             )
         }
-        Family::FontSize => {
+        ClassFamily::FontSize => {
             let Some(n) = number else { return none() };
             let arbitrary = (to_px(n).is_some() || matches!(n.unit, Unit::Em | Unit::Percent))
                 .then(|| arbitrary_number("text", n));
             match_named(theme, Namespace::Text, "text", value, px_of, arbitrary)
         }
-        Family::LineHeight => {
+        ClassFamily::LineHeight => {
             let Some(n) = number else { return none() };
             match n.unit {
                 Unit::None => match_named(
@@ -726,7 +728,7 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 _ => none(),
             }
         }
-        Family::LetterSpacing => {
+        ClassFamily::LetterSpacing => {
             let Some(n) = number else { return none() };
             let unit = n.unit;
             let measure = move |v: &PropValue| match v {
@@ -744,7 +746,7 @@ fn base_class(theme: &Theme, base: &str, value: &PropValue) -> ClassMatch {
                 arbitrary,
             )
         }
-        Family::TextStyle => none(),
+        ClassFamily::TextStyle => none(),
     }
 }
 
