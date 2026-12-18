@@ -1,8 +1,19 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
-import { FloatingPortal, placeFloating, pointBox } from "./floating";
+import { describe, expect, test, vi } from "vitest";
+import {
+  FloatingHostOpen,
+  FloatingPortal,
+  placeFloating,
+  pointBox,
+  useCloseWithHost,
+} from "./floating";
 
 const window1440 = { width: 1440, height: 900 };
+
+function Menu({ onClose }: { onClose: () => void }) {
+  useCloseWithHost(onClose);
+  return <div role="menu">Actions</div>;
+}
 const card = { width: 240, height: 90 };
 
 describe("placeFloating", () => {
@@ -75,5 +86,34 @@ describe("FloatingPortal", () => {
     const tip = screen.getByRole("tooltip");
     expect(tip.parentElement).toBe(document.body);
     expect(container.contains(tip)).toBe(false);
+  });
+
+  test("renders nothing while the panel it belongs to is hidden", () => {
+    render(
+      <FloatingHostOpen.Provider value={false}>
+        <FloatingPortal>
+          <div role="tooltip">Details</div>
+        </FloatingPortal>
+      </FloatingHostOpen.Provider>,
+    );
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});
+
+describe("useCloseWithHost", () => {
+  test("closes a menu when its panel hides, and not before", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <FloatingHostOpen.Provider value={true}>
+        <Menu onClose={onClose} />
+      </FloatingHostOpen.Provider>,
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(
+      <FloatingHostOpen.Provider value={false}>
+        <Menu onClose={onClose} />
+      </FloatingHostOpen.Provider>,
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

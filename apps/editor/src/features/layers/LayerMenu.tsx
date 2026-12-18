@@ -6,6 +6,7 @@ import { type KeyboardEvent, useEffect, useRef } from "react";
 import {
   FloatingPortal,
   pointBox,
+  useCloseWithHost,
   useFloatingPosition,
 } from "@/components/ui/floating";
 import { popupSurface } from "@/components/ui/motion";
@@ -41,6 +42,8 @@ export function LayerMenu({ items, x, y, onClose }: LayerMenuProps) {
     offset: 0,
   });
   const reduced = useReducedMotion() ?? false;
+  // Hiding the panels closes the menu rather than leaving it on screen.
+  useCloseWithHost(onClose);
 
   useEffect(() => {
     ref.current

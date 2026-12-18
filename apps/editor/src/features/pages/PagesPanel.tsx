@@ -15,6 +15,7 @@ import {
 import {
   FloatingPortal,
   pointBox,
+  useCloseWithHost,
   useFloatingPosition,
 } from "@/components/ui/floating";
 import { popupSurface } from "@/components/ui/motion";
@@ -77,6 +78,8 @@ function PageMenu({
     offset: 0,
   });
   const reduced = useReducedMotion() ?? false;
+  // Hiding the panels closes the menu rather than leaving it on screen.
+  useCloseWithHost(onClose);
 
   useEffect(() => {
     ref.current

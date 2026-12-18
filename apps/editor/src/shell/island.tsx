@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { FloatingHostOpen } from "@/components/ui/floating";
 import { cn } from "@/lib/utils";
 import type { ShellLayout } from "@/shell/layout";
 
@@ -121,7 +122,11 @@ export function Island({
             : "pointer-events-none translate-x-full opacity-0"),
       )}
     >
-      {children}
+      {/* Menus and cards from this island render into <body>, outside its
+          hidden and inert state, so they're told when it hides. */}
+      <FloatingHostOpen.Provider value={open}>
+        {children}
+      </FloatingHostOpen.Provider>
     </aside>
   );
 }

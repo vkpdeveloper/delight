@@ -7,8 +7,11 @@
 
 import {
   type CSSProperties,
+  createContext,
   type ReactNode,
   type RefObject,
+  useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -183,12 +186,33 @@ export function pointBox(x: number, y: number): AnchorBox {
 }
 
 /**
+ * Whether the panel a floating box belongs to is showing. A box rendered
+ * into <body> no longer hides along with its panel, so a panel that can
+ * hide (an island) says so here, and its boxes close or stay out of sight.
+ */
+export const FloatingHostOpen = createContext(true);
+
+/** Calls `close` when the panel the box belongs to hides. */
+export function useCloseWithHost(close: () => void): void {
+  const open = useContext(FloatingHostOpen);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) {
+      closeRef.current();
+    }
+  }, [open]);
+}
+
+/**
  * Renders into <body>, above the editor shell, so nothing inside a panel
  * can clip the content or stack on top of it. The editor theme is a class
- * on <html>, so portalled content keeps the current theme.
+ * on <html>, so portalled content keeps the current theme. Nothing renders
+ * while the panel the content belongs to is hidden.
  */
 export function FloatingPortal({ children }: { children: ReactNode }) {
-  if (typeof document === "undefined") {
+  const hostOpen = useContext(FloatingHostOpen);
+  if (!hostOpen || typeof document === "undefined") {
     return null;
   }
   return createPortal(children, document.body);

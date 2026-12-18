@@ -4,7 +4,7 @@
 import type { Page } from "@delight/protocol";
 import { motion, useReducedMotion } from "motion/react";
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
-import { FloatingPortal } from "@/components/ui/floating";
+import { FloatingPortal, useCloseWithHost } from "@/components/ui/floating";
 import type { PageImpact } from "./model";
 import { durations, easings, seconds } from "./motion";
 import type { RenderActor } from "./types";
@@ -36,6 +36,8 @@ export function DeletePageDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const reduced = useReducedMotion() ?? false;
+  // Hiding the panels cancels, so nothing is deleted from a hidden panel.
+  useCloseWithHost(onCancel);
 
   useEffect(() => {
     cancelRef.current?.focus();
