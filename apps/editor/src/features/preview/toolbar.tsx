@@ -172,7 +172,7 @@ export function PreviewToolbar({
                 type="button"
                 className={cn(
                   control,
-                  "bg-primary text-primary-foreground hover:text-primary-foreground",
+                  "bg-brand text-white hover:text-white hover:brightness-95",
                 )}
                 onClick={onSaveExample}
               >

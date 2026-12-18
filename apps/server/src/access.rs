@@ -392,15 +392,15 @@ fn escape(text: &str) -> String {
 pub async fn signin_page(Query(query): Query<SigninQuery>) -> Response {
     let token = escape(query.token.as_deref().unwrap_or_default());
     let body = format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Sign in to Delight</title>\
-<style>body{{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#111;color:#eee}}main{{max-width:22rem;text-align:center}}button{{font:inherit;padding:.6rem 1.2rem;border-radius:.5rem;border:0;background:#5452D1;color:#fff;cursor:pointer}}</style></head>\
-<body><main><h1>Sign in to Delight</h1><p>This link works once and runs out 15 minutes after it was made.</p>\
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\"><title>Sign in to Delight</title>\
+<style>body{{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#111;color:#eee}}main{{max-width:22rem;text-align:center}}button{{font:inherit;padding:.6rem 1.2rem;border-radius:.5rem;border:0;background:linear-gradient(160deg,#2a66ff,#1d4cf8);color:#fff;cursor:pointer}}</style></head>\
+<body><main><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>Sign in to Delight</h1><p>This link works once and runs out 15 minutes after it was made.</p>\
 <form method=\"post\" action=\"/auth/redeem\"><input type=\"hidden\" name=\"token\" value=\"{token}\"><button type=\"submit\">Sign in</button></form></main></body></html>"
     );
     (
         [(
             header::CONTENT_SECURITY_POLICY,
-            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'",
         )],
         Html(body),
     )
@@ -500,9 +500,9 @@ fn signin_needed(state: &AppState, next: &str) -> Response {
         )
     };
     let body = format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title>\
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\"><title>{title}</title>\
 <style>body{{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#111;color:#eee}}main{{max-width:24rem;text-align:center;line-height:1.5}}code{{background:#8883;padding:.1rem .3rem;border-radius:.25rem}}</style></head>\
-<body><main><h1>{title}</h1><p>{lead} Ask the person who runs Delight for a sign-in link; they make one with <code>delight signin-link</code>.</p>\
+<body><main><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>{title}</h1><p>{lead} Ask the person who runs Delight for a sign-in link; they make one with <code>delight signin-link</code>.</p>\
 <p>After you sign in, you'll come back here.</p></main></body></html>"
     );
     let mut response = (
@@ -510,7 +510,7 @@ fn signin_needed(state: &AppState, next: &str) -> Response {
         [
             (
                 header::CONTENT_SECURITY_POLICY,
-                "default-src 'none'; style-src 'unsafe-inline'",
+                "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
             ),
             (header::CACHE_CONTROL, "no-store"),
         ],

@@ -50,7 +50,7 @@
   --card-foreground: #1c1b19;
   --popover: #ffffff;
   --popover-foreground: #1c1b19;
-  --primary: #5452d1;
+  --primary: #1d4cf8;
   --primary-foreground: #ffffff;
   --secondary: #ffffff;
   --secondary-foreground: #1c1b19;
@@ -62,7 +62,7 @@
   --destructive-foreground: #ffffff;
   --border: #e6e4df;
   --input: #f6f5f2;
-  --ring: #5452d1;
+  --ring: #1f5dff;
 
   /* editor-only roles */
   --canvas: #f1f0ec;
@@ -71,8 +71,8 @@
   --field: #f6f5f2;
   --segment: #edece8;
   --text-faint: #8a877f;
-  --iris: #5452d1;
-  --iris-soft: #eeeefc;
+  --iris: var(--primary);
+  --iris-soft: #ebf1ff;
   --agent-1: #0f766e;
   --agent-2: #b45309;
   --agent-3: #be123c;
@@ -102,8 +102,8 @@
   --card-foreground: #edece8;
   --popover: #262624;
   --popover-foreground: #edece8;
-  --primary: #8f8cf7;
-  --primary-foreground: #17162b;
+  --primary: #6b9bff;
+  --primary-foreground: #0a1a4a;
   --secondary: #262624;
   --secondary-foreground: #edece8;
   --muted: #2a2a27;
@@ -114,7 +114,7 @@
   --destructive-foreground: #161615;
   --border: #34332f;
   --input: #2a2a27;
-  --ring: #8f8cf7;
+  --ring: #6b9bff;
 
   --canvas: #161615;
   --island: #1f1f1d;
@@ -122,8 +122,8 @@
   --field: #2a2a27;
   --segment: #2a2a27;
   --text-faint: #77756f;
-  --iris: #8f8cf7;
-  --iris-soft: #26254a;
+  --iris: var(--primary);
+  --iris-soft: #1a2850;
   --agent-1: #2dd4bf;
   --agent-2: #fbbf24;
   --agent-3: #fb7185;
@@ -149,6 +149,8 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  /* Darken the mark’s bright stop to keep white text legible in both themes. */
+  --background-image-brand: linear-gradient(160deg, #2a66ff, #1d4cf8);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);

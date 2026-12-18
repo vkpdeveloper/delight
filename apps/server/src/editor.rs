@@ -98,6 +98,13 @@ fn serve_path(path: &str, headers: &HeaderMap) -> Response {
 
 #[cfg(not(editor_built))]
 fn serve_path(path: &str, _headers: &HeaderMap) -> Response {
+    if path == "favicon.svg" {
+        return (
+            [(header::CONTENT_TYPE, "image/svg+xml")],
+            include_str!("../../editor/public/favicon.svg"),
+        )
+            .into_response();
+    }
     if !path.is_empty() && is_asset_path(path) {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -109,9 +116,9 @@ fn serve_path(path: &str, _headers: &HeaderMap) -> Response {
 }
 
 #[cfg(not(editor_built))]
-const PLACEHOLDER: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Delight</title>\
+const PLACEHOLDER: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><link rel=\"icon\" href=\"/favicon.svg\" type=\"image/svg+xml\"><title>Delight</title>\
 <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5}code{background:#8882;padding:.1rem .3rem;border-radius:.25rem}</style></head>\
-<body><h1>Delight is running</h1><p>This build doesn't include the editor yet. Build it with <code>bun run build</code> \
+<body><img src=\"/favicon.svg\" width=\"44\" height=\"44\" alt=\"\"><h1>Delight is running</h1><p>This build doesn't include the editor yet. Build it with <code>bun run build</code> \
 in <code>apps/editor</code>, then rebuild the server. The MCP endpoint at <code>/mcp</code> works either way.</p></body></html>";
 
 #[cfg(test)]
