@@ -74,6 +74,9 @@ export function sameCursorTarget(
   return false;
 }
 
+/** Longer than any hold the canvas keeps; a release after it does nothing. */
+const GATE_FORGET_MS = 1000;
+
 export function createPresenceStore(
   options: PresenceStoreOptions = {},
 ): PresenceStoreController {
@@ -84,7 +87,12 @@ export function createPresenceStore(
   const listeners = new Set<() => void>();
   const writeDelayMs = options.writeDelayMs ?? WRITE_APPLY_DEADLINE_MS;
   const sequencer = sequenceAgentWrite({ scheduler, delayMs: writeDelayMs });
-  const gateReleases = new Map<ActorId, Array<() => void>>();
+  // Each hold's release, and the timer that forgets it once the canvas has
+  // surely let the hold go by itself (an agent that never lands, say).
+  const gateReleases = new Map<
+    ActorId,
+    Array<{ release: () => void; timer: number }>
+  >();
   let gate: ArrivalGate | null = null;
   let snapshot: readonly PresenceEntry[] = [];
 
@@ -94,8 +102,22 @@ export function createPresenceStore(
       return;
     }
     gateReleases.delete(actorId);
-    for (const release of releases) {
+    for (const { release, timer } of releases) {
+      scheduler.clearTimeout(timer);
       release();
+    }
+  }
+
+  function forgetGate(actorId: ActorId, release: () => void): void {
+    const releases = gateReleases.get(actorId);
+    if (releases === undefined) {
+      return;
+    }
+    const left = releases.filter((held) => held.release !== release);
+    if (left.length === 0) {
+      gateReleases.delete(actorId);
+    } else {
+      gateReleases.set(actorId, left);
     }
   }
 
@@ -130,11 +152,15 @@ export function createPresenceStore(
       return false;
     }
     const release = gate.hold(actorId, writeDelayMs);
+    const timer = scheduler.setTimeout(
+      () => forgetGate(actorId, release),
+      GATE_FORGET_MS,
+    );
     const releases = gateReleases.get(actorId);
     if (releases === undefined) {
-      gateReleases.set(actorId, [release]);
+      gateReleases.set(actorId, [{ release, timer }]);
     } else {
-      releases.push(release);
+      releases.push({ release, timer });
     }
     apply();
     return true;

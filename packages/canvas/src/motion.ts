@@ -54,6 +54,11 @@ interface Arrival {
   actor: string | undefined;
   /** How long after the others of its write it starts. */
   delay: number;
+  /**
+   * The hold on its actor when it came in, if any. A later hold never keeps
+   * it back longer.
+   */
+  hold?: number;
 }
 
 interface HeldArrival {
@@ -176,7 +181,9 @@ export class Motion {
       } else {
         const delay = Math.min(step, ARRIVE_STAGGER_STEPS) * ARRIVE_STAGGER_MS;
         step++;
-        this.arrivals.set(id, { at: now, actor, delay });
+        const hold =
+          actor === undefined ? undefined : this.holds.get(actor)?.at(-1)?.id;
+        this.arrivals.set(id, { at: now, actor, delay, hold });
       }
     }
     if (insertedRoots.length > 0) this.host.requestFrame();
@@ -318,7 +325,9 @@ export class Motion {
       if (!el) continue;
       const actor = arrival.actor;
       const token =
-        actor === undefined ? undefined : this.holds.get(actor)?.at(-1);
+        actor === undefined || arrival.hold === undefined
+          ? undefined
+          : this.holds.get(actor)?.find((held) => held.id === arrival.hold);
       if (actor !== undefined && token !== undefined) {
         this.held.get(id)?.hiding?.cancel();
         this.held.set(id, {

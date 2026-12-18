@@ -171,14 +171,8 @@ test("with reduced motion, agents' cursors and new layers fade in place", async 
     const trace = await traced(page, { actorId, nodeId }, () =>
       agent.addText(ATOM.billing, nodeId, "faded in", { x: 260, y: 120 }),
     );
-    const layerAnimations = await page.evaluate((id) => {
-      const layer = document.querySelector(
-        `[data-artboard-id] [data-node-id="${id}"]`,
-      );
-      const animations = layer?.getAnimations({ subtree: true }) ?? [];
-      return animations.filter((a) => a.playState === "running").length;
-    }, nodeId);
-    expect(layerAnimations, "the new layer does not animate").toBe(0);
+    // Read on every frame while the layer arrived: at most it fades.
+    expect(trace.moved, "the new layer only fades in").toEqual([]);
     const shownMs = trace.patchToShownMs ?? Infinity;
     expect(shownMs).toBeLessThanOrEqual(BUDGET_MS);
   } finally {

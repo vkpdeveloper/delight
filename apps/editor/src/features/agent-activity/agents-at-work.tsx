@@ -68,10 +68,13 @@ export function AgentsAtWork({
   );
 
   // A write that adds the node an agent's cursor is heading for is laid out
-  // at once, hidden, and fades in when the cursor gets there.
+  // at once, hidden, and fades in when the cursor gets there. Only on an
+  // artboard that is drawn: a new artboard, or one off screen, takes the
+  // write the usual way.
   useEffect(() => {
     presence.setArrivalGate({
-      isDrawn: (_artboardId, nodeId) => canvas.isDrawn(nodeId),
+      isDrawn: (artboardId, nodeId) =>
+        canvas.isDrawn(nodeId) || !canvas.isDrawn(artboardId),
       hold: (actorId, maxMs) => canvas.holdArrivals(actorId, maxMs),
     });
     return () => presence.setArrivalGate(null);

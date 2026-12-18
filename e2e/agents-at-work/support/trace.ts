@@ -22,6 +22,11 @@ export interface FrameSample {
   cursor: { x: number; y: number } | null;
   /** Whether the watched change is on screen in this frame. */
   shown: boolean;
+  /**
+   * What the watched layer's animations change this frame besides its
+   * opacity (a fade): `scale`, `transform` and so on.
+   */
+  moving: string[];
 }
 
 export interface WatchSpec {
@@ -68,8 +73,28 @@ export const TRACE_SCRIPT = `
     const el = document.querySelector(
       '[data-artboard-id] [data-node-id="' + spec.nodeId + '"]');
     if (!el) return false;
-    if (spec.marker) return (el.textContent || "").includes(spec.marker);
+    if (spec.marker && !(el.textContent || "").includes(spec.marker)) {
+      return false;
+    }
     return visible(el);
+  };
+
+  const NOT_MOTION = ["offset", "computedOffset", "easing", "composite", "opacity"];
+  const moving = () => {
+    const el = document.querySelector(
+      '[data-artboard-id] [data-node-id="' + spec.nodeId + '"]');
+    if (!el || typeof el.getAnimations !== "function") return [];
+    const seen = new Set();
+    for (const animation of el.getAnimations({ subtree: true })) {
+      const effect = animation.effect;
+      if (!effect || typeof effect.getKeyframes !== "function") continue;
+      for (const frame of effect.getKeyframes()) {
+        for (const key of Object.keys(frame)) {
+          if (!NOT_MOTION.includes(key)) seen.add(key);
+        }
+      }
+    }
+    return Array.from(seen);
   };
 
   // Resized on every frame so its observer runs just before each paint.
@@ -80,7 +105,12 @@ export const TRACE_SCRIPT = `
   let wide = false;
   const observer = new ResizeObserver(() => {
     if (!running || spec === null) return;
-    samples.push({ at: frameAt, cursor: cursorOf(spec.actorId), shown: shown() });
+    samples.push({
+      at: frameAt,
+      cursor: cursorOf(spec.actorId),
+      shown: shown(),
+      moving: moving(),
+    });
   });
   const tick = (time) => {
     if (!running) return;
@@ -159,6 +189,8 @@ export interface WriteTrace {
   shownAt: number | null;
   /** From the patch arriving to the first frame that shows the change. */
   patchToShownMs: number | null;
+  /** Everything besides opacity the layer's animations changed. */
+  moved: string[];
 }
 
 /**
@@ -207,6 +239,7 @@ export function readWrite(
     cursorMovedAt: moved?.at ?? null,
     shownAt: shown?.at ?? null,
     patchToShownMs: shown === undefined ? null : shown.at - patch.at,
+    moved: Array.from(new Set(samples.flatMap((sample) => sample.moving))),
   };
 }
 

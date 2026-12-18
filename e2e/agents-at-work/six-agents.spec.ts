@@ -65,7 +65,15 @@ test("six agents at once stay smooth, named and out of the way", async ({
     const viewportBefore = await page.evaluate(worldTransform);
 
     const run = runAgentSim(server, "six-agents.toml");
+    // The sim failing part way would leave fewer agents at work while the
+    // numbers below still look fine.
+    let stopRequested = false;
+    let simFailed = false;
+    run.done.catch(() => {
+      if (!stopRequested) simFailed = true;
+    });
     sim.stop = () => {
+      stopRequested = true;
       run.process.kill("SIGINT");
     };
     // Wait until all six are on the canvas.
@@ -117,6 +125,7 @@ test("six agents at once stay smooth, named and out of the way", async ({
     );
     const viewportAfter = await page.evaluate(worldTransform);
 
+    expect(simFailed, "the six agents kept working").toBe(false);
     sim.stop();
     const simOutput = await run.done.catch((error: Error) => error.message);
 
