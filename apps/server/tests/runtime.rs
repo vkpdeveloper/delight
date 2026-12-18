@@ -891,6 +891,17 @@ async fn remote_access_needs_a_signin_link() {
     )
     .await;
     assert_eq!(other_host.status, 403);
+
+    // An open editor tab loses access as soon as its sign-in ends.
+    let signed_in = [("Host", "delight.test"), ("Cookie", pair.as_str())];
+    let mut tab = Ws::connect_with(server.addr, &signed_in).await;
+    let out = request(server.addr, "POST", "/auth/signout", &signed_in, None).await;
+    assert_eq!(out.status, 200);
+    let ended = tab.next_of("error").await;
+    assert_eq!(ended["error"]["code"], "unauthorized", "{ended}");
+    assert!(next(&mut tab.socket).await.is_none(), "the tab is closed");
+    let after = request(server.addr, "GET", "/api/runtime", &signed_in, None).await;
+    assert_eq!(after.status, 401);
     server.stop().await;
 }
 
@@ -1024,6 +1035,41 @@ async fn closes_idle_projects_and_reopens_them() {
         .await;
     assert_eq!(error["code"], "payload_too_large");
     assert!(error["nextAction"].is_string());
+
+    // A batch shares one result budget: two reads that each fit don't both.
+    let mut half = project_with_artboard(&mut mcp, "Half").await;
+    write_text(&mut mcp, &mut half, "half", &"z".repeat(40 * 1024)).await;
+    let read = |id: i64| {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/call",
+            "params": {
+                "name": "read",
+                "arguments": {
+                    "projectId": half.project,
+                    "artboardId": half.artboard,
+                    "format": "nodes",
+                },
+            },
+        })
+    };
+    let reply = mcp.send(&json!([read(901), read(902)])).await;
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    let answers = reply.json();
+    let answers = answers.as_array().unwrap();
+    assert_eq!(answers.len(), 2);
+    assert_eq!(answers[0]["result"]["isError"], false);
+    assert_eq!(answers[1]["result"]["isError"], true);
+    let text = answers[1]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("payload_too_large"), "{text}");
+
+    // And a batch holds a bounded number of messages.
+    let pings: Vec<Value> = (0..33)
+        .map(|id| json!({ "jsonrpc": "2.0", "id": id, "method": "ping" }))
+        .collect();
+    let reply = mcp.send(&Value::Array(pings)).await;
+    assert_eq!(reply.status, 400);
 
     let metrics = server.get("/api/metrics").await.json();
     assert!(metrics["latency"]["mcp_call"]["count"].as_u64().unwrap() >= 5);

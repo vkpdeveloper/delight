@@ -3,18 +3,23 @@
 //! Pairing creates a random token that is shown once. Only its SHA-256 is kept,
 //! in `agents.json` in the data folder, readable only by this user. The server
 //! re-reads the file when it changes, so `delight pair` and `delight agents
-//! revoke` take effect without a restart.
+//! revoke` take effect without a restart. Every change holds a lock shared
+//! with other Delight processes for its whole read, change and replace, so a
+//! pairing can't bring back a token another process just revoked.
 
 use crate::{
     error::{Error, ErrorCode, Result},
-    util::{clean_label, lock, new_id, now_unix, random_hex, sha256_hex, write_private},
+    util::{
+        FileLock, FileStamp, clean_label, lock, new_id, now_unix, random_hex, read_with_stamp,
+        sha256_hex, write_private,
+    },
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
     sync::Mutex,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
 pub const TOKEN_PREFIX: &str = "dlt_";
@@ -67,7 +72,8 @@ struct File {
 
 struct Loaded {
     agents: Vec<Agent>,
-    modified: Option<SystemTime>,
+    /// The file the agents were read from, to notice when it's replaced.
+    stamp: Option<FileStamp>,
     checked: Option<Instant>,
 }
 
@@ -96,24 +102,22 @@ impl AgentStore {
             path,
             state: Mutex::new(Loaded {
                 agents: Vec::new(),
-                modified: None,
+                stamp: None,
                 checked: None,
             }),
         }
     }
 
-    fn read_file(&self) -> Result<(Vec<Agent>, Option<SystemTime>)> {
-        match std::fs::read(&self.path) {
-            Ok(bytes) => {
+    /// Reads the agents and the stamp of the file they came from.
+    fn read_file(&self) -> Result<(Vec<Agent>, Option<FileStamp>)> {
+        match read_with_stamp(&self.path) {
+            Ok(Some((bytes, stamp))) => {
                 let file: File = serde_json::from_slice(&bytes).map_err(|e| {
                     Error::internal(format!("{} is damaged: {e}", self.path.display()))
                 })?;
-                let modified = std::fs::metadata(&self.path)
-                    .and_then(|m| m.modified())
-                    .ok();
-                Ok((file.agents, modified))
+                Ok((file.agents, Some(stamp)))
             }
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok((Vec::new(), None)),
+            Ok(None) => Ok((Vec::new(), None)),
             Err(err) => Err(Error::io(err, "the agent list")),
         }
     }
@@ -124,19 +128,29 @@ impl AgentStore {
             return;
         }
         state.checked = Some(Instant::now());
-        let modified = std::fs::metadata(&self.path)
-            .and_then(|m| m.modified())
-            .ok();
-        if !force && modified == state.modified && state.modified.is_some() {
+        if !force && state.stamp.is_some() && FileStamp::current(&self.path) == state.stamp {
             return;
         }
         match self.read_file() {
-            Ok((agents, modified)) => {
+            Ok((agents, stamp)) => {
                 state.agents = agents;
-                state.modified = modified;
+                state.stamp = stamp;
             }
             Err(err) => tracing::warn!(error = %err.message(), "couldn't read the agent list"),
         }
+    }
+
+    /// Holds the lock shared with other processes for one change.
+    fn lock_file(&self) -> Result<FileLock> {
+        FileLock::acquire(&self.path).map_err(|e| Error::io(e, "the agent list lock"))
+    }
+
+    /// Keeps what was just saved as the loaded state. The file lock is still
+    /// held, so the stamp read now is the saved file's.
+    fn remember(&self, state: &mut Loaded, agents: Vec<Agent>) {
+        state.agents = agents;
+        state.stamp = FileStamp::current(&self.path);
+        state.checked = Some(Instant::now());
     }
 
     fn save(&self, agents: &[Agent]) -> Result<()> {
@@ -163,6 +177,7 @@ impl AgentStore {
             .map(crate::files::file_name)
             .collect::<Result<Vec<_>>>()?;
         let mut state = lock(&self.state);
+        let _file = self.lock_file()?;
         let (mut agents, _) = self.read_file()?;
         if agents.len() >= MAX_AGENTS {
             return Err(Error::new(
@@ -183,11 +198,7 @@ impl AgentStore {
         };
         agents.push(agent.clone());
         self.save(&agents)?;
-        state.agents = agents;
-        state.modified = std::fs::metadata(&self.path)
-            .and_then(|m| m.modified())
-            .ok();
-        state.checked = Some(Instant::now());
+        self.remember(&mut state, agents);
         Ok(Paired { agent, token })
     }
 
@@ -226,6 +237,7 @@ impl AgentStore {
     /// Revokes by ID, or by name when exactly one active agent has it.
     pub fn revoke(&self, id_or_name: &str) -> Result<Agent> {
         let mut state = lock(&self.state);
+        let _file = self.lock_file()?;
         let (mut agents, _) = self.read_file()?;
         let matches: Vec<usize> = agents
             .iter()
@@ -251,11 +263,7 @@ impl AgentStore {
         agents[index].revoked_at = Some(now_unix());
         let agent = agents[index].clone();
         self.save(&agents)?;
-        state.agents = agents;
-        state.modified = std::fs::metadata(&self.path)
-            .and_then(|m| m.modified())
-            .ok();
-        state.checked = Some(Instant::now());
+        self.remember(&mut state, agents);
         Ok(agent)
     }
 }
@@ -280,7 +288,7 @@ pub fn connect_examples(mcp_url: &str) -> Value {
                 }
             }
         },
-        "identity": "Optional headers that name the model: X-Delight-Agent-Model and X-Delight-Agent-Reasoning.",
+        "identity": "Once connected, the agent names its model and reasoning effort by calling the context tool before its first change.",
     })
 }
 
@@ -335,5 +343,32 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o077, 0);
+    }
+
+    #[test]
+    fn processes_sharing_the_file_never_lose_a_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        // Two stores on one file stand in for the server and the CLI.
+        let server = std::sync::Arc::new(AgentStore::new(path.clone()));
+        let cli = AgentStore::new(path.clone());
+        let first = server.pair("First", Vec::new()).unwrap();
+        let pairing = {
+            let server = server.clone();
+            std::thread::spawn(move || {
+                for n in 0..20 {
+                    server.pair(&format!("Agent {n}"), Vec::new()).unwrap();
+                }
+            })
+        };
+        cli.revoke(&first.agent.id).unwrap();
+        pairing.join().unwrap();
+
+        let fresh = AgentStore::new(path);
+        let agents = fresh.list();
+        assert_eq!(agents.len(), 21, "every pairing is kept");
+        let revoked = agents.iter().find(|a| a.id == first.agent.id).unwrap();
+        assert!(revoked.revoked_at.is_some(), "the revocation is kept");
+        assert!(fresh.authenticate(&first.token).is_none());
     }
 }

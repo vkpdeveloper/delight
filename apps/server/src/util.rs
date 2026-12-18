@@ -83,6 +83,71 @@ pub fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
     })
 }
 
+/// An exclusive lock shared with other Delight processes, such as the CLI
+/// beside a running server. It is held on `<path>.lock` until dropped, so a
+/// read, change and replace of `path` can't interleave with another's.
+pub struct FileLock {
+    _file: std::fs::File,
+}
+
+impl FileLock {
+    /// Waits for the lock on `path`.
+    pub fn acquire(path: &Path) -> std::io::Result<Self> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut name = path.as_os_str().to_owned();
+        name.push(".lock");
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let file = options.open(std::path::PathBuf::from(name))?;
+        file.lock()?;
+        Ok(Self { _file: file })
+    }
+}
+
+/// Reads a file and when it was last changed from one open handle, so the
+/// two always describe the same file even while another process replaces it.
+/// `None` when the file doesn't exist.
+pub fn read_with_stamp(path: &Path) -> std::io::Result<Option<(Vec<u8>, FileStamp)>> {
+    use std::io::Read;
+    let mut file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(err) => return Err(err),
+    };
+    let meta = file.metadata()?;
+    let mut bytes = Vec::with_capacity(meta.len() as usize);
+    file.read_to_end(&mut bytes)?;
+    Ok(Some((bytes, FileStamp::of(&meta))))
+}
+
+/// When a file was last changed and how long it is, to notice replacements.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileStamp {
+    modified: Option<SystemTime>,
+    len: u64,
+}
+
+impl FileStamp {
+    pub fn of(meta: &std::fs::Metadata) -> Self {
+        Self {
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        }
+    }
+
+    /// The stamp of the file at `path` now, if it exists.
+    pub fn current(path: &Path) -> Option<Self> {
+        std::fs::metadata(path).ok().map(|m| Self::of(&m))
+    }
+}
+
 /// Keeps printable characters, collapses whitespace and caps the length.
 pub fn clean_label(input: &str, max_chars: usize) -> String {
     let words: Vec<&str> = input.split_whitespace().collect();

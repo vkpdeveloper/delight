@@ -196,6 +196,22 @@ async fn hello(socket: &mut WebSocket, limit: Duration) -> Option<String> {
     }
 }
 
+/// Tells a viewer whose sign-in ended why the connection closes.
+async fn signed_out(socket: &mut WebSocket, limit: Duration) {
+    let message = error(
+        None,
+        ProtocolError::new(
+            ErrorCode::Unauthorized,
+            "Your sign-in ended. Sign in again to keep working.",
+        ),
+    );
+    send_json(socket, &message, limit).await;
+    send(socket, Message::Close(None), limit).await;
+}
+
+/// Serves one editor tab. Its sign-in is checked before every message, on
+/// every heartbeat and whenever someone signs out, so a tab loses access as
+/// soon as its session ends.
 async fn run(mut socket: WebSocket, state: Arc<AppState>, viewer: Viewer) {
     let limits = &state.config.limits;
     let send_limit = limits.ws_send_timeout;
@@ -225,6 +241,7 @@ async fn run(mut socket: WebSocket, state: Arc<AppState>, viewer: Viewer) {
     });
     let calls = Arc::new(Semaphore::new(limits.max_calls_per_connection.max(1)));
     let mut shutdown = state.sockets.shutdown.subscribe();
+    let mut signouts = state.access.signouts();
     let mut ping = tokio::time::interval_at(tokio::time::Instant::now() + PING_EVERY, PING_EVERY);
     let mut last_seen = Instant::now();
 
@@ -234,6 +251,12 @@ async fn run(mut socket: WebSocket, state: Arc<AppState>, viewer: Viewer) {
             _ = shutdown.changed() => {
                 let _ = send(&mut socket, Message::Close(None), send_limit).await;
                 break;
+            }
+            Ok(()) = signouts.changed() => {
+                if !state.access.still_signed_in(&viewer) {
+                    signed_out(&mut socket, send_limit).await;
+                    break;
+                }
             }
             next = outbox.next() => {
                 let Some(message) = next else { break };
@@ -253,6 +276,10 @@ async fn run(mut socket: WebSocket, state: Arc<AppState>, viewer: Viewer) {
                     Message::Close(_) => break,
                     Message::Ping(_) | Message::Pong(_) => continue,
                 };
+                if !state.access.still_signed_in(&viewer) {
+                    signed_out(&mut socket, send_limit).await;
+                    break;
+                }
                 match parse(text.as_str()) {
                     Ok(ClientMessage::Ping(ping)) => {
                         outbox.send(ServerMessage::Pong(Pong { t: ping.t }));
@@ -274,6 +301,10 @@ async fn run(mut socket: WebSocket, state: Arc<AppState>, viewer: Viewer) {
                 }
             }
             _ = ping.tick() => {
+                if !state.access.still_signed_in(&viewer) {
+                    signed_out(&mut socket, send_limit).await;
+                    break;
+                }
                 if last_seen.elapsed() > IDLE_LIMIT
                     || !send(&mut socket, Message::Ping(Bytes::new()), send_limit).await
                 {

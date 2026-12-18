@@ -29,7 +29,7 @@ use axum::{
 };
 use delight_protocol::{
     AgentSessionId, ClientInfo, ErrorCode, ProtocolError,
-    mcp::{SERVER_INSTRUCTIONS, TOOL_NAMES, tools},
+    mcp::{SERVER_INSTRUCTIONS, TOOL_NAMES, call_mutates, tools},
 };
 use serde_json::{Value, json};
 use std::{
@@ -48,6 +48,8 @@ pub const VERSION_HEADER: &str = "mcp-protocol-version";
 
 /// Longest `clientInfo` name or version kept.
 const MAX_CLIENT_FIELD: usize = 128;
+/// The most JSON-RPC messages one POST may carry.
+const MAX_BATCH: usize = 32;
 
 /// One agent connection.
 pub struct Session {
@@ -348,11 +350,16 @@ fn tool_error(error: &ProtocolError) -> Value {
     })
 }
 
+/// Calls a tool. `budget` is how many result bytes this request may still
+/// send: a read whose result would go over it fails with `payload_too_large`.
+/// A call that changed the project always gets its result, because the change
+/// is saved either way and an error would invite the agent to repeat it.
 async fn call_tool(
     state: &Arc<AppState>,
     session: &Arc<Session>,
     id: Value,
     params: &Value,
+    budget: &mut usize,
 ) -> Value {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return invalid_params(id, "tools/call needs a tool name.", "Send `params.name`.");
@@ -377,6 +384,7 @@ async fn call_tool(
             );
         }
     };
+    let mutates = call_mutates(name, &arguments);
     session.calls.fetch_add(1, Ordering::Relaxed);
     let started = Instant::now();
     let outcome = state
@@ -393,18 +401,29 @@ async fn call_tool(
     let result = match outcome {
         Ok(output) => {
             let size = serde_json::to_vec(&output).map(|v| v.len()).unwrap_or(0);
-            let max = state.config.limits.max_result_bytes;
-            if size > max {
-                tool_error(
-                    &ProtocolError::new(
-                        ErrorCode::PayloadTooLarge,
-                        format!("The result is {size} bytes, over the {max}-byte limit."),
+            if mutates {
+                if size > *budget {
+                    tracing::warn!(tool = name, size, "sent a large result for a saved change");
+                }
+                *budget = budget.saturating_sub(size);
+                tool_ok(output)
+            } else if size > *budget {
+                let max = state.config.limits.max_result_bytes;
+                let message = if *budget < max {
+                    format!(
+                        "The result is {size} bytes, over the {budget} bytes this batch has left."
                     )
-                    .with_next_action(
-                        "Narrow the request: a smaller depth, one artboard or node, or a cursor.",
+                } else {
+                    format!("The result is {size} bytes, over the {max}-byte limit.")
+                };
+                tool_error(
+                    &ProtocolError::new(ErrorCode::PayloadTooLarge, message).with_next_action(
+                        "Narrow the request: a smaller depth, one artboard or node, or a cursor. \
+                         In a batch, send large reads on their own.",
                     ),
                 )
             } else {
+                *budget -= size;
                 tool_ok(output)
             }
         }
@@ -414,7 +433,12 @@ async fn call_tool(
 }
 
 /// Answers one message, or nothing for a notification or a response.
-async fn handle(state: &Arc<AppState>, session: &Arc<Session>, message: Value) -> Option<Value> {
+async fn handle(
+    state: &Arc<AppState>,
+    session: &Arc<Session>,
+    message: Value,
+    budget: &mut usize,
+) -> Option<Value> {
     let method = message.get("method").and_then(Value::as_str)?.to_string();
     let id = message.get("id").cloned().filter(|id| !id.is_null())?;
     let params = message.get("params").cloned().unwrap_or(Value::Null);
@@ -422,7 +446,7 @@ async fn handle(state: &Arc<AppState>, session: &Arc<Session>, message: Value) -
         "ping" => rpc_result(id, json!({})),
         "initialize" => rpc_error(id, -32600, "This session is already initialized.", None),
         "tools/list" => rpc_result(id, tool_list().clone()),
-        "tools/call" => call_tool(state, session, id, &params).await,
+        "tools/call" => call_tool(state, session, id, &params, budget).await,
         _ => rpc_error(id, -32601, &format!("Method not found: {method}"), None),
     })
 }
@@ -478,6 +502,13 @@ pub async fn post(State(state): State<Arc<AppState>>, headers: HeaderMap, body: 
         }
     };
     let (batch, messages) = match message {
+        Value::Array(items) if items.len() > MAX_BATCH => {
+            return http_error(
+                StatusCode::BAD_REQUEST,
+                -32600,
+                &format!("Send at most {MAX_BATCH} messages in one batch."),
+            );
+        }
         Value::Array(items) if !items.is_empty() && items.iter().all(Value::is_object) => {
             (true, items)
         }
@@ -533,9 +564,10 @@ pub async fn post(State(state): State<Arc<AppState>>, headers: HeaderMap, body: 
     };
     session.touch();
 
+    let mut budget = state.config.limits.max_result_bytes;
     let mut responses = Vec::new();
     for message in messages {
-        if let Some(response) = handle(&state, &session, message).await {
+        if let Some(response) = handle(&state, &session, message, &mut budget).await {
             responses.push(response);
         }
     }

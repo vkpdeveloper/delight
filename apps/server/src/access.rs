@@ -11,7 +11,7 @@ use crate::{
     AppState,
     config::Config,
     error::{Error, ErrorCode},
-    util::{lock, new_id, now_unix, random_hex, sha256_hex, write_private},
+    util::{FileLock, lock, new_id, now_unix, random_hex, sha256_hex, write_private},
 };
 use axum::{
     Form,
@@ -24,9 +24,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
     collections::HashMap,
+    path::Path,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
+use tokio::sync::watch;
 
 pub const SESSION_COOKIE: &str = "delight_session";
 const LINK_PREFIX: &str = "dls_";
@@ -43,6 +45,10 @@ pub struct Viewer {
     pub name: String,
     pub color: String,
     pub signed_in: bool,
+    /// The sign-in session this viewer came from, by its hash. `None` when
+    /// nobody needs to sign in.
+    #[serde(skip)]
+    pub session: Option<String>,
 }
 
 struct ViewerSession {
@@ -54,7 +60,8 @@ pub struct Access {
     config: Arc<Config>,
     local: Viewer,
     sessions: Mutex<HashMap<String, ViewerSession>>,
-    links: Mutex<()>,
+    /// Counts sign-outs, so live connections can check their session at once.
+    signouts: watch::Sender<u64>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -124,12 +131,13 @@ impl Access {
             name: config.person_name.clone(),
             color: PERSON_COLORS[0].into(),
             signed_in: true,
+            session: None,
         };
         Self {
             config,
             local,
             sessions: Mutex::new(HashMap::new()),
-            links: Mutex::new(()),
+            signouts: watch::Sender::new(0),
         }
     }
 
@@ -197,13 +205,33 @@ impl Access {
         let key = sha256_hex(&token);
         let mut sessions = lock(&self.sessions);
         match sessions.get(&key) {
-            Some(session) if session.expires > Instant::now() => Some(session.viewer.clone()),
+            Some(session) if session.expires > Instant::now() => {
+                let mut viewer = session.viewer.clone();
+                viewer.session = Some(key);
+                Some(viewer)
+            }
             Some(_) => {
                 sessions.remove(&key);
                 None
             }
             None => None,
         }
+    }
+
+    /// Whether `viewer`'s sign-in still holds. Live connections check this
+    /// before each message and on every heartbeat.
+    pub fn still_signed_in(&self, viewer: &Viewer) -> bool {
+        let Some(key) = &viewer.session else {
+            return !self.signin_required();
+        };
+        lock(&self.sessions)
+            .get(key)
+            .is_some_and(|s| s.expires > Instant::now())
+    }
+
+    /// Changes whenever someone signs out.
+    pub fn signouts(&self) -> watch::Receiver<u64> {
+        self.signouts.subscribe()
     }
 
     fn start_session(&self) -> String {
@@ -228,6 +256,7 @@ impl Access {
                     name: self.config.person_name.clone(),
                     color: PERSON_COLORS[n % PERSON_COLORS.len()].into(),
                     signed_in: true,
+                    session: None,
                 },
                 expires: now + SESSION_LIFETIME,
             },
@@ -238,6 +267,7 @@ impl Access {
     fn end_session(&self, headers: &HeaderMap) {
         if let Some(token) = cookie(headers, SESSION_COOKIE) {
             lock(&self.sessions).remove(&sha256_hex(&token));
+            self.signouts.send_modify(|n| *n += 1);
         }
     }
 
@@ -253,18 +283,17 @@ impl Access {
         .unwrap_or_else(|_| HeaderValue::from_static(""))
     }
 
-    /// Uses up a sign-in link. Links live in a file so `delight signin-link` works
-    /// while the server runs.
-    fn redeem_link(&self, token: &str) -> bool {
+    /// Uses up a sign-in link: `Ok(true)` only once the link is gone from the
+    /// file, so it can't be used twice. Links live in a file so `delight
+    /// signin-link` works while the server runs; both hold a lock shared
+    /// between processes for the whole read, change and replace.
+    fn redeem_link(&self, token: &str) -> Result<bool, Error> {
         if !token.starts_with(LINK_PREFIX) {
-            return false;
+            return Ok(false);
         }
-        let _guard = lock(&self.links);
         let path = self.config.signin_links_path();
-        let mut file: LinkFile = std::fs::read(&path)
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
+        let _lock = FileLock::acquire(&path).map_err(|e| Error::io(e, "the sign-in link list"))?;
+        let mut file = read_links(&path)?;
         let hash = sha256_hex(token);
         let now = now_unix();
         let before = file.links.len();
@@ -274,23 +303,33 @@ impl Access {
             .any(|l| l.token_sha256 == hash && l.expires_at > now);
         file.links
             .retain(|l| l.token_sha256 != hash && l.expires_at > now);
-        if found || file.links.len() != before {
-            file.version = 1;
-            if let Ok(bytes) = serde_json::to_vec(&file) {
-                let _ = write_private(&path, &bytes);
-            }
+        if file.links.len() != before {
+            save_links(&path, &mut file)?;
         }
-        found
+        Ok(found)
     }
+}
+
+fn read_links(path: &Path) -> Result<LinkFile, Error> {
+    match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|e| Error::internal(format!("{} is damaged: {e}", path.display()))),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(LinkFile::default()),
+        Err(err) => Err(Error::io(err, "the sign-in link list")),
+    }
+}
+
+fn save_links(path: &Path, file: &mut LinkFile) -> Result<(), Error> {
+    file.version = 1;
+    let bytes = serde_json::to_vec(file).map_err(|e| Error::internal(e.to_string()))?;
+    write_private(path, &bytes).map_err(|e| Error::io(e, "the sign-in link list"))
 }
 
 /// Creates a one-time sign-in link and returns its address.
 pub fn create_signin_link(config: &Config) -> Result<String, Error> {
     let path = config.signin_links_path();
-    let mut file: LinkFile = std::fs::read(&path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
+    let _lock = FileLock::acquire(&path).map_err(|e| Error::io(e, "the sign-in link list"))?;
+    let mut file = read_links(&path)?;
     let now = now_unix();
     file.links.retain(|l| l.expires_at > now);
     file.links.truncate(100);
@@ -299,9 +338,7 @@ pub fn create_signin_link(config: &Config) -> Result<String, Error> {
         token_sha256: sha256_hex(&token),
         expires_at: now + LINK_LIFETIME_SECS,
     });
-    file.version = 1;
-    let bytes = serde_json::to_vec(&file).map_err(|e| Error::internal(e.to_string()))?;
-    write_private(&path, &bytes).map_err(|e| Error::io(e, "the sign-in link list"))?;
+    save_links(&path, &mut file)?;
     Ok(format!("{}/auth/signin?token={token}", config.base_url()))
 }
 
@@ -416,9 +453,16 @@ pub struct RedeemForm {
 pub async fn redeem(State(state): State<Arc<AppState>>, Form(form): Form<RedeemForm>) -> Response {
     let access = state.access.clone();
     let token = form.token;
-    let ok = tokio::task::spawn_blocking(move || access.redeem_link(&token))
+    let redeemed = tokio::task::spawn_blocking(move || access.redeem_link(&token))
         .await
-        .unwrap_or(false);
+        .unwrap_or_else(|e| Err(Error::internal(e.to_string())));
+    let ok = match redeemed {
+        Ok(ok) => ok,
+        Err(err) => {
+            tracing::error!(error = %err.message(), "couldn't use up a sign-in link");
+            return err.into_response();
+        }
+    };
     if !ok {
         return Error::new(
             ErrorCode::Unauthorized,
