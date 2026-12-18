@@ -120,7 +120,9 @@ impl Revalidator {
                 component_ids: None,
                 issues: found,
             };
+            let earlier = working.clone();
             working = reconcile(working, run, artboard.revision, &[], &BTreeSet::new()).issues;
+            keep_identity(&mut working, &earlier);
             mark_stale(&mut working, &artboard.id, artboard.revision);
             checked.insert(artboard.id.clone(), artboard.revision);
         }
@@ -136,7 +138,9 @@ impl Revalidator {
                 component_ids: only.clone(),
                 issues: found,
             };
+            let earlier = working.clone();
             working = reconcile(working, run, library.revision, &[], &BTreeSet::new()).issues;
+            keep_identity(&mut working, &earlier);
             true
         } else {
             false
@@ -181,6 +185,66 @@ impl Revalidator {
             definitions_checked,
         }
     }
+}
+
+/// What makes a finding the same finding even when its wording changes,
+/// such as after its layer is renamed.
+fn identity(issue: &Issue) -> [Option<&str>; 5] {
+    [
+        Some(issue.rule.as_str()),
+        issue.artboard_id.as_ref().map(ArtboardId::as_str),
+        issue.node_id.as_ref().map(NodeId::as_str),
+        issue.component_id.as_ref().map(|id| id.as_str()),
+        issue.root_cause.as_deref(),
+    ]
+}
+
+/// After a reconcile: a new finding that only reworded one the same run
+/// resolved keeps that finding's ID and age, so an excepted finding whose
+/// layer was renamed reopens instead of resolving while a new one opens.
+pub(crate) fn keep_identity(working: &mut Vec<Issue>, earlier: &[Issue]) {
+    let before: BTreeMap<&IssueId, &IssueStatus> = earlier
+        .iter()
+        .map(|issue| (&issue.id, &issue.status))
+        .collect();
+    let mut just_resolved: BTreeMap<[Option<String>; 5], Vec<usize>> = BTreeMap::new();
+    for (index, issue) in working.iter().enumerate() {
+        let was_live = before
+            .get(&issue.id)
+            .is_some_and(|status| **status != IssueStatus::Resolved);
+        if issue.status == IssueStatus::Resolved && was_live {
+            just_resolved
+                .entry(identity(issue).map(|part| part.map(str::to_owned)))
+                .or_default()
+                .push(index);
+        }
+    }
+    if just_resolved.is_empty() {
+        return;
+    }
+    let mut renames = Vec::new();
+    for (index, issue) in working.iter().enumerate() {
+        if before.contains_key(&issue.id) {
+            continue;
+        }
+        let key = identity(issue).map(|part| part.map(str::to_owned));
+        if let Some(old) = just_resolved.get_mut(&key).and_then(Vec::pop) {
+            renames.push((index, old));
+        }
+    }
+    let mut replaced = BTreeSet::new();
+    for (index, old) in renames {
+        let (id, created_at) = (working[old].id.clone(), working[old].created_at.clone());
+        working[index].id = id;
+        working[index].created_at = created_at;
+        replaced.insert(old);
+    }
+    let mut index = 0;
+    working.retain(|_| {
+        let keep = !replaced.contains(&index);
+        index += 1;
+        keep
+    });
 }
 
 /// Fills in where a finding is and who made the change behind it: the

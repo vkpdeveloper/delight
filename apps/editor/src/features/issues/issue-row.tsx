@@ -18,9 +18,9 @@ import {
   isUnresolved,
   locationText,
   REACH_WORD,
-  safeFix,
   SEVERITY_WORD,
   STATUS_WORD,
+  safeFix,
 } from "./model";
 import { drawerMotion, useIssuesMotion } from "./motion";
 import type {
@@ -38,16 +38,16 @@ const SEVERITY_ICON = {
 
 type Open = "none" | "fix" | "exception";
 
-export interface IssueRowProps extends Pick<
-  IssuesPanelProps,
+type RowProp =
   | "actor"
   | "places"
   | "origin"
   | "onReveal"
   | "onApplyFix"
   | "onRecordException"
-  | "onSendToAgent"
-> {
+  | "onSendToAgent";
+
+export interface IssueRowProps extends Pick<IssuesPanelProps, RowProp> {
   group: IssueGroup;
   canEdit: boolean;
   renderActor: RenderActor;
@@ -279,11 +279,10 @@ function FixPreview({
   onCancel: () => void;
 }) {
   return (
-    <div
+    <fieldset
       aria-label={`Fix for ${issue.rule}`}
-      role="group"
       data-fix-preview=""
-      className="flex flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs ring-1 ring-border"
+      className="flex min-w-0 flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs ring-1 ring-border"
     >
       <p className="font-medium">{fixLabel(fix)}</p>
       <ul className="flex list-disc flex-col gap-0.5 pl-4 text-muted-foreground">
@@ -300,7 +299,7 @@ function FixPreview({
           Cancel
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }
 

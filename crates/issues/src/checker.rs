@@ -2,7 +2,7 @@
 //! and the slower `@shadcn/lint` run that attaches to a revision after it.
 
 use crate::doc::library_of;
-use crate::revalidate::{Recheck, Revalidator, place};
+use crate::revalidate::{Recheck, Revalidator, keep_identity, place};
 use crate::scope::RecheckScope;
 use delight_engine::{CheckFamily, Checker, DocumentRead, StagedCheck, Tsx, sorted_children};
 use delight_lint::lifecycle::exception_covers;
@@ -267,7 +267,7 @@ pub fn attach_shadcn(
         component_ids: None,
         issues: found,
     };
-    let working = reconcile(
+    let mut working = reconcile(
         existing.to_vec(),
         run,
         artboard.revision,
@@ -275,6 +275,7 @@ pub fn attach_shadcn(
         &BTreeSet::new(),
     )
     .issues;
+    keep_identity(&mut working, existing);
     let scope = RecheckScope::default();
     let checked = BTreeMap::from([(artboard.id.clone(), artboard.revision)]);
     ShadcnOutcome::Attached(revalidator.finish(view, existing, working, &scope, checked, false))

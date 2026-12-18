@@ -114,7 +114,7 @@ export function IssuesPanel({
       data-issues-panel=""
     >
       <div className="flex flex-col gap-2 border-border border-b p-2">
-        <div role="group" aria-label="Status" className="flex gap-1">
+        <fieldset aria-label="Status" className="flex min-w-0 gap-1">
           {STATUS_TABS.map((tab) => (
             <button
               key={tab.value}
@@ -129,7 +129,7 @@ export function IssuesPanel({
               </span>
             </button>
           ))}
-        </div>
+        </fieldset>
         <div className="flex flex-wrap gap-1">
           <FilterSelect
             label="Page"
@@ -165,10 +165,9 @@ export function IssuesPanel({
           />
         </div>
         {menus.authors.length > 0 ? (
-          <div
-            role="group"
+          <fieldset
             aria-label="Changed by"
-            className="flex flex-wrap items-center gap-1"
+            className="flex min-w-0 flex-wrap items-center gap-1"
           >
             {menus.authors.map((option) => {
               const who = actor(option.value);
@@ -195,7 +194,7 @@ export function IssuesPanel({
                 </span>
               );
             })}
-          </div>
+          </fieldset>
         ) : null}
         {filtered ? (
           <button
