@@ -20,7 +20,6 @@ delight-lint = { path = "../../crates/lint" }
 delight-mcp = { path = "../../crates/mcp" }
 delight-render = { path = "../../crates/render" }
 delight-runtime = { path = "../../crates/runtime" }
-delight-store = { path = "../../crates/store" }
 delight-sync = { path = "../../crates/sync" }
 delight-undo = { path = "../../crates/undo" }
 axum = { version = "0.8", features = ["ws"] }
