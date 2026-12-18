@@ -536,7 +536,8 @@ pub fn render(
     let date = run_info
         .get("date")
         .cloned()
-        .unwrap_or_else(|| trace["startedUnix"].to_string());
+        .or_else(|| trace["startedUnix"].as_u64().map(|t| t.to_string()))
+        .unwrap_or_else(|| "date not recorded".to_string());
     let _ = writeln!(md, "# Load check: {}, {date}\n", profile.name);
     if short {
         let _ = writeln!(
@@ -1109,7 +1110,7 @@ mod tests {
         assert!(md.contains("exit code 137"), "{md}");
         assert!(md.contains("1079.0 MiB at 97% CPU"), "{md}");
         assert!(
-            md.contains("not run: the server was killed during seeding."),
+            md.contains("Integrity: **not run: the server was killed during seeding**."),
             "{md}"
         );
         assert!(md.contains("Peak RSS 1079.0 MiB while seeding"), "{md}");
