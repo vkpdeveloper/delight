@@ -7,7 +7,7 @@ import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo } from "react";
 import { installFrameProbe } from "@/motion";
 import { RecoverDialog, RestoreDialog } from "./history-dialogs";
-import { HistoryPanel } from "./history-panel";
+import { type HistoryLayout, HistoryPanel } from "./history-panel";
 import { CompareView, HistoricalView } from "./history-views";
 import { createHistoryController, type HistoryController } from "./store";
 import type { HistoryHost } from "./types";
@@ -18,6 +18,8 @@ export interface HistoryFeatureProps {
   /** Whether the version sheet is open. */
   open: boolean;
   onOpenChange(open: boolean): void;
+  /** The shell's layout; the sheet rises from the bottom on a phone. */
+  layout?: HistoryLayout;
   /** A version to show read-only straight away, from a `?checkpoint=` link. */
   initialCheckpoint?: CheckpointId;
 }
@@ -33,6 +35,7 @@ export function HistoryFeature({
   host,
   open,
   onOpenChange,
+  layout,
   initialCheckpoint,
 }: HistoryFeatureProps) {
   const controller = useHistoryController(host);
@@ -62,6 +65,7 @@ export function HistoryFeature({
         controller={controller}
         open={open}
         onOpenChange={onOpenChange}
+        layout={layout}
       />
       <AnimatePresence initial={false}>
         {view.kind === "checkpoint" ? (

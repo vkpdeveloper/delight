@@ -20,11 +20,18 @@ import { formatBytes, type HistoryController } from "./store";
 import type { CurrentDesign, HistoryHost } from "./types";
 import { useCurrentDesign, useHistoryState } from "./use-history";
 
+/** The shell's layout: a phone gets the sheet from the bottom edge. */
+export type HistoryLayout = "full" | "pane" | "phone";
+
+const PHONE_SHEET =
+  "top-auto right-2 bottom-2 left-2 w-auto max-h-[75dvh] data-ending-style:translate-x-0 data-starting-style:translate-x-0 data-ending-style:translate-y-4 data-starting-style:translate-y-4";
+
 export interface HistoryPanelProps {
   host: HistoryHost;
   controller: HistoryController;
   open: boolean;
   onOpenChange(open: boolean): void;
+  layout?: HistoryLayout;
 }
 
 /** Version history as a side sheet. */
@@ -33,10 +40,12 @@ export function HistoryPanel({
   controller,
   open,
   onOpenChange,
+  layout = "full",
 }: HistoryPanelProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <SheetContent
+        className={layout === "phone" ? PHONE_SHEET : undefined}
         title="Version history"
         description="Save a version before a big change. Restoring keeps today's design as a version too."
       >
