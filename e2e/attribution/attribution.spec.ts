@@ -1,5 +1,6 @@
-// W2-12: the attribution view answers which agent, client, model and
-// reasoning effort made each change. Two agent-sim agents edit Billing, a
+// W2-12: the attribution view answers which agent, tool and model made
+// each change; the reasoning effort stays in the log but is never shown.
+// Two agent-sim agents edit Billing, a
 // Codex agent (codex-mcp-client, gpt-6.3-astra, high) and a Claude Code
 // agent (claude-code, claude-sonnet-4-5, medium). The feed names both;
 // selecting a layer names the right one; filters by agent and by client
@@ -132,7 +133,7 @@ function actorsShown(shown: { actorId?: string; clientKind?: string }[]) {
   ].sort();
 }
 
-test("the attribution view names every change's agent, client, model and effort", async ({
+test("the attribution view names every change's agent, tool and model", async ({
   page,
 }, info) => {
   test.setTimeout(420_000);
@@ -168,7 +169,8 @@ test("the attribution view names every change's agent, client, model and effort"
     if (!codexNode)
       throw new Error("The Codex agent's Button isn't on Billing.");
 
-    // The feed names both agents with client, version, model and effort.
+    // The feed names both agents with their tool and model, as people say
+    // them, and never shows the reasoning effort.
     await page.goto(
       server.baseUrl +
         editorPath(PROJECT, { artboardId: BILLING, nodeIds: [codexNode.id] }),
@@ -185,7 +187,7 @@ test("the attribution view names every change's agent, client, model and effort"
         clientName: "codex-mcp-client",
         clientVersion: "0.80.0",
         model: "gpt-6.3-astra",
-        effort: "high",
+        effort: undefined,
       }),
     );
     expect(shown).toContainEqual(
@@ -195,14 +197,16 @@ test("the attribution view names every change's agent, client, model and effort"
         clientName: "claude-code",
         clientVersion: "2.1.0",
         model: "claude-sonnet-4-5",
-        effort: "medium",
+        effort: undefined,
       }),
     );
     const codexRow = feed(page)
       .and(page.locator(`[data-actor-id="${codex.id}"]`))
       .first();
     await expect(codexRow).toContainText(codex.displayName);
-    await expect(codexRow).toContainText("gpt-6.3-astra");
+    await expect(codexRow).toContainText("Codex · GPT-6.3 Astra");
+    await expect(codexRow).not.toContainText("gpt-6.3-astra");
+    await expect(codexRow).not.toContainText("0.80.0");
     await expect(
       codexRow.locator(`button[data-actor-id="${codex.id}"]`),
     ).toBeVisible();
@@ -216,7 +220,7 @@ test("the attribution view names every change's agent, client, model and effort"
     await expect(card).toHaveAttribute("data-last-actor-id", codex.id);
     await expect(card).toHaveAttribute("data-client-kind", "codex");
     await expect(card).toHaveAttribute("data-model", "gpt-6.3-astra");
-    await expect(card).toHaveAttribute("data-effort", "high");
+    await expect(card).not.toHaveAttribute("data-effort");
     await expect(card).toContainText("Last changed by");
 
     // Filter by one agent: only its changes, the same ones MCP lists.
@@ -288,7 +292,10 @@ test("the attribution view names every change's agent, client, model and effort"
     expect(
       reloaded
         .filter((row) => row.actorId === claude.id)
-        .every((row) => row.effort === "medium"),
+        .every(
+          (row) =>
+            row.model === "claude-sonnet-4-5" && row.effort === undefined,
+        ),
     ).toBe(true);
   } finally {
     await server.stop();

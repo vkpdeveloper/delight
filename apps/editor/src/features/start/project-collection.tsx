@@ -32,7 +32,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { ActorAvatar, actorClientKind, ClientMark } from "@/features/presence";
+import { ActorAvatar, actorToolLabel } from "@/features/presence";
 import { cn } from "@/lib/utils";
 import { arrive, glide, useReducedMotion } from "@/motion";
 import type { HomeLayout } from "./home-preferences";
@@ -189,7 +189,7 @@ function ProjectItem({
   const usable = canOpen(row.status);
   const why = statusMessage(row);
   const line = editLine(row, now);
-  const kind = line.actor ? actorClientKind(line.actor) : undefined;
+  const tool = line.actor ? actorToolLabel(line.actor) : undefined;
 
   const openMenu = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (
@@ -215,15 +215,8 @@ function ProjectItem({
           <ActorAvatar actor={line.actor} />
           <span className="min-w-0 truncate">
             <span className="text-foreground">{line.actor.displayName}</span>
-            {kind !== undefined ? (
-              <>
-                {" "}
-                <ClientMark
-                  kind={kind}
-                  showLabel={false}
-                  className="align-[-2px]"
-                />
-              </>
+            {tool !== undefined ? (
+              <span className="sr-only">, {tool}</span>
             ) : null}{" "}
             {line.text}
           </span>

@@ -1,6 +1,7 @@
 // A Codex agent and a Claude Code agent edit Billing at the same time: each
 // cursor shows its own two-word name, client mark and color, their labels
-// keep apart, and hovering each shows its model and reasoning effort.
+// keep apart, and hovering each shows its tool and model, never the
+// reasoning effort or the client's version.
 
 import { expect, type Page, test } from "@playwright/test";
 import { DelightServer } from "../support/server";
@@ -73,7 +74,7 @@ test("Codex and Claude Code agents in one artboard stay distinguishable", async 
         1,
       );
       const name =
-        (await cursor.locator("button span span").first().textContent()) ?? "";
+        (await cursor.locator("[data-cursor-name]").textContent()) ?? "";
       expect(name.trim()).toMatch(/^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$/u);
       names.add(name.trim());
       colors.add((await cursor.getAttribute("data-color")) ?? "");
@@ -83,8 +84,9 @@ test("Codex and Claude Code agents in one artboard stay distinguishable", async 
         `[role="tooltip"][data-actor-id="${actorId}"]`,
       );
       await expect(details).toBeVisible();
-      await expect(details).toContainText(identity.model);
-      await expect(details).toContainText(identity.reasoningEffort);
+      await expect(details).toContainText(identity.modelName);
+      await expect(details).not.toContainText(/reasoning|effort/i);
+      await expect(details).not.toContainText(identity.clientVersion);
       await page.mouse.move(4, 4);
       await expect(details).toBeHidden();
     }

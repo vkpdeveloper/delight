@@ -23,6 +23,8 @@ export interface Declared {
 export const CODEX = {
   name: "Quiet Otter",
   model: "gpt-6.3-astra",
+  /** The model as the editor shows it. */
+  modelName: "GPT-6.3 Astra",
   reasoningEffort: "high",
   clientKind: "codex",
 } as const;
@@ -30,6 +32,7 @@ export const CODEX = {
 export const CLAUDE_CODE = {
   name: "Bright Heron",
   model: "claude-sonnet-4-5",
+  modelName: "Claude Sonnet 4.5",
   reasoningEffort: "medium",
   clientKind: "claudeCode",
 } as const;

@@ -17,13 +17,15 @@ export {
 export {
   activityWord,
   actorAccessibleName,
+  actorBrand,
   actorClientKind,
   actorDetailRows,
   actorInitials,
+  actorModelName,
+  actorToolLabel,
   formatActivityLine,
   formatWriteLine,
   readableTextColor,
-  reasoningEffortLabel,
 } from "./actor-text";
 export {
   ArtboardActivityLayer,
@@ -47,7 +49,7 @@ export {
 } from "./follow";
 export { FollowPill, type FollowPillProps } from "./follow-pill";
 export { stackLabels } from "./labels";
-export { CLIENT_GLYPHS, ClientMark, type ClientMarkProps } from "./marks";
+export { ClientMark, type ClientMarkProps } from "./marks";
 export { durations, easings, springs, useReducedMotion } from "./motion";
 export { PresenceList, type PresenceListProps } from "./presence-list";
 export { browserScheduler } from "./scheduler";

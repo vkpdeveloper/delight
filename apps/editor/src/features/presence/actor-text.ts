@@ -1,12 +1,13 @@
 // Words shown for an actor: initials, details, activity lines and a text
 // color that stays readable on the actor's own color.
 
+import type { Activity, Actor, ClientKind } from "@delight/protocol";
 import {
-  type Activity,
-  type Actor,
-  type ClientKind,
-  clientKindLabel,
-} from "@delight/protocol";
+  type AgentBrand,
+  agentBrandLabel,
+  agentBrandOf,
+} from "@/components/agent-logo";
+import { readableModelName } from "@/lib/model-name";
 
 /** Two letters from a display name: `Amber Falcon` → `AF`. */
 export function actorInitials(name: string): string {
@@ -25,9 +26,27 @@ export function actorClientKind(actor: Actor): ClientKind | undefined {
   return actor.kind === "agent" ? actor.agent?.clientKind : undefined;
 }
 
-/** What a reasoning effort reads as; `unknown` means the host did not say. */
-export function reasoningEffortLabel(effort: string): string {
-  return effort === "unknown" || effort === "" ? "Not reported" : effort;
+/**
+ * The tool an agent runs in, for its logo and name, or undefined for people
+ * and Delight.
+ */
+export function actorBrand(actor: Actor): AgentBrand | undefined {
+  if (actor.kind !== "agent") return undefined;
+  return agentBrandOf(actor.agent?.clientKind, actor.agent?.client.name);
+}
+
+/** The agent's tool as people say it, such as `Claude Code`. */
+export function actorToolLabel(actor: Actor): string | undefined {
+  const brand = actorBrand(actor);
+  return brand === undefined ? undefined : agentBrandLabel(brand);
+}
+
+/**
+ * The agent's model as a person would write it, such as `Claude Opus 5.5`,
+ * or null when it didn't say. Reasoning effort is never shown.
+ */
+export function actorModelName(actor: Actor): string | null {
+  return actor.kind === "agent" ? readableModelName(actor.agent?.model) : null;
 }
 
 export interface DetailRow {
@@ -35,20 +54,15 @@ export interface DetailRow {
   value: string;
 }
 
-/** The rows of an actor's details: client, model and reasoning effort. */
+/**
+ * The rows of an actor's details: the agent's tool and its model, as a
+ * person would say them. Client versions and reasoning effort stay out.
+ */
 export function actorDetailRows(actor: Actor): DetailRow[] {
-  if (actor.kind === "agent" && actor.agent !== undefined) {
-    const { client, clientKind, model, reasoningEffort } = actor.agent;
+  if (actor.kind === "agent") {
     return [
-      {
-        term: "Client",
-        value: `${clientKindLabel(clientKind)} · ${client.name} ${client.version}`,
-      },
-      { term: "Model", value: model },
-      {
-        term: "Reasoning effort",
-        value: reasoningEffortLabel(reasoningEffort),
-      },
+      { term: "Tool", value: actorToolLabel(actor) ?? "Agent" },
+      { term: "Model", value: actorModelName(actor) ?? "Not reported" },
     ];
   }
   if (actor.kind === "system") {
@@ -59,10 +73,10 @@ export function actorDetailRows(actor: Actor): DetailRow[] {
 
 /** A one-line name for screen readers: `Amber Falcon, Codex`. */
 export function actorAccessibleName(actor: Actor): string {
-  const kind = actorClientKind(actor);
-  return kind === undefined
+  const tool = actorToolLabel(actor);
+  return tool === undefined
     ? actor.displayName
-    : `${actor.displayName}, ${clientKindLabel(kind)}`;
+    : `${actor.displayName}, ${tool}`;
 }
 
 const ACTIVITY_WORDS: Record<Activity, string> = {
@@ -105,6 +119,27 @@ export function formatWriteLine(
   label: string,
 ): string {
   return `${nameWithClient(actor)}: ${label}, ${activityWord(activity)}`;
+}
+
+/**
+ * A cursor label's name, in the order its parts show: the agent's name,
+ * tool and model, then what it is doing, such as
+ * `Amber Falcon, Codex, GPT-6.3 Astra · writing`, or with the write's label
+ * `Amber Falcon, Codex, GPT-6.3 Astra: Setting the title, writing`.
+ */
+export function formatCursorLine(
+  actor: Actor,
+  activity: Activity,
+  label?: string,
+): string {
+  const model = actorModelName(actor);
+  const who =
+    model === null
+      ? nameWithClient(actor)
+      : `${nameWithClient(actor)}, ${model}`;
+  return label === undefined || label === ""
+    ? `${who} · ${activityWord(activity)}`
+    : `${who}: ${label}, ${activityWord(activity)}`;
 }
 
 const DARK_TEXT = "#161615";

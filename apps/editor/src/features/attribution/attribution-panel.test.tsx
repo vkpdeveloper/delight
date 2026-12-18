@@ -31,7 +31,7 @@ function rows(): HTMLElement[] {
 }
 
 describe("AttributionPanel", () => {
-  test("names the agent, client, model and effort of every change", async () => {
+  test("names the agent, its tool and model of every change, never its effort", async () => {
     setReducedMotion(true);
     const source = fixtureSource();
     const store = createAttributionStore();
@@ -44,8 +44,11 @@ describe("AttributionPanel", () => {
     expect(newest.dataset.clientName).toBe("claude-code");
     expect(newest.dataset.clientVersion).toBe("2.1.0");
     expect(newest.dataset.model).toBe("claude-sonnet-4-5");
-    expect(newest.dataset.effort).toBe("medium");
+    expect(newest.dataset.effort).toBeUndefined();
     expect(newest.textContent).toContain("Cobalt Heron");
+    expect(newest.textContent).toContain("Claude Code · Claude Sonnet 4.5");
+    expect(newest.textContent).not.toContain("claude-sonnet-4-5");
+    expect(newest.textContent).not.toContain("medium");
     expect(newest.textContent).toContain("Changed 1 layer on Billing");
     expect(
       newest.querySelector(`button[data-actor-id="${claudeAgent.id}"]`),
@@ -119,7 +122,8 @@ describe("AttributionPanel", () => {
     await waitFor(() => expect(card.textContent).toContain("Last changed by"));
     expect(card.dataset.lastActorId).toBe(claudeAgent.id);
     expect(card.dataset.model).toBe("claude-sonnet-4-5");
-    expect(card.dataset.effort).toBe("medium");
+    expect(card.dataset.effort).toBeUndefined();
+    expect(card.textContent).toContain("Claude Code · Claude Sonnet 4.5");
     expect(card.textContent).toContain("Relabel the save button");
   });
 });

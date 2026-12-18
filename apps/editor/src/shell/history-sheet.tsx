@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, SheetContent } from "@/components/ui/dialog";
 import { formatTime } from "@/panels/time";
-import { Avatar, describeModel } from "@/shell/agent-identity";
+import { Avatar, describeAgent } from "@/shell/agent-identity";
 import { useEditor, useEditorState } from "@/shell/context";
 import { useShellLayout } from "@/shell/layout";
 import { SaveState } from "@/shell/save-state";
@@ -15,7 +15,7 @@ const PHONE_SHEET =
 
 /**
  * Version history: named checkpoints, newest first, each saying who made
- * it (and, for an agent, which model at which effort). Compare and Restore
+ * it (and, for an agent, its tool and model). Compare and Restore
  * wait for the document model; until then they say so.
  */
 export function HistorySheet() {
@@ -49,7 +49,7 @@ export function HistorySheet() {
             const actor = data.collaborators.find(
               (c) => c.id === checkpoint.actorId,
             );
-            const model = actor ? describeModel(actor) : null;
+            const model = actor ? describeAgent(actor) : null;
             return (
               <li
                 key={checkpoint.id}
@@ -71,7 +71,7 @@ export function HistorySheet() {
                   <p className="truncate text-muted-foreground text-xs">
                     {actor?.name ?? "Someone"}
                     {model ? (
-                      <span className="font-mono text-2xs"> · {model}</span>
+                      <span className="text-2xs"> · {model}</span>
                     ) : null}
                   </p>
                   {checkpoint.note ? (

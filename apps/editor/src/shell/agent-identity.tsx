@@ -1,4 +1,6 @@
-import type { AgentColorSlot, Collaborator } from "@/data/model";
+import { AgentLogo } from "@/components/agent-logo";
+import type { ActorIdentity, AgentColorSlot, Collaborator } from "@/data/model";
+import { readableModelName } from "@/lib/model-name";
 import { cn } from "@/lib/utils";
 
 /** Static class names per agent colour, so Tailwind can see them. */
@@ -54,14 +56,24 @@ export function isWorking(collaborator: Collaborator): boolean {
   );
 }
 
-/** "GPT-6.3 Astra · high effort", or whatever part is known. */
-export function describeModel(actor: {
-  model?: string;
-  reasoningEffort?: string;
-}): string | null {
+/**
+ * The agent's model as a person would say it, such as `Claude Opus 5.5`,
+ * or null when it didn't say. Reasoning effort is never shown.
+ */
+export function describeModel(actor: { model?: string }): string | null {
+  return readableModelName(actor.model);
+}
+
+/**
+ * The agent's tool and model, such as `Claude Code · Claude Opus 5.5`, or
+ * whatever part is known; null for people.
+ */
+export function describeAgent(actor: ActorIdentity): string | null {
+  if (actor.kind !== "agent") return null;
+  const model = describeModel(actor);
   const parts = [
-    actor.model,
-    actor.reasoningEffort ? `${actor.reasoningEffort} effort` : undefined,
+    actor.client && actor.client !== actor.name ? actor.client : undefined,
+    model ?? undefined,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
@@ -81,26 +93,40 @@ export interface AvatarProps {
 }
 
 /**
- * People are circles; agents are rounded squares in their agent colour,
- * with a breathing dot while they work.
+ * People are circles; agents are rounded squares showing their tool's real
+ * logo, ringed in their agent colour, with a breathing dot while they work.
+ * An agent whose tool Delight doesn't know shows initials on its colour.
  */
 export function Avatar({ collaborator, size = "md", className }: AvatarProps) {
   const agent = collaborator.kind === "agent";
   const slot = collaborator.colorSlot ?? 1;
+  const brand = agent ? collaborator.brand : undefined;
+  const logo = brand !== undefined && brand !== "other";
   return (
     <span
       // Initials are drawn as decoration, so the visible label of any button
       // holding an avatar is the person's name, as screen readers hear it.
-      data-initials={initials(collaborator.name)}
+      data-initials={logo ? undefined : initials(collaborator.name)}
+      data-agent-brand={brand}
       className={cn(
-        "relative inline-flex shrink-0 select-none items-center justify-center font-semibold before:content-[attr(data-initials)]",
+        "relative inline-flex shrink-0 select-none items-center justify-center font-semibold",
+        !logo && "before:content-[attr(data-initials)]",
         size === "md" ? "size-6 text-2xs" : "size-5 text-[10px]",
         agent
-          ? cn("rounded-md text-agent-foreground", AGENT_BG[slot])
+          ? logo
+            ? cn("rounded-md ring-[1.5px]", AGENT_RING[slot])
+            : cn("rounded-md text-agent-foreground", AGENT_BG[slot])
           : "rounded-full bg-muted text-foreground ring-1 ring-border",
         className,
       )}
     >
+      {logo ? (
+        <AgentLogo
+          name={brand}
+          variant="tile"
+          className="size-full rounded-md"
+        />
+      ) : null}
       <span className="sr-only">{collaborator.name}</span>
       {agent && isWorking(collaborator) ? (
         <span

@@ -1,4 +1,4 @@
-import { ClientKindSchema, clientKindLabel } from "@delight/protocol";
+import { ClientKindSchema } from "@delight/protocol";
 import {
   act,
   cleanup,
@@ -7,6 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
+import { agentBrandLabel, agentBrandOf } from "@/components/agent-logo";
 import { ActorBadge } from "./actor-badge";
 import { amberFalcon, cobaltHeron, mayaChen } from "./fixtures";
 import { ClientMark } from "./marks";
@@ -63,7 +64,7 @@ describe("ActorBadge", () => {
     ).toBe("square");
   });
 
-  test("hovering shows the client, model and reasoning effort", () => {
+  test("hovering shows the tool and the model as people say them, and nothing else", () => {
     render(
       <>
         <ActorBadge actor={amberFalcon} />
@@ -73,9 +74,15 @@ describe("ActorBadge", () => {
     const amber = badgeOf(amberFalcon.id);
     fireEvent.mouseEnter(amber);
     const amberTip = screen.getByRole("tooltip");
-    expect(amberTip.textContent).toContain("gpt-6.3-astra");
-    expect(amberTip.textContent).toContain("high");
-    expect(amberTip.textContent).toContain("codex-mcp-client 0.98.0");
+    expect(amberTip.textContent).toContain("Codex");
+    expect(amberTip.textContent).toContain("GPT-6.3 Astra");
+    // No raw model ID, client version or reasoning effort.
+    expect(amberTip.textContent).not.toContain("gpt-6.3-astra");
+    expect(amberTip.textContent).not.toContain("0.98.0");
+    expect(amberTip.textContent).not.toContain("high");
+    expect(
+      amberTip.querySelector('[data-agent-brand="codex"] svg'),
+    ).not.toBeNull();
     expect(amber.getAttribute("aria-describedby")).toBe(amberTip.id);
     fireEvent.mouseLeave(amber);
     expect(screen.queryByRole("tooltip")).toBeNull();
@@ -85,8 +92,8 @@ describe("ActorBadge", () => {
       cobalt.focus();
     });
     const cobaltTip = screen.getByRole("tooltip");
-    expect(cobaltTip.textContent).toContain("claude-sonnet-4-5");
-    expect(cobaltTip.textContent).toContain("medium");
+    expect(cobaltTip.textContent).toContain("Claude Sonnet 4.5");
+    expect(cobaltTip.textContent).not.toContain("medium");
     fireEvent.keyDown(cobalt, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
@@ -119,7 +126,7 @@ describe("ActorBadge", () => {
     ).toBe("circle");
   });
 
-  test("an unreported reasoning effort says so", () => {
+  test("an unreported model says so", () => {
     const agent = amberFalcon.agent;
     if (agent === undefined) {
       throw new Error("fixture agent missing");
@@ -128,7 +135,7 @@ describe("ActorBadge", () => {
       <ActorBadge
         actor={{
           ...amberFalcon,
-          agent: { ...agent, reasoningEffort: "unknown" },
+          agent: { ...agent, model: "unknown" },
         }}
       />,
     );
@@ -138,14 +145,19 @@ describe("ActorBadge", () => {
 });
 
 describe("ClientMark", () => {
-  test("every client kind has a glyph and its label", () => {
+  test("every client kind has a logo and its tool's name", () => {
     for (const kind of ClientKindSchema.options) {
       const { container, unmount } = render(<ClientMark kind={kind} />);
       const mark = container.querySelector(`[data-client-kind="${kind}"]`);
       expect(mark).not.toBeNull();
       expect(mark?.querySelector("svg path, svg rect")).not.toBeNull();
-      expect(mark?.textContent).toBe(clientKindLabel(kind));
+      expect(mark?.textContent).toBe(agentBrandLabel(agentBrandOf(kind)));
       unmount();
     }
+  });
+
+  test("a VS Code agent shows as GitHub Copilot", () => {
+    render(<ClientMark kind="vscode" />);
+    expect(screen.getByText("GitHub Copilot")).not.toBeNull();
   });
 });
