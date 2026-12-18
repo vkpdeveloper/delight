@@ -96,6 +96,13 @@ export interface ExportedCopy {
   download: string;
 }
 
+/** An agent paired from the projects home, with its token shown once. */
+export interface PairedAgent {
+  agent: { id: string; name: string };
+  /** The bearer token the agent sends to `/mcp`. Delight keeps only a hash. */
+  token: string;
+}
+
 /** The start API. `createStartApi` talks to the server; tests pass a fake. */
 export interface StartApi {
   overview(): Promise<StartOverview>;
@@ -107,6 +114,8 @@ export interface StartApi {
   close(projectId: string): Promise<ProjectSummary>;
   locate(fileName: string, to: string): Promise<void>;
   forget(fileName: string): Promise<void>;
+  /** Pairs an agent and returns its token, which the server shows once. */
+  pairAgent(name: string): Promise<PairedAgent>;
   /**
    * The cover artboard of a project file, read without opening it. Without
    * it, the projects home shows each project without a preview.

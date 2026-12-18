@@ -154,6 +154,10 @@ export function fakeApi(
     ),
     locate: record("locate", () => undefined),
     forget: record("forget", () => undefined),
+    pairAgent: record("pairAgent", (name: string) => ({
+      agent: { id: "agt_paired000001", name },
+      token: `dlt_${"0123456789abcdef".repeat(4)}`,
+    })),
   };
   if (covers !== undefined) {
     api.cover = record("cover", (fileName: string) => covers.cover(fileName));

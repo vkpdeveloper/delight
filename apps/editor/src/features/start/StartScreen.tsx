@@ -3,17 +3,17 @@
 // views with search, sort and a grid or list layout. New project, opening,
 // renaming, duplicating, exporting a copy, closing, locating a moved file and
 // removing a recent all start here. A file saved by a newer version shows why
-// it can't be opened, and nothing is sent that would write to it.
+// it can't be opened, and nothing is sent that would write to it. Connect an
+// agent opens a dialog with the setup command for each agent tool.
 
 import type { ProjectSummary } from "@delight/protocol";
 import {
   ArrowDownUp,
-  Check,
   Clock,
-  Copy,
   LayoutGrid,
   LayoutList,
   Moon,
+  Plug,
   Plus,
   Search,
   SearchX,
@@ -48,6 +48,7 @@ import type { Theme } from "@/shell/editor-store";
 import { DelightMark } from "@/shell/glyphs";
 import { applyTheme, initialTheme, saveTheme } from "@/shell/preferences";
 import { isMac } from "@/shell/shortcuts";
+import { ConnectAgentDialog } from "./connect-agent-dialog";
 import { createCoverCache } from "./cover-cache";
 import { LocateDialog, NewProjectDialog, RenameDialog } from "./dialogs";
 import {
@@ -137,7 +138,7 @@ export function StartScreen({
   const [sort, setSort] = useState<HomeSort>(initialSort);
   const [layout, setLayout] = useState<HomeLayout>(initialLayout);
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [copied, setCopied] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -297,16 +298,6 @@ export function StartScreen({
   const chooseSort = (next: HomeSort) => {
     setSort(next);
     saveSort(next);
-  };
-
-  const copyAddress = async () => {
-    if (overview === null) return;
-    if (await copyText(overview.mcpUrl)) {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } else {
-      setNotice(`Couldn't copy. The address is ${overview.mcpUrl}`);
-    }
   };
 
   const lists = useMemo(
@@ -592,34 +583,29 @@ export function StartScreen({
           {overview ? (
             <footer className="flex flex-col gap-3 border-border border-t bg-island p-3 text-xs md:sticky md:bottom-0 md:col-start-1 md:row-start-2 md:self-end md:border-t-0 md:border-r">
               <div className="flex flex-col gap-3">
-                <section
+                <button
+                  type="button"
                   aria-labelledby="connect-agent"
-                  className="flex flex-col gap-1.5 rounded-lg bg-canvas p-2.5 ring-1 ring-border"
+                  aria-describedby="connect-agent-description"
+                  onClick={() => setAgentOpen(true)}
+                  className="flex items-start gap-2 rounded-lg bg-canvas p-2.5 text-left outline-none ring-1 ring-border transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <h2
-                    id="connect-agent"
-                    className="font-medium text-foreground text-xs"
-                  >
-                    Connect an agent
-                  </h2>
-                  <p className="text-muted-foreground">
-                    Add this MCP address to Claude Code, Codex or Cursor.
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <code className="min-w-0 flex-1 truncate rounded-sm bg-field px-1.5 py-1 font-mono text-2xs">
-                      {overview.mcpUrl}
-                    </code>
-                    <IconButton
-                      label={copied ? "Copied" : "Copy agent address"}
-                      icon={copied ? Check : Copy}
-                      onClick={() => void copyAddress()}
-                      className={cn(copied && "text-iris hover:text-iris")}
-                    />
-                  </div>
-                  <span role="status" className="sr-only">
-                    {copied ? "Agent address copied" : ""}
+                  <Icon icon={Plug} className="text-muted-foreground" />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span
+                      id="connect-agent"
+                      className="font-medium text-foreground text-xs"
+                    >
+                      Connect an agent
+                    </span>
+                    <span
+                      id="connect-agent-description"
+                      className="text-muted-foreground"
+                    >
+                      Set up Claude Code, Codex, Cursor or another agent tool.
+                    </span>
                   </span>
-                </section>
+                </button>
                 <p className="break-all text-muted-foreground">
                   Projects folder{" "}
                   <span className="font-mono text-2xs">
@@ -646,6 +632,15 @@ export function StartScreen({
           ) : null}
         </div>
 
+        {overview ? (
+          <ConnectAgentDialog
+            open={agentOpen}
+            onOpenChange={setAgentOpen}
+            mcpUrl={overview.mcpUrl}
+            pair={(name) => api.pairAgent(name).then((paired) => paired.token)}
+            describeError={message}
+          />
+        ) : null}
         <NewProjectDialog
           open={dialog?.kind === "new"}
           suggested={nextProjectName(overview)}
