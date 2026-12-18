@@ -160,8 +160,8 @@ export function StartScreen({
       setNow(new Date());
       setLoadError(null);
       // Start in Recent once there is something there, else in All.
-      setView((current) =>
-        current ?? (next.recents.length > 0 ? "recent" : "all"),
+      setView(
+        (current) => current ?? (next.recents.length > 0 ? "recent" : "all"),
       );
     } catch (error) {
       setLoadError(message(error));
@@ -453,10 +453,9 @@ export function StartScreen({
                     </MenuRadioGroup>
                   </MenuContent>
                 </Menu>
-                <div
-                  role="group"
+                <fieldset
                   aria-label="Layout"
-                  className="flex items-center gap-0.5 rounded-md bg-segment p-0.5"
+                  className="m-0 flex min-w-0 items-center gap-0.5 rounded-md border-0 bg-segment p-0.5"
                 >
                   <IconButton
                     label="Grid"
@@ -472,7 +471,7 @@ export function StartScreen({
                     onClick={() => chooseLayout("list")}
                     className="size-7 aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-raised"
                   />
-                </div>
+                </fieldset>
               </div>
               <Button
                 variant="default"
@@ -518,6 +517,8 @@ export function StartScreen({
             {lists !== null ? (
               shown.length > 0 ? (
                 <ProjectCollection
+                  // A new view is a new list: it starts at its first card.
+                  key={searching ? "search" : shownView}
                   rows={shown}
                   layout={layout}
                   now={now}

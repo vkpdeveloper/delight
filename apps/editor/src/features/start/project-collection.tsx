@@ -14,11 +14,12 @@ import {
   Pencil,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   type KeyboardEvent,
   type MouseEvent,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -81,6 +82,9 @@ export function ProjectCollection({
   const preset = arrive({ reduced });
   const listRef = useRef<HTMLUListElement>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
+  // Cards on the first drawing are simply there; only later ones fade in.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => setSettled(true), []);
   const [active, setActive] = useState<string | null>(null);
   const activeKey = rows.some((row) => row.key === active)
     ? active
@@ -97,9 +101,7 @@ export function ProjectCollection({
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     if (!isMoveKey(event.key) || event.altKey || event.metaKey) return;
     const target = event.target as HTMLElement;
-    const key = target
-      .closest("[data-row-key]")
-      ?.getAttribute("data-row-key");
+    const key = target.closest("[data-row-key]")?.getAttribute("data-row-key");
     if (key == null || !target.hasAttribute("data-opener")) return;
     const index = rows.findIndex((row) => row.key === key);
     if (index < 0) return;
@@ -127,38 +129,37 @@ export function ProjectCollection({
           : "flex flex-col gap-0.5",
       )}
     >
-      <AnimatePresence initial={false}>
-        {rows.map((row) => (
-          <motion.li
-            key={row.key}
-            layout={reduced ? false : "position"}
-            initial={preset.initial}
-            animate={preset.animate}
-            exit={preset.exit}
-            transition={glide({ reduced })}
-            data-row-key={row.key}
-            data-file={row.fileName}
-            data-status={row.status}
-            className={cn(
-              "group relative",
-              layout === "grid"
-                ? "flex flex-col rounded-xl bg-island ring-1 ring-border transition-[box-shadow,translate] duration-150 ease-delight hover:-translate-y-0.5 hover:shadow-island motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-                : "flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-accent",
-            )}
-          >
-            <ProjectItem
-              row={row}
-              layout={layout}
-              now={now}
-              busy={busy}
-              tabbable={row.key === activeKey}
-              opener={register(row.key)}
-              onFocus={() => setActive(row.key)}
-              actions={actions}
-            />
-          </motion.li>
-        ))}
-      </AnimatePresence>
+      {/* A card that leaves goes at once, so a list never holds a card that
+          is on its way out: it would still take focus and be read out. */}
+      {rows.map((row) => (
+        <motion.li
+          key={row.key}
+          layout={reduced ? false : "position"}
+          initial={settled ? preset.initial : false}
+          animate={preset.animate}
+          transition={glide({ reduced })}
+          data-row-key={row.key}
+          data-file={row.fileName}
+          data-status={row.status}
+          className={cn(
+            "group relative",
+            layout === "grid"
+              ? "flex flex-col rounded-xl bg-island ring-1 ring-border transition-[box-shadow,translate] duration-150 ease-delight hover:-translate-y-0.5 hover:shadow-island motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              : "flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-accent",
+          )}
+        >
+          <ProjectItem
+            row={row}
+            layout={layout}
+            now={now}
+            busy={busy}
+            tabbable={row.key === activeKey}
+            opener={register(row.key)}
+            onFocus={() => setActive(row.key)}
+            actions={actions}
+          />
+        </motion.li>
+      ))}
     </ul>
   );
 }
@@ -245,6 +246,9 @@ function ProjectItem({
         if (!busy) actions.open(row);
       }}
       onKeyDown={openMenu}
+      // The button covers the whole card, so a right-click anywhere on it
+      // lands here.
+      onContextMenu={contextMenu}
       aria-disabled={usable ? undefined : true}
       aria-describedby={why !== undefined ? `${metaId} ${whyId}` : metaId}
       className={cn(
@@ -273,10 +277,7 @@ function ProjectItem({
   if (layout === "list") {
     return (
       <>
-        <div
-          className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-canvas ring-1 ring-border"
-          onContextMenu={contextMenu}
-        >
+        <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-canvas ring-1 ring-border">
           <ProjectCover row={row} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -306,10 +307,7 @@ function ProjectItem({
 
   return (
     <>
-      <div
-        className="relative aspect-[16/10] overflow-hidden rounded-t-xl border-border border-b bg-canvas"
-        onContextMenu={contextMenu}
-      >
+      <div className="relative aspect-[16/10] overflow-hidden rounded-t-xl border-border border-b bg-canvas">
         <ProjectCover row={row} />
         {row.open ? (
           <span className="absolute top-2 left-2">
