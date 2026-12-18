@@ -25,6 +25,7 @@ export {
   type ExportedCopy,
   type FileStatus,
   type LastEdit,
+  type PairedAgent,
   type ProjectRef,
   type StartApi,
   StartError,

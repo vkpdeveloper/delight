@@ -11,6 +11,7 @@ import { setReducedMotion } from "@/test/media";
 import { coverFixture } from "./cover-fixtures";
 import { fakeApi, overviewFixture } from "./fixtures";
 import { StartScreen } from "./StartScreen";
+import { StartError } from "./types";
 
 const FOLDER = "/home/kuru/Delight";
 
@@ -392,17 +393,249 @@ describe("projects home", () => {
     );
   });
 
-  it("copies the agent address", async () => {
+  it("opens Connect an agent in a dialog instead of showing the address", async () => {
+    const { api, calls } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    expect(screen.queryByText("http://127.0.0.1:7410/mcp")).toBeNull();
+    const button = screen.getByRole("button", { name: "Connect an agent" });
+    expect(button).toHaveAccessibleDescription(/Claude Code, Codex, Cursor/);
+    await userEvent.click(button);
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    expect(
+      within(dialog).getByRole("tab", { name: "Claude Code", selected: true }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("tablist", { name: "Agent tool" }),
+    ).toBeInTheDocument();
+    // Nothing to copy until the token is in the command.
+    expect(
+      within(dialog).getByRole("button", { name: "Copy command" }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole("figure", { name: "Command" }),
+    ).toHaveTextContent("YOUR_DELIGHT_TOKEN");
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Make token" }),
+    );
+    const token = `dlt_${"0123456789abcdef".repeat(4)}`;
+    const command = `claude mcp add --transport http --scope user delight http://127.0.0.1:7410/mcp --header 'Authorization: Bearer ${token}'`;
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("figure", { name: "Command" }),
+      ).toHaveTextContent(command),
+    );
+    expect(calls.filter((c) => c.method === "pairAgent")).toEqual([
+      { method: "pairAgent", args: ["Claude Code"] },
+    ]);
+    expect(
+      within(dialog).queryByRole("button", { name: "Make token" }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByText(/Token made for Claude Code/),
+    ).toBeInTheDocument();
+
+    const writeText = mockClipboard();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Copy command" }),
+    );
+    expect(writeText).toHaveBeenCalledWith(command);
+    expect(
+      await within(dialog).findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives one prompt any agent can follow, with the token in it", async () => {
     const { api } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
     await ready();
-    expect(screen.getByText("http://127.0.0.1:7410/mcp")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    const prompt = within(dialog).getByRole("figure", { name: "Prompt" });
+    expect(prompt).toHaveTextContent("URL: http://127.0.0.1:7410/mcp");
+    expect(
+      within(dialog).getByRole("button", { name: "Copy prompt" }),
+    ).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Make token" }),
+    );
+    await waitFor(() =>
+      expect(prompt).toHaveTextContent(
+        `Authorization: Bearer dlt_${"0123456789abcdef".repeat(4)}`,
+      ),
+    );
     const writeText = mockClipboard();
-    fireEvent.click(screen.getByRole("button", { name: "Copy agent address" }));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Copy prompt" }),
+    );
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(/^Add the Delight MCP server/),
+    );
+  });
+
+  it("switches tools, makes a token per tool, and remembers the last one", async () => {
+    const { api, calls } = fakeApi();
+    const { unmount } = render(
+      <StartScreen api={api} onOpenProject={() => {}} />,
+    );
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    let dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Codex" }));
+    expect(window.localStorage.getItem("delight.agent-tool")).toBe("codex");
+    expect(
+      within(dialog).getByRole("figure", {
+        name: "Or add this to ~/.codex/config.toml yourself",
+      }),
+    ).toHaveTextContent("[mcp_servers.delight]");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Make token" }),
+    );
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "pairAgent")).toEqual([
+        { method: "pairAgent", args: ["Codex"] },
+      ]),
+    );
+
+    // Cursor gets an install link once its token is made.
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Cursor" }));
+    expect(
+      within(dialog).getByRole("button", { name: "Add to Cursor" }),
+    ).toBeDisabled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Make token" }),
+    );
+    expect(
+      await within(dialog).findByRole("link", { name: "Add to Cursor" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(
+        /^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?name=delight&config=/,
+      ),
+    );
+
+    // Back on Codex, its token is still filled in.
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Codex" }));
+    expect(
+      within(dialog).queryByRole("button", { name: "Make token" }),
+    ).toBeNull();
+
+    unmount();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    dialog = await screen.findByRole("dialog", { name: "Connect an agent" });
+    expect(
+      within(dialog).getByRole("tab", { name: "Codex", selected: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("copies the raw MCP address from the dialog", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    expect(
+      within(dialog).getByText("http://127.0.0.1:7410/mcp"),
+    ).toBeInTheDocument();
+    const writeText = mockClipboard();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Copy MCP address" }),
+    );
     expect(writeText).toHaveBeenCalledWith("http://127.0.0.1:7410/mcp");
     expect(
-      await screen.findByRole("button", { name: "Copied" }),
+      await within(dialog).findByRole("button", { name: "Copied" }),
     ).toBeInTheDocument();
+  });
+
+  it("says why a token couldn't be made", async () => {
+    const { api } = fakeApi();
+    api.pairAgent = async () => {
+      throw new StartError({
+        code: "permission_denied",
+        message: "Your sign-in can't pair or revoke agents.",
+        nextAction: "Ask the person who runs Delight to pair the agent.",
+      });
+    };
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Make token" }),
+    );
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Delight couldn't make a token. Your sign-in can't pair or revoke agents. Ask the person who runs Delight to pair the agent.",
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Copy command" }),
+    ).toBeDisabled();
+  });
+
+  it("explains that Claude Desktop can't reach Delight on this computer", async () => {
+    const { api, calls } = fakeApi();
+    window.localStorage.setItem("delight.agent-tool", "claudeDesktop");
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    expect(
+      within(dialog).getByRole("tab", {
+        name: "Claude Desktop",
+        selected: true,
+      }),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(
+      /can't reach Delight running on this computer/,
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: "Make token" }),
+    ).toBeNull();
+    expect(within(dialog).queryByRole("figure", { name: "Prompt" })).toBeNull();
+    expect(calls.some((c) => c.method === "pairAgent")).toBe(false);
+  });
+
+  it("closes the dialog with Escape and gives focus back to the card", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    const button = screen.getByRole("button", { name: "Connect an agent" });
+    await userEvent.click(button);
+    await screen.findByRole("dialog", { name: "Connect an agent" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Connect an agent" }),
+      ).toBeNull(),
+    );
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it("switches between the light and dark theme", async () => {

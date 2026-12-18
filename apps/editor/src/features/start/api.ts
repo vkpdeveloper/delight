@@ -4,6 +4,7 @@ import type { ProjectSummary, ProtocolError } from "@delight/protocol";
 import {
   type CoverData,
   type ExportedCopy,
+  type PairedAgent,
   type ProjectRef,
   type StartApi,
   StartError,
@@ -86,6 +87,7 @@ export function createStartApi(
       post<unknown>("/api/start/locate", { fileName, to }).then(() => {}),
     forget: (fileName) =>
       post<unknown>("/api/start/forget", { fileName }).then(() => {}),
+    pairAgent: (name) => post<PairedAgent>("/api/agents", { name }),
     // The server tags each cover with its revision, so the browser asks
     // again cheaply and gets the same cover back until the project changes.
     cover: (fileName) =>
