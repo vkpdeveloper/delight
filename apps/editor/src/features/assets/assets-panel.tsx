@@ -23,6 +23,7 @@ import {
   TextField,
 } from "@/features/library/ui";
 import { useWrite } from "@/features/library/write";
+import { readableError } from "@/lib/readable-error";
 import {
   assetMatches,
   describeAsset,
@@ -109,8 +110,10 @@ function AssetsPanelInner({
           notes.push(`Added ${asset.name}.`);
         }
       } catch (error) {
+        // Keep a reason a person can act on, such as the size limit, and
+        // leave out codes, paths and server details.
         setUploadError(
-          `${file.name} couldn't be uploaded. ${error instanceof Error ? error.message : ""}`.trim(),
+          `${file.name} couldn't be uploaded. ${readableError(error, "Try again.")}`,
         );
       } finally {
         setUploading((list) => list.filter((name) => name !== file.name));
@@ -287,9 +290,7 @@ function FontItem({
     <>
       <span>{fontStatusText(row)}</span>
       {row.usedBy.length > 0 ? (
-        <span>
-          Used by <span className="font-mono">{row.usedBy.join(", ")}</span>
-        </span>
+        <span>Used by {row.usedBy.join(", ")}</span>
       ) : null}
     </>
   );

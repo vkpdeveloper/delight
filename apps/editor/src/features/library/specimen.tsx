@@ -105,9 +105,7 @@ export function DefaultSpecimen({
         {SPECIMEN_CONTENT[cell.content]}
       </span>
       {options ? (
-        <span className="font-mono text-2xs text-muted-foreground">
-          {options}
-        </span>
+        <span className="text-2xs text-muted-foreground">{options}</span>
       ) : null}
     </div>
   );

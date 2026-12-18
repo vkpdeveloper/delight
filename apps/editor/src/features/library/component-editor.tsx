@@ -263,7 +263,7 @@ function ComponentEditorInner({
                   {section.cells.map(({ cell, caption }) => (
                     <figure key={cell.key} className="flex flex-col gap-1">
                       {render(draft, cell)}
-                      <figcaption className="font-mono text-2xs text-muted-foreground">
+                      <figcaption className="text-2xs text-muted-foreground">
                         {caption}
                       </figcaption>
                     </figure>
