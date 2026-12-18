@@ -71,14 +71,14 @@ pub struct Shared {
 /// The burst marks a client writes on (1 for the mark at one burst period,
 /// 2 for the next, ...): every mark from its phase's start, or from the
 /// first period when the phase starts the trace, until its phase ends.
-pub fn burst_marks(start: f64, end: f64, period: f64) -> Vec<u64> {
-    let mut mark = ((start / period).ceil() as u64).max(1);
-    let mut marks = Vec::new();
-    while (mark as f64) * period < end {
-        marks.push(mark);
-        mark += 1;
-    }
-    marks
+/// Worked out one at a time, so a short period never builds a long list.
+pub fn burst_marks(start: f64, end: f64, period: f64) -> impl Iterator<Item = u64> {
+    (first_burst_mark(start, period)..).take_while(move |&mark| (mark as f64) * period < end)
+}
+
+/// The first burst mark of a phase that starts at `start` seconds.
+pub fn first_burst_mark(start: f64, period: f64) -> u64 {
+    ((start / period).ceil() as u64).max(1)
 }
 
 /// MCP sessions that sat idle too long are gone; the server answers 404.
@@ -885,8 +885,7 @@ impl Writer {
         let mut next_write = first(cadence.write_every_secs, self.plan.start);
         let mut next_context = first(cadence.context_every_secs, self.plan.start);
         let mut next_checkpoint = first(cadence.checkpoint_every_secs, self.plan.start);
-        let marks = burst_marks(self.plan.start, self.plan.end, cadence.burst_every_secs);
-        let mut marks = marks.into_iter();
+        let mut marks = burst_marks(self.plan.start, self.plan.end, cadence.burst_every_secs);
         let burst_at =
             |mark: Option<u64>| mark.map_or(f64::INFINITY, |m| m as f64 * cadence.burst_every_secs);
         let mut next_mark = marks.next();

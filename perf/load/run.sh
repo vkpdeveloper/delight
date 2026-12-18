@@ -362,27 +362,33 @@ TRACE_STATUS=0
 "$SIM" trace run --profile "$PROFILE" --out "$RUN_DIR" ${LENGTH[@]+"${LENGTH[@]}"} "${ARGS[@]}" \
   || TRACE_STATUS=$?
 info trace_end_ms "$(now_ms)"
-if [[ "$TRACE_STATUS" != 0 ]]; then
-  # A server that stopped under load is a result to report, not a harness
-  # failure: write the summary with what was measured and exit 1.
-  if [[ "$MODE" != target ]] && ! server_running; then
-    kill "$SAMPLER_PID" 2>/dev/null || true
-    wait "$SAMPLER_PID" 2>/dev/null || true
-    SAMPLER_PID=""
-    info swap_used_after "$(swap_used_bytes)"
-    # dataset.json is written once seeding has finished.
-    WHEN="during the trace"
-    [[ -f "$RUN_DIR/dataset.json" ]] || WHEN="during seeding"
-    record_server_stop "$WHEN"
-    say "The server stopped $WHEN; summary of what was measured"
-    "$SIM" trace summary --profile "$PROFILE" --out "$RUN_DIR" || die "writing the summary failed"
-    cat "$RUN_DIR/summary.md"
-    echo
-    echo "Run folder: $RUN_DIR"
-    exit 1
+# A server that stopped under load is a result to report, not a harness
+# failure: write the summary with what was measured and exit 1. The trace
+# can still finish when the server stops (writes just fail), so the server
+# is checked whatever the trace's own status.
+if [[ "$MODE" != target ]] && ! server_running; then
+  kill "$SAMPLER_PID" 2>/dev/null || true
+  wait "$SAMPLER_PID" 2>/dev/null || true
+  SAMPLER_PID=""
+  info swap_used_after "$(swap_used_bytes)"
+  # dataset.json is written once seeding has finished.
+  WHEN="during the trace"
+  [[ -f "$RUN_DIR/dataset.json" ]] || WHEN="during seeding"
+  record_server_stop "$WHEN"
+  if [[ -f "$RUN_DIR/dataset.json" ]]; then
+    # Writes the server acknowledged before it stopped must still be in
+    # the project files.
+    say "The server stopped $WHEN; check the project files"
+    "$SIM" trace verify --out "$RUN_DIR" --label after-stop --store "$DATA/projects" || true
   fi
-  die "the trace failed (see above)"
+  say "The server stopped $WHEN; summary of what was measured"
+  "$SIM" trace summary --profile "$PROFILE" --out "$RUN_DIR" || die "writing the summary failed"
+  cat "$RUN_DIR/summary.md"
+  echo
+  echo "Run folder: $RUN_DIR"
+  exit 1
 fi
+[[ "$TRACE_STATUS" == 0 ]] || die "the trace failed (see above)"
 
 INTEGRITY=0
 verify() {

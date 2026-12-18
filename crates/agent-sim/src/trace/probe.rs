@@ -3,7 +3,7 @@
 //! it got and how long it took to drain). Process RSS and CPU are sampled
 //! outside, every 5 s, by `perf/load/run.sh`.
 
-use super::conn::Server;
+use super::{conn::Server, writer::first_burst_mark};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
@@ -18,6 +18,34 @@ use tokio::sync::watch;
 pub type BurstLog = Arc<Mutex<BTreeMap<u64, usize>>>;
 
 const POLL: Duration = Duration::from_millis(200);
+
+/// How many clients write on each burst mark, worked out for one mark at a
+/// time from each client's phase rather than stored for every mark.
+#[derive(Clone, Debug, Default)]
+pub struct BurstPlan {
+    period: f64,
+    /// Each client's phase: (start, end) in seconds from the trace start.
+    phases: Vec<(f64, f64)>,
+}
+
+impl BurstPlan {
+    pub fn new(period: f64, phases: impl IntoIterator<Item = (f64, f64)>) -> Self {
+        Self {
+            period,
+            phases: phases.into_iter().collect(),
+        }
+    }
+
+    /// Clients due to write on `mark`, the same marks `burst_marks` gives.
+    pub fn clients_on(&self, mark: u64) -> usize {
+        self.phases
+            .iter()
+            .filter(|(start, end)| {
+                mark >= first_burst_mark(*start, self.period) && (mark as f64) * self.period < *end
+            })
+            .count()
+    }
+}
 const DRAIN_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, Serialize)]
@@ -69,7 +97,7 @@ fn open_projects(metrics: &Value) -> Option<u64> {
     }
 }
 
-/// Polls until `stop` turns true. `expected` gives, by burst mark, how many
+/// Polls until `stop` turns true. `expected` says, by burst mark, how many
 /// clients write on it; `log` is where they report finishing.
 #[allow(clippy::too_many_arguments)]
 pub async fn run(
@@ -78,7 +106,7 @@ pub async fn run(
     burst_every: f64,
     measure_from: f64,
     end: f64,
-    expected: BTreeMap<u64, usize>,
+    expected: BurstPlan,
     log: BurstLog,
     mut stop: watch::Receiver<bool>,
 ) -> ProbeReport {
@@ -100,7 +128,7 @@ pub async fn run(
         if due == next_burst {
             next_burst += burst_every;
             let mark = (due / burst_every).round() as u64;
-            let want = expected.get(&mark).copied().unwrap_or(0);
+            let want = expected.clients_on(mark);
             if want == 0 {
                 continue;
             }

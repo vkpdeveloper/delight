@@ -254,7 +254,13 @@ pub fn render(
             trace_end,
         ),
     };
-    let measured = usage(samples, measured_from, measured_to);
+    // Without trace.json the workload never ran, so nothing was measured
+    // under load; the samples there come from seeding.
+    let measured = if trace.is_null() {
+        Usage::default()
+    } else {
+        usage(samples, measured_from, measured_to)
+    };
     let quiet = usage(
         samples,
         run_info

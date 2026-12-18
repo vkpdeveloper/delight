@@ -243,6 +243,13 @@ impl RunLength {
         if self.minutes <= 0.0 {
             return fail("The run length must be above 0 minutes.");
         }
+        if self.warmup_minutes + self.minutes > MAX_MINUTES {
+            return fail(format!(
+                "The warmup and run length add up to {} minutes; together they must be at most \
+                 {MAX_MINUTES}.",
+                self.warmup_minutes + self.minutes
+            ));
+        }
         Ok(())
     }
 
@@ -334,5 +341,19 @@ mod tests {
         assert_eq!(windows[0].end, Duration::from_secs(60 + 150));
         assert_eq!(windows[1].start, Duration::from_secs(60 + 150));
         assert_eq!(windows[1].end, Duration::from_secs(360));
+    }
+
+    #[test]
+    fn trace_run_lengths_stay_within_a_week_in_all() {
+        let length = |warmup_minutes, minutes| RunLength {
+            warmup_minutes,
+            minutes,
+        };
+        assert!(length(0.0, 5.0).validate().is_ok());
+        assert!(length(10.0, 1440.0).validate().is_ok());
+        assert!(length(MAX_MINUTES, MAX_MINUTES).validate().is_err());
+        assert!(length(1.0, MAX_MINUTES).validate().is_err());
+        assert!(length(f64::INFINITY, 5.0).validate().is_err());
+        assert!(length(1.0, 0.0).validate().is_err());
     }
 }

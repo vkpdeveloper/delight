@@ -7,12 +7,12 @@ use super::{
     dataset::write_json,
     ledger::LedgerWriter,
     mix::OpKind,
-    probe::{self, BurstLog, ProbeReport},
+    probe::{self, BurstLog, BurstPlan, ProbeReport},
     profile::{Profile, RunLength},
     seed,
     stats::{Counters, Percentiles, Samples},
     viewer::{self, ViewerReport},
-    writer::{ClientReport, Plan, SentLog, Shared, WRITE_TIMEOUT, Writer, burst_marks},
+    writer::{ClientReport, Plan, SentLog, Shared, WRITE_TIMEOUT, Writer},
 };
 use crate::{Result, SimError};
 use serde::Serialize;
@@ -98,14 +98,8 @@ fn unix_ms() -> u64 {
 }
 
 /// How many clients write on each burst mark.
-pub fn burst_counts(plans: &[Plan], period: f64) -> BTreeMap<u64, usize> {
-    let mut counts = BTreeMap::new();
-    for plan in plans {
-        for mark in burst_marks(plan.start, plan.end, period) {
-            *counts.entry(mark).or_default() += 1;
-        }
-    }
-    counts
+pub fn burst_counts(plans: &[Plan], period: f64) -> BurstPlan {
+    BurstPlan::new(period, plans.iter().map(|plan| (plan.start, plan.end)))
 }
 
 pub fn tag() -> String {
@@ -375,6 +369,7 @@ pub async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trace::writer::burst_marks;
 
     #[test]
     fn trace_plans_follow_the_profile_phases() {
@@ -416,13 +411,14 @@ mod tests {
     #[test]
     fn trace_bursts_start_on_a_phase_that_begins_at_a_mark() {
         // A phase that starts the trace writes first at the first mark.
-        assert_eq!(burst_marks(0.0, 200.0, 60.0), vec![1, 2, 3]);
+        let marks = |start, end| burst_marks(start, end, 60.0).collect::<Vec<_>>();
+        assert_eq!(marks(0.0, 200.0), vec![1, 2, 3]);
         // A phase that starts on a mark writes on that mark; the phase
         // before it stops just short of it.
-        assert_eq!(burst_marks(0.0, 180.0, 60.0), vec![1, 2]);
-        assert_eq!(burst_marks(180.0, 300.0, 60.0), vec![3, 4]);
+        assert_eq!(marks(0.0, 180.0), vec![1, 2]);
+        assert_eq!(marks(180.0, 300.0), vec![3, 4]);
         // Between marks, the next mark.
-        assert_eq!(burst_marks(210.0, 360.0, 60.0), vec![4, 5]);
+        assert_eq!(marks(210.0, 360.0), vec![4, 5]);
         let plans = vec![
             Plan {
                 index: 0,
@@ -444,6 +440,11 @@ mod tests {
             },
         ];
         let counts = burst_counts(&plans, 60.0);
-        assert_eq!(counts, BTreeMap::from([(1, 1), (2, 1), (3, 1), (4, 1)]));
+        let on: Vec<usize> = (0..=5).map(|mark| counts.clients_on(mark)).collect();
+        assert_eq!(on, vec![0, 1, 1, 1, 1, 0]);
+        // A tiny period over a long phase stays cheap: nothing is listed.
+        let long = burst_counts(&plans[..1], 0.001);
+        assert_eq!(long.clients_on(179_999), 1);
+        assert_eq!(long.clients_on(180_000), 0);
     }
 }
