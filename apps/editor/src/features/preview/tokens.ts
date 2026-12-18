@@ -268,9 +268,18 @@ export function themeKey(variable: Variable): string {
   return bare;
 }
 
+/** The radius scale derived from `--radius`, matching the export. */
+const RADIUS_SCALE: readonly [string, string][] = [
+  ["--radius-sm", "calc(var(--radius) - 4px)"],
+  ["--radius-md", "calc(var(--radius) - 2px)"],
+  ["--radius-lg", "var(--radius)"],
+  ["--radius-xl", "calc(var(--radius) + 4px)"],
+];
+
 /**
  * Maps project colors, shadows and font families into the Tailwind theme, so
  * `bg-primary` reads `--primary` and `shadow-card` reads `--shadow-card`.
+ * A `--radius` dimension also sets the `rounded-*` scale.
  * `inline` makes each utility use the project variable directly. Where a
  * theme name equals the project name, the project's own declaration is not
  * in a cascade layer and so always wins over the theme's.
@@ -286,6 +295,18 @@ export function tailwindThemeCss(library: Library): string {
     if (seen.has(name)) continue;
     seen.add(name);
     lines.push(`  ${name}: var(${variable.cssName});`);
+  }
+  // shadcn/ui's radius scale derives from one base radius, as the design
+  // system export writes it, so `rounded-md` follows the project's radius.
+  const radius = library.variables.find(
+    (variable) => variable.cssName === "--radius",
+  );
+  if (radius?.type === "dimension") {
+    for (const [name, value] of RADIUS_SCALE) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      lines.push(`  ${name}: ${value};`);
+    }
   }
   lines.sort();
   if (lines.length === 0) return "";

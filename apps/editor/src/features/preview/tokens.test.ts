@@ -89,6 +89,25 @@ describe("tailwindThemeCss", () => {
     expect(css).toContain("@theme inline {");
     expect(css).toContain("--color-primary: var(--primary);");
     expect(css).not.toContain("space-card");
+    expect(css).not.toContain("--radius-md");
+  });
+
+  it("derives the rounded scale from a project radius, as the export does", () => {
+    const library = billingLibrary();
+    const space = library.variables.find(
+      (item) => item.id === "var_spacecard",
+    );
+    if (!space) throw new Error("fixture");
+    library.variables.push({
+      ...space,
+      id: "var_radius01",
+      cssName: "--radius",
+    });
+    const css = tailwindThemeCss(library);
+    expect(css).toContain("--radius-sm: calc(var(--radius) - 4px);");
+    expect(css).toContain("--radius-md: calc(var(--radius) - 2px);");
+    expect(css).toContain("--radius-lg: var(--radius);");
+    expect(css).toContain("--radius-xl: calc(var(--radius) + 4px);");
   });
 
   it("strips a namespace the name already carries", () => {
