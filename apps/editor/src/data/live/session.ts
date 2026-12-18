@@ -45,6 +45,15 @@ export interface LiveView {
 
 export type Notice = { message: string; tone: "default" | "error" };
 
+/** A write this person sent, for undo. */
+export interface SentWrite {
+  handle: WriteHandle;
+  ops: readonly Op[];
+  label: string;
+  /** The view just before it was sent. */
+  before: LiveView;
+}
+
 type Released = OverlayView;
 
 const EMPTY_NODES: ReadonlyMap<NodeId, Node> = new Map();
@@ -579,13 +588,29 @@ export class LiveSession {
 
   // ---- writes
 
+  private writeListeners = new Set<(sent: SentWrite) => void>();
+
+  /** Hears every write this person sends, with the view just before it. */
+  onWrite(listener: (sent: SentWrite) => void): () => void {
+    this.writeListeners.add(listener);
+    return () => {
+      this.writeListeners.delete(listener);
+    };
+  }
+
   /** Sends a write and draws it ahead until the runtime answers. */
   write(
     ops: readonly Op[],
     label: string,
     provisional: readonly NodeId[] = [],
   ): WriteHandle {
+    const before = this.writeListeners.size > 0 ? this.view() : undefined;
     const handle = this.client.write({ ops: ops as OpInput[], label });
+    if (before) {
+      for (const listener of [...this.writeListeners]) {
+        listener({ handle, ops, label, before });
+      }
+    }
     this.myOps.set(handle.operationId, [...ops]);
     for (const id of provisional) this.provisional.set(id, handle.operationId);
     this.markDirty("all", null);

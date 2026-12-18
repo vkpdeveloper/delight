@@ -60,7 +60,7 @@ links don't navigate and forms don't submit.
 | Select, deep select, add or remove      | Click, Cmd/Ctrl+click, Shift+click                                            |
 | Marquee                                 | Drag on empty canvas, or on an artboard's empty area to pick layers inside it |
 | Into children, back to parent           | Enter or double click, Shift+Enter or Escape                                  |
-| Next or previous sibling                | Tab, Shift+Tab                                                                |
+| Next or previous sibling                | Tab, Shift+Tab; past the last or first, focus leaves the canvas               |
 | Select all at this level                | Cmd/Ctrl+A                                                                    |
 | Nudge                                   | Arrows, Shift+arrows for 10 px                                                |
 | Align left, right, top, bottom, centers | Alt+A, Alt+D, Alt+W, Alt+S, Alt+H, Alt+V                                      |

@@ -373,6 +373,7 @@ dependencies = [
  "delight-runtime",
  "delight-store",
  "delight-sync",
+ "delight-undo",
  "futures-util",
  "rusqlite",
  "rust-embed",
@@ -437,6 +438,16 @@ dependencies = [
  "oxc_ast",
  "oxc_parser",
  "oxc_span",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "delight-undo"
+version = "0.1.0"
+dependencies = [
+ "delight-engine",
+ "delight-protocol",
  "serde",
  "serde_json",
 ]
