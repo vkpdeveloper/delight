@@ -1,0 +1,310 @@
+//! Looks at a `.delight` file without changing it.
+//!
+//! The start screen lists every file in the projects folder with its project
+//! name and whether this build can open it. A file from a newer version of
+//! Delight is reported as [`FileStatus::NewerFormat`] here, before anything
+//! tries to open it, so it is never touched. The file is opened read-only and
+//! only its header and project row are read; nothing is migrated.
+
+use delight_protocol::{FORMAT_VERSION, ProjectId};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+/// The file extension of a project, without the dot.
+pub const EXTENSION: &str = "delight";
+
+/// Whether this build can open a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FileStatus {
+    /// It opens normally.
+    Ready,
+    /// A newer version of Delight made it. Opening is refused before any write.
+    NewerFormat,
+    /// It isn't a `.delight` file.
+    Unsupported,
+    /// It couldn't be read, for example because it is damaged or locked.
+    Unreadable,
+    /// It is no longer where it was.
+    Missing,
+}
+
+/// What the start screen shows for one file.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileInfo {
+    pub file_name: String,
+    pub status: FileStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<ProjectId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
+    /// How many nodes the project holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nodes: Option<u64>,
+    pub bytes: u64,
+    /// Why it can't be opened, in a sentence, when it can't.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+impl FileInfo {
+    fn bare(file_name: String, status: FileStatus, bytes: u64) -> Self {
+        Self {
+            file_name,
+            status,
+            project_id: None,
+            name: None,
+            updated_at: None,
+            nodes: None,
+            bytes,
+            message: None,
+        }
+    }
+
+    fn with_message(mut self, message: impl Into<String>) -> Self {
+        self.message = Some(message.into());
+        self
+    }
+}
+
+/// The message shown for a file made by a newer version.
+pub fn newer_format_message() -> String {
+    "A newer version of Delight made this file. Update Delight to open it; the file has not been \
+     changed."
+        .into()
+}
+
+/// Whether a file name is a plain `.delight` name, as the runtime accepts.
+pub fn is_project_file(name: &str) -> bool {
+    name.len() > EXTENSION.len() + 1
+        && name.ends_with(&format!(".{EXTENSION}"))
+        && !name.starts_with('.')
+        && !name.contains(['/', '\\'])
+}
+
+/// Looks at one file in `dir`.
+pub fn probe(dir: &Path, file_name: &str) -> FileInfo {
+    let path = dir.join(file_name);
+    let bytes = match std::fs::metadata(&path) {
+        Ok(meta) if meta.is_file() => meta.len(),
+        Ok(_) => {
+            return FileInfo::bare(file_name.into(), FileStatus::Unsupported, 0)
+                .with_message("This is a folder, not a project file.");
+        }
+        Err(_) => {
+            return FileInfo::bare(file_name.into(), FileStatus::Missing, 0).with_message(
+                "This file is no longer in the projects folder. Locate it, or move it back.",
+            );
+        }
+    };
+    match read_header(&path) {
+        Ok(Header::Project {
+            id,
+            name,
+            updated_at,
+            nodes,
+        }) => FileInfo {
+            file_name: file_name.into(),
+            status: FileStatus::Ready,
+            project_id: Some(id),
+            name: Some(name),
+            updated_at: Some(updated_at),
+            nodes,
+            bytes,
+            message: None,
+        },
+        Ok(Header::Older) => FileInfo {
+            name: Some(stem(file_name).into()),
+            ..FileInfo::bare(file_name.into(), FileStatus::Ready, bytes)
+        },
+        Ok(Header::Newer) => FileInfo::bare(file_name.into(), FileStatus::NewerFormat, bytes)
+            .with_message(newer_format_message()),
+        Ok(Header::NotDelight) => FileInfo::bare(file_name.into(), FileStatus::Unsupported, bytes)
+            .with_message("This isn't a Delight project file."),
+        Err(error) => FileInfo::bare(file_name.into(), FileStatus::Unreadable, bytes)
+            .with_message(format!("Delight couldn't read this file: {error}")),
+    }
+}
+
+/// Every `.delight` file in `dir`, sorted by file name.
+pub fn scan(dir: &Path) -> Vec<FileInfo> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
+        .filter(|name| is_project_file(name))
+        .collect();
+    names.sort();
+    names.iter().map(|name| probe(dir, name)).collect()
+}
+
+/// The file name without `.delight`.
+pub fn stem(file_name: &str) -> &str {
+    file_name
+        .strip_suffix(&format!(".{EXTENSION}"))
+        .unwrap_or(file_name)
+}
+
+/// The path of a file in `dir`, refusing anything but a plain project file name.
+pub fn path_in(dir: &Path, file_name: &str) -> Option<PathBuf> {
+    is_project_file(file_name).then(|| dir.join(file_name))
+}
+
+enum Header {
+    Project {
+        id: ProjectId,
+        name: String,
+        updated_at: String,
+        nodes: Option<u64>,
+    },
+    /// An older schema this build migrates when it opens the file.
+    Older,
+    Newer,
+    NotDelight,
+}
+
+fn read_header(path: &Path) -> rusqlite::Result<Header> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    conn.busy_timeout(std::time::Duration::from_secs(2))?;
+    let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let version = u32::try_from(version).unwrap_or(u32::MAX);
+    if version > delight_store::SCHEMA_VERSION {
+        return Ok(Header::Newer);
+    }
+    let application_id: i32 = conn.pragma_query_value(None, "application_id", |row| row.get(0))?;
+    if version == 0 || (application_id != 0 && application_id != delight_store::APPLICATION_ID) {
+        return Ok(Header::NotDelight);
+    }
+    let has = |table: &str| -> rusqlite::Result<bool> {
+        conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1)",
+            [table],
+            |row| row.get(0),
+        )
+    };
+    if !has("meta")? {
+        return Ok(Header::NotDelight);
+    }
+    let format: Option<String> = conn
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'format_version'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let format: u32 = format.and_then(|v| v.parse().ok()).unwrap_or(0);
+    if format > FORMAT_VERSION {
+        return Ok(Header::Newer);
+    }
+    if format == 0 {
+        return Ok(Header::NotDelight);
+    }
+    if version < delight_store::SCHEMA_VERSION || !has("project")? {
+        return Ok(Header::Older);
+    }
+    let row = conn
+        .query_row(
+            "SELECT id, name, updated_at FROM project WHERE singleton = 1",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .optional()?;
+    let nodes = if has("nodes")? {
+        conn.query_row("SELECT count(*) FROM nodes", [], |row| row.get::<_, i64>(0))
+            .ok()
+            .and_then(|count| u64::try_from(count).ok())
+    } else {
+        None
+    };
+    Ok(match row {
+        Some((id, name, updated_at)) => Header::Project {
+            id: ProjectId(id),
+            name,
+            updated_at,
+            nodes,
+        },
+        None => Header::NotDelight,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_plain_project_names_only() {
+        assert!(is_project_file("atom.delight"));
+        for bad in [
+            ".delight",
+            ".atom.delight",
+            "a/b.delight",
+            "atom.json",
+            "atom",
+        ] {
+            assert!(!is_project_file(bad), "{bad}");
+        }
+        assert_eq!(stem("atom.delight"), "atom");
+        assert!(path_in(Path::new("/tmp"), "../x.delight").is_none());
+    }
+
+    #[test]
+    fn reads_a_project_and_its_status() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = delight_runtime::seed::seed_atom(dir.path()).unwrap();
+        let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let info = probe(dir.path(), &file);
+        assert_eq!(info.status, FileStatus::Ready, "{info:?}");
+        assert!(info.project_id.is_some());
+        assert_eq!(info.name.as_deref(), Some("Atom"));
+        assert!(info.bytes > 0);
+        assert_eq!(scan(dir.path()), vec![info]);
+    }
+
+    #[test]
+    fn flags_newer_foreign_and_missing_files_without_changing_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = delight_runtime::seed::seed_atom(dir.path()).unwrap();
+        let newer = dir.path().join("newer.delight");
+        std::fs::copy(&path, &newer).unwrap();
+        {
+            let conn = Connection::open(&newer).unwrap();
+            conn.pragma_update(None, "user_version", delight_store::SCHEMA_VERSION + 1)
+                .unwrap();
+        }
+        let before = std::fs::read(&newer).unwrap();
+        let info = probe(dir.path(), "newer.delight");
+        assert_eq!(info.status, FileStatus::NewerFormat);
+        assert!(info.message.unwrap().contains("newer version"));
+        assert_eq!(std::fs::read(&newer).unwrap(), before);
+
+        std::fs::write(dir.path().join("notes.delight"), b"hello").unwrap();
+        let notes = probe(dir.path(), "notes.delight");
+        assert!(
+            matches!(
+                notes.status,
+                FileStatus::Unsupported | FileStatus::Unreadable
+            ),
+            "{notes:?}"
+        );
+
+        assert_eq!(
+            probe(dir.path(), "gone.delight").status,
+            FileStatus::Missing
+        );
+    }
+}

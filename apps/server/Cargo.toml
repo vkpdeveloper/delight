@@ -23,6 +23,9 @@ sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+delight-store = { path = "../../crates/store" }
+rusqlite = { version = "0.44", features = ["bundled"] }
+tokio-util = { version = "0.7", features = ["io"] }
 
 [dev-dependencies]
 tempfile = "3"

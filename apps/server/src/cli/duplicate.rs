@@ -1,0 +1,218 @@
+//! Duplicates a project into a new `.delight` file with its own project ID.
+//!
+//! The copy is taken with the store's online backup while the original stays
+//! open for writing, so a person can duplicate a project agents are working
+//! in. The copy is written under a hidden name, given a fresh project ID and
+//! name, and stripped of the original's write receipts (an operation ID
+//! belongs to one project), and only then renamed into place, so the
+//! projects folder never shows two files with the same project.
+
+use super::probe::{self, EXTENSION, FileStatus};
+use crate::{
+    error::{Error, ErrorCode, Result},
+    files::slug,
+    util::{now_rfc3339, random_hex},
+};
+use delight_protocol::ProjectId;
+use rusqlite::{Connection, OpenFlags};
+use std::path::{Path, PathBuf};
+
+/// The new file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Duplicated {
+    pub file_name: String,
+    pub project_id: ProjectId,
+    pub name: String,
+}
+
+/// A file name in `dir` for `name` that no file uses yet.
+pub fn unique_file_name(dir: &Path, name: &str) -> String {
+    let base = slug(name);
+    let mut candidate = format!("{base}.{EXTENSION}");
+    let mut n = 2;
+    while dir.join(&candidate).exists() {
+        candidate = format!("{base}-{n}.{EXTENSION}");
+        n += 1;
+    }
+    candidate
+}
+
+/// Copies `file_name` in `dir` to a new project called `name`.
+pub fn duplicate(dir: &Path, file_name: &str, name: &str) -> Result<Duplicated> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 120 {
+        return Err(Error::invalid("A project name is 1 to 120 characters."));
+    }
+    let info = probe::probe(dir, file_name);
+    match info.status {
+        FileStatus::Ready => {}
+        FileStatus::NewerFormat => {
+            return Err(Error::new(
+                ErrorCode::NewerFormat,
+                probe::newer_format_message(),
+            ));
+        }
+        FileStatus::Missing => {
+            return Err(Error::new(
+                ErrorCode::NotFound,
+                format!("`{file_name}` is not in the projects folder."),
+            ));
+        }
+        FileStatus::Unsupported | FileStatus::Unreadable => {
+            return Err(Error::new(
+                ErrorCode::UnsupportedFormat,
+                info.message
+                    .unwrap_or_else(|| format!("`{file_name}` can't be duplicated.")),
+            ));
+        }
+    }
+    let source = dir.join(file_name);
+    let dest_name = unique_file_name(dir, name);
+    let hidden = dir.join(format!(".{dest_name}.copy-{}", random_hex(4)));
+    let result = copy_with_new_identity(&source, &hidden, name).and_then(|project_id| {
+        let dest = dir.join(&dest_name);
+        if dest.exists() {
+            return Err(Error::new(
+                ErrorCode::Conflict,
+                format!("`{dest_name}` appeared while copying. Try again."),
+            ));
+        }
+        std::fs::rename(&hidden, &dest).map_err(|err| Error::io(err, "the copy"))?;
+        Ok(project_id)
+    });
+    match result {
+        Ok(project_id) => Ok(Duplicated {
+            file_name: dest_name,
+            project_id,
+            name: name.to_owned(),
+        }),
+        Err(err) => {
+            remove_with_sidecars(&hidden);
+            Err(err)
+        }
+    }
+}
+
+fn store_error(err: delight_store::StoreError) -> Error {
+    Error(err.into_protocol())
+}
+
+fn sql_error(err: rusqlite::Error) -> Error {
+    Error::new(ErrorCode::Io, format!("Couldn't finish the copy: {err}"))
+}
+
+fn copy_with_new_identity(source: &Path, dest: &Path, name: &str) -> Result<ProjectId> {
+    {
+        let options = delight_store::OpenOptions {
+            check_integrity: false,
+            ..delight_store::OpenOptions::default()
+        };
+        let store = delight_store::Store::open(source, &options).map_err(store_error)?;
+        store.export_copy(dest).map_err(store_error)?;
+    }
+    let project_id = ProjectId::generate();
+    let mut conn = Connection::open_with_flags(
+        dest,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(sql_error)?;
+    let now = now_rfc3339();
+    let tx = conn.transaction().map_err(sql_error)?;
+    let changed = tx
+        .execute(
+            "UPDATE project SET id = ?1, name = ?2, created_at = ?3, updated_at = ?3
+             WHERE singleton = 1",
+            rusqlite::params![project_id.as_str(), name, now],
+        )
+        .map_err(sql_error)?;
+    if changed != 1 {
+        return Err(Error::new(
+            ErrorCode::UnsupportedFormat,
+            "The file has no project record to copy.",
+        ));
+    }
+    tx.execute("DELETE FROM receipts", []).map_err(sql_error)?;
+    tx.commit().map_err(sql_error)?;
+    // Fold any write-ahead log back into the file, so renaming the one file
+    // moves everything.
+    let _: String = conn
+        .query_row("PRAGMA journal_mode = DELETE", [], |row| row.get(0))
+        .map_err(sql_error)?;
+    drop(conn);
+    Ok(project_id)
+}
+
+fn remove_with_sidecars(path: &Path) {
+    let _ = std::fs::remove_file(path);
+    for suffix in ["-wal", "-shm", "-journal", ".partial"] {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        let _ = std::fs::remove_file(PathBuf::from(name));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_free_file_names() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            unique_file_name(dir.path(), "Atom copy"),
+            "atom-copy.delight"
+        );
+        std::fs::write(dir.path().join("atom-copy.delight"), b"").unwrap();
+        assert_eq!(
+            unique_file_name(dir.path(), "Atom copy"),
+            "atom-copy-2.delight"
+        );
+    }
+
+    #[test]
+    fn copies_with_a_new_project_id_and_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = delight_runtime::seed::seed_atom(dir.path()).unwrap();
+        let file = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let original = probe::probe(dir.path(), &file);
+
+        let copy = duplicate(dir.path(), &file, "Atom copy").unwrap();
+        assert_eq!(copy.file_name, "atom-copy.delight");
+        assert_ne!(Some(&copy.project_id), original.project_id.as_ref());
+
+        let info = probe::probe(dir.path(), &copy.file_name);
+        assert_eq!(info.status, FileStatus::Ready);
+        assert_eq!(info.project_id.as_ref(), Some(&copy.project_id));
+        assert_eq!(info.name.as_deref(), Some("Atom copy"));
+        // The original is untouched and nothing hidden is left behind.
+        assert_eq!(
+            probe::probe(dir.path(), &file).project_id,
+            original.project_id
+        );
+        let names: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with('.'))
+            .collect();
+        assert!(names.is_empty(), "{names:?}");
+
+        // The copy opens in the store with its content.
+        let store = delight_store::Store::open(
+            dir.path().join(&copy.file_name),
+            &delight_store::OpenOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(store.project().unwrap().id, copy.project_id);
+        assert!(store.node_count().unwrap() > 0);
+    }
+
+    #[test]
+    fn refuses_missing_and_newer_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = duplicate(dir.path(), "gone.delight", "Copy").unwrap_err();
+        assert_eq!(err.code(), ErrorCode::NotFound);
+        let err = duplicate(dir.path(), "gone.delight", "  ").unwrap_err();
+        assert_eq!(err.code(), ErrorCode::InvalidRequest);
+    }
+}

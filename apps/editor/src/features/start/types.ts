@@ -1,0 +1,88 @@
+// What the start screen reads from and sends to the server's start API
+// (`/api/start`, served by `apps/server/src/cli/start.rs`).
+
+import type { ProjectSummary, ProtocolError } from "@delight/protocol";
+
+/** Whether this build can open a file, as the server's probe saw it. */
+export type FileStatus =
+  "ready" | "newerFormat" | "unsupported" | "unreadable" | "missing";
+
+/** A `.delight` file in the projects folder. */
+export interface StartFile {
+  fileName: string;
+  status: FileStatus;
+  projectId?: string;
+  name?: string;
+  updatedAt?: string;
+  nodes?: number;
+  bytes: number;
+  /** Why it can't be opened, in a sentence, when it can't. */
+  message?: string;
+  /** Open in the runtime right now. */
+  open: boolean;
+}
+
+/** A file this person opened before, newest first. */
+export interface StartRecent {
+  fileName: string;
+  projectId: string;
+  name: string;
+  openedAt: string;
+  status: FileStatus;
+  message?: string;
+  open: boolean;
+}
+
+export interface StartOverview {
+  version: string;
+  projectsDir: string;
+  editorUrl: string;
+  mcpUrl: string;
+  remote: boolean;
+  recents: StartRecent[];
+  files: StartFile[];
+}
+
+/** Where a project lives, so a closed project can be opened first. */
+export interface ProjectRef {
+  projectId: string;
+  fileName?: string;
+}
+
+export interface ExportedCopy {
+  project: ProjectSummary;
+  /** Same-origin address that downloads the copy. */
+  download: string;
+}
+
+/** The start API. `createStartApi` talks to the server; tests pass a fake. */
+export interface StartApi {
+  overview(): Promise<StartOverview>;
+  create(name: string, starter: boolean): Promise<ProjectSummary>;
+  open(fileName: string): Promise<ProjectSummary>;
+  rename(project: ProjectRef, name: string): Promise<ProjectSummary>;
+  duplicate(fileName: string, name?: string): Promise<ProjectSummary>;
+  exportCopy(project: ProjectRef, name?: string): Promise<ExportedCopy>;
+  close(projectId: string): Promise<ProjectSummary>;
+  locate(fileName: string, to: string): Promise<void>;
+  forget(fileName: string): Promise<void>;
+}
+
+/** An error from the start API, carrying the server's `ProtocolError`. */
+export class StartError extends Error {
+  readonly error: ProtocolError;
+
+  constructor(error: ProtocolError) {
+    super(error.message);
+    this.name = "StartError";
+    this.error = error;
+  }
+}
+
+export interface StartScreenProps {
+  api: StartApi;
+  /** Opens the editor on a project. Defaults to following its link. */
+  onOpenProject?: (project: ProjectSummary) => void;
+  /** Starts a download of an exported copy. Defaults to following it. */
+  onDownload?: (url: string) => void;
+}
