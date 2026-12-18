@@ -1,0 +1,22 @@
+[package]
+name = "delight-runtime"
+version = "0.1.0"
+edition.workspace = true
+description = "Delight's runtime: the write engine on the .delight store, the MCP backend, live sync snapshots and history"
+
+[dependencies]
+delight-engine = { path = "../engine" }
+delight-history = { path = "../history" }
+delight-mcp = { path = "../mcp" }
+delight-protocol = { path = "../protocol" }
+delight-starter = { path = "../starter" }
+delight-store = { path = "../store" }
+delight-sync = { path = "../sync" }
+delight-tailwind = { path = "../tailwind" }
+delight-tsx = { path = "../tsx" }
+serde_json = "1"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
