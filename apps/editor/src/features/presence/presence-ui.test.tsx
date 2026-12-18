@@ -53,7 +53,7 @@ describe("PresenceList", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
 
     const followAmber = screen.getByRole("button", {
-      name: "Follow Amber Falcon",
+      name: "Follow Amber Falcon, Codex",
     });
     expect(followAmber.getAttribute("aria-pressed")).toBe("false");
     expect(followAmber.querySelector('[data-working="true"]')).not.toBeNull();
@@ -61,7 +61,7 @@ describe("PresenceList", () => {
     expect(onToggleFollow).toHaveBeenCalledWith(amberFalcon.id);
 
     const stopCobalt = screen.getByRole("button", {
-      name: "Stop following Cobalt Heron",
+      name: "Stop following Cobalt Heron, Claude Code",
     });
     expect(stopCobalt.getAttribute("aria-pressed")).toBe("true");
     act(() => {
