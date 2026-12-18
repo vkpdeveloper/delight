@@ -84,12 +84,12 @@ export async function selectFromKeyboard(
   await expect(search).toBeVisible();
   await search.fill(layerName);
   await expect(
-    page.getByRole("option", { name: new RegExp(escape(layerName)) }).first(),
+    page.getByRole("option", { name: new RegExp(escapeRegExp(layerName)) }).first(),
   ).toBeVisible();
   await page.keyboard.press("Enter");
 }
 
-export function escape(text: string): string {
+export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 

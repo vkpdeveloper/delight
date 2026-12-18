@@ -65,7 +65,7 @@ export async function honestChecks(
   what: string,
 ): Promise<void> {
   const visual = result.checks?.visual;
-  if (!visual || visual.status !== "passed") return;
+  if (visual?.status !== "passed") return;
   const reply = await fetch(`${server.baseUrl}/api/render/status`);
   expect(reply.ok, "render status").toBe(true);
   const status = (await reply.json()) as { headless: boolean; viewers: number };

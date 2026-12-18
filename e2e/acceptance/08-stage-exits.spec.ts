@@ -198,7 +198,7 @@ test.describe("8 stage exits", () => {
       const codexActor = await codex.actor(project);
       const claudeActor = await claude.actor(project);
       const componentId = await buttonComponent(codex, project);
-      const old = await codex.saveCheckpoint(project, "Before the agents");
+      await codex.saveCheckpoint(project, "Before the agents");
 
       const codexId = newId("n");
       const claudeId = newId("n");

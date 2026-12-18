@@ -6,8 +6,8 @@ import {
   color,
   type Json,
   type McpAgent,
-  newId,
   type NodeRecord,
+  newId,
   px,
   str,
 } from "./agent";

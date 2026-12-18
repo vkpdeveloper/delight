@@ -16,8 +16,8 @@ import {
   newId,
   px,
   str,
-  token,
   tester,
+  token,
   variableNamed,
 } from "./support/agent";
 import { guardSuite, mustHold } from "./support/blockers";
