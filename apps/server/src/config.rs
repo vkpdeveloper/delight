@@ -1,5 +1,6 @@
 //! Command line and environment configuration.
 
+use delight_auth::Permissions;
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
     path::PathBuf,
@@ -16,7 +17,8 @@ Usage:
   delight pair --name NAME [options] Pair an agent and print its token once
   delight agents [list]              List paired agents
   delight agents revoke ID           Revoke an agent's token
-  delight signin-link                Print a one-time sign-in link (remote access)
+  delight signin-link [--permissions LIST]
+                                     Print a one-time sign-in link (remote access)
   delight --version | --help
 
 Options:
@@ -41,6 +43,9 @@ Options:
 Pair options:
   --name NAME             How the agent appears in the editor
   --project FILE          Limit the token to one project file, repeatable
+  --permissions LIST      What the token (or sign-in link) may do: read, subscribe, write,
+                          export, inspect, restore. Comma separated; `all` (the default),
+                          `read-only`, and `-name` to leave one out, as in `all,-restore`
   --json                  Print the result as JSON
 
 Logs: set DELIGHT_LOG, for example DELIGHT_LOG=debug.
@@ -112,11 +117,12 @@ pub enum Command {
         config: Config,
         name: String,
         projects: Vec<String>,
+        permissions: Permissions,
         json: bool,
     },
     ListAgents(Config),
     RevokeAgent(Config, String),
-    SigninLink(Config),
+    SigninLink(Config, Permissions),
     Help,
     Version,
 }
@@ -302,6 +308,7 @@ pub fn parse(
     let mut positional = Vec::new();
     let mut name = None;
     let mut projects = Vec::new();
+    let mut permissions = Permissions::all();
     let mut json = false;
     let mut help = false;
     let mut version = false;
@@ -357,6 +364,9 @@ pub fn parse(
             }
             "--name" => name = Some(take_value(&flag, &mut inline, &mut args)?),
             "--project" => projects.push(take_value(&flag, &mut inline, &mut args)?),
+            "--permissions" => {
+                permissions = Permissions::parse(&take_value(&flag, &mut inline, &mut args)?)?;
+            }
             other if other.starts_with('-') => return Err(format!("Unknown option {other}")),
             _ => positional.push(arg),
         }
@@ -379,11 +389,12 @@ pub fn parse(
             config,
             name: name.ok_or("pair needs --name, for example --name \"Claude Code\"")?,
             projects,
+            permissions,
             json,
         },
         ["agents"] | ["agents", "list"] => Command::ListAgents(config),
         ["agents", "revoke", id] => Command::RevokeAgent(config, (*id).to_string()),
-        ["signin-link"] => Command::SigninLink(config),
+        ["signin-link"] => Command::SigninLink(config, permissions),
         ["help"] => Command::Help,
         other => return Err(format!("Unknown command: {}", other.join(" "))),
     };
@@ -488,6 +499,26 @@ mod tests {
             Command::RevokeAgent(_, id) if id == "agt_1"
         ));
         assert!(parse(args(&["pair"]), &no_env).is_err());
+        let Command::Pair { permissions, .. } = parse(
+            args(&["pair", "--name", "Reader", "--permissions", "all,-restore"]),
+            &no_env,
+        )
+        .unwrap() else {
+            panic!("expected pair");
+        };
+        assert!(!permissions.contains(delight_auth::Permission::Restore));
+        assert!(permissions.contains(delight_auth::Permission::Write));
+        assert!(matches!(
+            parse(args(&["signin-link", "--permissions=read-only"]), &no_env).unwrap(),
+            Command::SigninLink(_, p) if p == Permissions::read_only()
+        ));
+        assert!(
+            parse(
+                args(&["pair", "--name", "X", "--permissions", "teleport"]),
+                &no_env
+            )
+            .is_err()
+        );
         assert!(parse(args(&["--bogus"]), &no_env).is_err());
     }
 

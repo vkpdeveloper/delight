@@ -37,6 +37,12 @@ claude mcp add --transport http delight http://127.0.0.1:7410/mcp \
 
 Delight keeps only a SHA-256 hash of each token, in `agents.json` in the data
 directory (mode 0600). `--project FILE` limits a token to some projects.
+`--permissions LIST` limits what it may do: `read`, `subscribe`, `write`,
+`export`, `inspect` and `restore`, comma separated, with `all` (the default),
+`read-only` and `-name` to leave one out (`--permissions all,-restore`). A
+call it isn't allowed gets `permission_denied`. `delight signin-link` takes
+the same option for a person's sign-in; only a sign-in with every permission
+can pair or revoke agents in the editor.
 `delight agents` lists agents and `delight agents revoke ID` stops a token at
 once. The connect examples the server shows read the token from
 `$DELIGHT_TOKEN`, so they're safe to copy and share.
