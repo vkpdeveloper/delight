@@ -169,7 +169,31 @@ enum Header {
     NotDelight,
 }
 
+/// The SQLite file header's `user_version` and `application_id`, read as
+/// plain bytes so a file from a newer version is recognised without SQLite
+/// opening it (which could add `-wal` or `-shm` files beside it).
+fn raw_header(path: &Path) -> Option<(u32, i32)> {
+    use std::io::Read;
+    let mut bytes = [0u8; 100];
+    std::fs::File::open(path)
+        .ok()?
+        .read_exact(&mut bytes)
+        .ok()?;
+    if &bytes[..16] != b"SQLite format 3\0" {
+        return None;
+    }
+    let word = |at: usize| [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]];
+    Some((u32::from_be_bytes(word(60)), i32::from_be_bytes(word(68))))
+}
+
 fn read_header(path: &Path) -> rusqlite::Result<Header> {
+    match raw_header(path) {
+        None => return Ok(Header::NotDelight),
+        Some((version, _)) if version > delight_store::SCHEMA_VERSION => {
+            return Ok(Header::Newer);
+        }
+        Some(_) => {}
+    }
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -291,6 +315,9 @@ mod tests {
         assert_eq!(info.status, FileStatus::NewerFormat);
         assert!(info.message.unwrap().contains("newer version"));
         assert_eq!(std::fs::read(&newer).unwrap(), before);
+        for sidecar in ["newer.delight-wal", "newer.delight-shm"] {
+            assert!(!dir.path().join(sidecar).exists(), "{sidecar} was created");
+        }
 
         std::fs::write(dir.path().join("notes.delight"), b"hello").unwrap();
         let notes = probe(dir.path(), "notes.delight");

@@ -15,6 +15,10 @@ fn main() -> ExitCode {
         .with_writer(std::io::stderr)
         .init();
 
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = delight_server::cli::run(&args, &|key| std::env::var(key).ok()) {
+        return code;
+    }
     let command = match config::parse(std::env::args().skip(1), &|key| std::env::var(key).ok()) {
         Ok(command) => command,
         Err(message) => {
@@ -25,6 +29,7 @@ fn main() -> ExitCode {
     match command {
         Command::Help => {
             print!("{}", config::HELP);
+            print!("\n{}", delight_server::cli::HELP);
             ExitCode::SUCCESS
         }
         Command::Version => {
@@ -197,6 +202,10 @@ fn banner(state: &AppState) {
     eprintln!("  Projects  {}", config.projects_dir.display());
     eprintln!("  Access    {access}");
     eprintln!("  Agents    {agents} paired");
+    eprintln!(
+        "  Memory    {}",
+        delight_server::cli::resources::describe(config)
+    );
     if !state.lifecycle.durable() {
         eprintln!(
             "  Backend   {}: changes are written to the projects folder a moment after each save",

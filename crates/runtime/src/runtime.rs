@@ -31,6 +31,7 @@ use delight_sync::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The file extension of a project.
 pub const EXTENSION: &str = "delight";
@@ -64,6 +65,8 @@ struct Shared {
     open: Mutex<BTreeMap<ProjectId, Arc<OpenProject>>>,
     closed: Mutex<BTreeSet<ProjectId>>,
     agents: Mutex<BTreeMap<ProjectId, Vec<Actor>>>,
+    /// When each open project was last used, for idle eviction.
+    used: Mutex<BTreeMap<ProjectId, Instant>>,
 }
 
 /// Delight's runtime. Cheap to clone; clones share everything.
@@ -200,6 +203,7 @@ impl Runtime {
             open: Mutex::new(BTreeMap::new()),
             closed: Mutex::new(BTreeSet::new()),
             agents: Mutex::new(BTreeMap::new()),
+            used: Mutex::new(BTreeMap::new()),
         });
         let hub = Hub::with_config(Arc::new(Source(shared.clone())), hub_config, clock);
         Ok(Self { shared, hub })
@@ -224,6 +228,52 @@ impl Runtime {
             .values()
             .map(|project| project.queued())
             .sum()
+    }
+
+    /// Closes projects nobody has used for `idle`, then the least recently
+    /// used ones while more than `max_open` are open. A project with writes
+    /// queued or anyone present (an editor or an agent cursor) stays open.
+    /// Unlike the `close` action, an evicted project reopens on its next use.
+    /// Returns the projects it closed.
+    pub fn evict_idle(&self, idle: Duration, max_open: usize) -> Vec<ProjectId> {
+        // Ask the hub who is present before taking the runtime's locks, so
+        // the two never wait on each other.
+        let present: BTreeSet<ProjectId> = self
+            .open_projects()
+            .into_iter()
+            .filter(|id| !self.hub.presence(id).is_empty())
+            .collect();
+        let now = Instant::now();
+        let mut evicted = Vec::new();
+        {
+            let mut open = lock(&self.shared.open);
+            let mut used = lock(&self.shared.used);
+            used.retain(|id, _| open.contains_key(id));
+            let mut candidates: Vec<(Instant, ProjectId)> = open
+                .iter()
+                .filter(|(id, project)| project.queued() == 0 && !present.contains(*id))
+                .map(|(id, _)| (used.get(id).copied().unwrap_or(now), id.clone()))
+                .collect();
+            candidates.sort();
+            let mut count = open.len();
+            for (last, id) in candidates {
+                let stale = now.saturating_duration_since(last) >= idle;
+                if !stale && count <= max_open.max(1) {
+                    continue;
+                }
+                if let Some(project) = open.remove(&id) {
+                    used.remove(&id);
+                    count -= 1;
+                    evicted.push(project);
+                }
+            }
+        }
+        let ids = evicted.iter().map(|project| project.id.clone()).collect();
+        for project in evicted {
+            tracing::info!(project = %project.id, file = %project.file_name, "closed an idle project");
+            project.close();
+        }
+        ids
     }
 
     /// Finishes queued writes and closes every project.
@@ -356,8 +406,12 @@ impl Runtime {
 impl Shared {
     /// An open project, opening its file if no one closed it.
     fn handle(&self, id: &ProjectId) -> Result<Arc<OpenProject>, ProtocolError> {
-        if let Some(project) = lock(&self.open).get(id) {
-            return Ok(project.clone());
+        {
+            let open = lock(&self.open);
+            if let Some(project) = open.get(id) {
+                lock(&self.used).insert(id.clone(), Instant::now());
+                return Ok(project.clone());
+            }
         }
         if lock(&self.closed).contains(id) {
             return Err(not_open(id));
@@ -439,6 +493,7 @@ impl Shared {
             self.config.queue,
         );
         open.insert(id.clone(), project.clone());
+        lock(&self.used).insert(id.clone(), Instant::now());
         drop(open);
         lock(&self.closed).remove(&id);
         tracing::info!(project = %id, file = %file_name, "opened project");

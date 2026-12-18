@@ -15,7 +15,9 @@
 //!   `unavailable`, never passed.
 
 use crate::config::{Config, Limits};
+use delight_runtime::{Runtime, RuntimeConfig};
 use std::time::Duration;
+use tokio::task::JoinHandle;
 
 /// Hosts with this much memory or less count as small.
 pub const SMALL_HOST_BYTES: u64 = 2 * 1024 * 1024 * 1024;
@@ -33,6 +35,37 @@ pub fn cache_kib_per_project(limits: &Limits) -> u32 {
     u32::try_from(per)
         .unwrap_or(MAX_CACHE_KIB)
         .clamp(MIN_CACHE_KIB, MAX_CACHE_KIB)
+}
+
+/// The runtime's settings for `config`: the projects folder, with each open
+/// project's page cache sized from the shared budget.
+pub fn runtime_config(config: &Config) -> RuntimeConfig {
+    let mut runtime = RuntimeConfig::new(config.projects_dir.clone());
+    runtime.open.cache_kib = cache_kib_per_project(&config.limits);
+    runtime
+}
+
+/// Closes idle projects every [`UPKEEP_EVERY`], and the least recently used
+/// ones past `--max-open-projects`. `None` outside a Tokio runtime.
+pub fn spawn_upkeep(runtime: Runtime, limits: &Limits) -> Option<JoinHandle<()>> {
+    let handle = tokio::runtime::Handle::try_current().ok()?;
+    let idle = limits.idle_timeout;
+    let max_open = limits.max_open_projects;
+    Some(handle.spawn(async move {
+        let mut every = tokio::time::interval(UPKEEP_EVERY);
+        every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            every.tick().await;
+            let runtime = runtime.clone();
+            let closed =
+                tokio::task::spawn_blocking(move || runtime.evict_idle(idle, max_open)).await;
+            if let Ok(closed) = closed
+                && !closed.is_empty()
+            {
+                tracing::debug!(count = closed.len(), "closed idle projects");
+            }
+        }
+    }))
 }
 
 /// The memory this process may use: a container limit when there is one,
@@ -139,6 +172,45 @@ mod tests {
         limits.max_open_projects = 64;
         let total = u64::from(cache_kib_per_project(&limits)) * 1024 * 64;
         assert!(total <= limits.cache_budget_bytes as u64);
+    }
+
+    #[test]
+    fn evicts_idle_projects_and_reopens_them_on_use() {
+        use delight_mcp::Backend;
+        let dir = tempfile::tempdir().unwrap();
+        let seeded = delight_runtime::seed::seed_atom(dir.path()).unwrap();
+        let first = seeded.file_name().unwrap().to_string_lossy().to_string();
+        let second = crate::cli::duplicate::duplicate(dir.path(), &first, "Second").unwrap();
+
+        let mut config = Config::local(dir.path().to_path_buf(), dir.path().join("state"));
+        config.limits.cache_budget_bytes = 64 * 1024 * 1024;
+        config.limits.max_open_projects = 8;
+        let runtime_config = runtime_config(&config);
+        assert_eq!(runtime_config.open.cache_kib, 8 * 1024);
+        let runtime = Runtime::new(runtime_config).unwrap();
+
+        let a = runtime.open_project(&first).unwrap().project.id;
+        let b = runtime.open_project(&second.file_name).unwrap().project.id;
+        assert_eq!(runtime.open_projects().len(), 2);
+
+        // Nothing is idle yet, and both fit.
+        assert!(runtime.evict_idle(Duration::from_secs(600), 8).is_empty());
+        // Over the cap, the least recently used goes first.
+        std::thread::sleep(Duration::from_millis(20));
+        runtime.project(&b).unwrap();
+        assert_eq!(
+            runtime.evict_idle(Duration::from_secs(600), 1),
+            vec![a.clone()]
+        );
+        assert_eq!(runtime.open_projects(), vec![b.clone()]);
+        // Idle past the timeout, everything goes.
+        assert_eq!(runtime.evict_idle(Duration::ZERO, 8), vec![b.clone()]);
+        assert!(runtime.open_projects().is_empty());
+
+        // An evicted project reopens on its next use, unlike a closed one.
+        assert_eq!(runtime.project(&a).unwrap().id, a);
+        assert_eq!(runtime.open_projects(), vec![a]);
+        runtime.shutdown();
     }
 
     #[test]

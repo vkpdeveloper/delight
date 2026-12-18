@@ -18,6 +18,7 @@ pub mod agents;
 pub mod api;
 pub mod app;
 pub mod boundary;
+pub mod cli;
 pub mod config;
 pub mod editor;
 pub mod error;
