@@ -44,6 +44,18 @@ export function feedSearch(query: FeedQuery): string {
   return text === "" ? "" : `?${text}`;
 }
 
+/** The runtime's message from an error body: `{ error: { message } }`. */
+function errorMessage(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const record = body as Record<string, unknown>;
+  const error = record.error;
+  if (typeof error === "object" && error !== null) {
+    const message = (error as Record<string, unknown>).message;
+    if (typeof message === "string") return message;
+  }
+  return typeof record.message === "string" ? record.message : undefined;
+}
+
 export class AttributionRequestError extends Error {
   constructor(
     message: string,
@@ -73,12 +85,8 @@ export function createHttpAttributionSource(
       const body: unknown = await reply.json().catch(() => undefined);
       if (!reply.ok) {
         const message =
-          typeof body === "object" &&
-          body !== null &&
-          "message" in body &&
-          typeof body.message === "string"
-            ? body.message
-            : `The activity log couldn't be read (HTTP ${reply.status}).`;
+          errorMessage(body) ??
+          `The activity log couldn't be read (HTTP ${reply.status}).`;
         throw new AttributionRequestError(message, reply.status);
       }
       return parseFeedPage(body);
