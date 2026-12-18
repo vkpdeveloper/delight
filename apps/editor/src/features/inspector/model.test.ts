@@ -35,6 +35,13 @@ describe("values", () => {
       unit: "percent",
     });
     expect(parseNumberInput("wide", "px")).toBeUndefined();
+    expect(parseNumberInput("12*2", "px")).toEqual({ value: 24, unit: "px" });
+    expect(parseNumberInput("100/3", "px")).toEqual({
+      value: 33.3333,
+      unit: "px",
+    });
+    expect(parseNumberInput("1rem*2", "px")).toEqual({ value: 2, unit: "rem" });
+    expect(parseNumberInput("1rem+2px", "px")).toBeUndefined();
     expect(formatNumberValue({ value: 0.1 + 0.2, unit: "none" })).toBe("0.3");
   });
 

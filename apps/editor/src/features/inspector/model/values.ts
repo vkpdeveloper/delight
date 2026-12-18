@@ -1,6 +1,7 @@
 // Reading, comparing, parsing and naming property values.
 
 import type { NumberValue, PropValue, Shadow, Unit } from "@delight/protocol";
+import { evaluateArithmetic } from "@/lib/arithmetic";
 
 /** Structural equality for plain JSON values. */
 export function valuesEqual(a: unknown, b: unknown): boolean {
@@ -43,6 +44,9 @@ const SUFFIX_UNIT: Record<string, Unit> = {
   ms: "ms",
 };
 
+/** Longest first, so `rem` is read before `em`. */
+const UNIT_SUFFIXES = ["rem", "px", "em", "%", "deg", "°", "ms"] as const;
+
 /** Shows a number without float noise: 0.30000000000000004 reads 0.3. */
 export function formatNumber(value: number): string {
   return String(Number(value.toFixed(4)));
@@ -53,24 +57,22 @@ export function formatNumberValue(value: NumberValue): string {
   return `${formatNumber(value.value)}${UNIT_SUFFIX[value.unit]}`;
 }
 
-const NUMBER_INPUT =
-  /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(px|rem|em|%|deg|°|ms)?\s*$/;
-
 /**
  * Reads what someone typed into a number field. A bare number keeps the
- * field's unit; a suffix picks another one. Anything else is not a number.
+ * field's unit; a suffix picks another one. Arithmetic works too, as in
+ * Figma: `12*2` is 24 and `100/3` is 33.3333. Anything else is not a number.
  */
 export function parseNumberInput(
   text: string,
   fallbackUnit: Unit,
 ): NumberValue | undefined {
-  const match = NUMBER_INPUT.exec(text);
-  if (match === null) return undefined;
-  const value = Number(match[1]);
-  if (!Number.isFinite(value)) return undefined;
-  const suffix = match[2];
-  if (suffix === undefined) return { value, unit: fallbackUnit };
-  return { value, unit: SUFFIX_UNIT[suffix] ?? fallbackUnit };
+  const result = evaluateArithmetic(text, UNIT_SUFFIXES);
+  if (result === undefined) return undefined;
+  const unit =
+    result.unit === undefined
+      ? fallbackUnit
+      : (SUFFIX_UNIT[result.unit] ?? fallbackUnit);
+  return { value: Number(result.value.toFixed(4)), unit };
 }
 
 /** The unit a bare number gets for each numeric property. */

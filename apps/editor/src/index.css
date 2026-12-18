@@ -89,6 +89,10 @@
   --elevation-raised: 0 1px 2px rgb(28 27 25 / 0.08);
 
   --radius: 6px;
+
+  /* the checkerboard under see-through colors */
+  --checker-light: #ffffff;
+  --checker-dark: #dddbd5;
 }
 
 .dark {
@@ -132,6 +136,9 @@
   --elevation-popover:
     0 2px 4px rgb(0 0 0 / 0.24), 0 12px 32px rgb(0 0 0 / 0.48);
   --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.32);
+
+  --checker-light: #4a4945;
+  --checker-dark: #2e2d2a;
 }
 
 @theme inline {
@@ -286,6 +293,16 @@
       translate: 0 0;
     }
   }
+}
+
+/* The checkerboard drawn under swatches and the alpha slider. */
+@utility bg-checker {
+  background-color: var(--checker-light);
+  background-image: repeating-conic-gradient(
+    var(--checker-dark) 0 25%,
+    transparent 0 50%
+  );
+  background-size: 8px 8px;
 }
 
 @layer base {

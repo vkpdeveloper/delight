@@ -121,11 +121,10 @@ export function TokenBinding({
 }
 
 /**
- * Picks a token for a property: only variables of a type the property
- * accepts, semantic tokens first, each with its value in the shown mode.
- * Escape closes it.
+ * The searchable list of tokens a property accepts, semantic tokens first,
+ * each with its value in the shown mode. Escape calls `onClose` when given.
  */
-export function TokenPicker({
+export function TokenList({
   base,
   label,
   onPick,
@@ -134,12 +133,11 @@ export function TokenPicker({
   base: string;
   label: string;
   onPick: (variable: Variable) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const { library, artboard } = useInspector();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const reduce = useReducedMotion() === true;
   useEffect(() => {
     search.current?.focus();
   }, []);
@@ -148,21 +146,13 @@ export function TokenPicker({
     variable.name.toLowerCase().includes(needle),
   );
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
+    if (onClose !== undefined && event.key === "Escape") {
       event.preventDefault();
       onClose();
     }
   };
   return (
-    <motion.div
-      initial={reduce ? false : { opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: reduce ? durations.instant : seconds(durations.fast),
-        ease: easings.standard,
-      }}
-      className="col-span-2 flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-popover p-1.5 shadow-popover"
-    >
+    <div className="flex min-w-0 flex-col gap-1">
       <input
         ref={search}
         type="search"
@@ -207,6 +197,34 @@ export function TokenPicker({
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Picks a token for a property, below its field. Escape closes it. */
+export function TokenPicker({
+  base,
+  label,
+  onPick,
+  onClose,
+}: {
+  base: string;
+  label: string;
+  onPick: (variable: Variable) => void;
+  onClose: () => void;
+}) {
+  const reduce = useReducedMotion() === true;
+  return (
+    <motion.div
+      initial={reduce ? false : { opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: reduce ? durations.instant : seconds(durations.fast),
+        ease: easings.standard,
+      }}
+      className="col-span-2 min-w-0 rounded-lg border border-border bg-popover p-1.5 shadow-popover"
+    >
+      <TokenList base={base} label={label} onPick={onPick} onClose={onClose} />
     </motion.div>
   );
 }

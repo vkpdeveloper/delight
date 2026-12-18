@@ -248,7 +248,14 @@ describe("parsing", () => {
   it("normalizes colors and rejects other text", () => {
     expect(parseColor("#ABC")).toEqual({ ok: true, value: "#aabbcc" });
     expect(parseColor("oklch(0.55 0.2 277 / 0.9)").ok).toBe(true);
-    expect(parseColor("blue").ok).toBe(false);
+    expect(parseColor("##ffda61")).toEqual({ ok: true, value: "#ffda61" });
+    expect(parseColor("ffda61")).toEqual({ ok: true, value: "#ffda61" });
+    expect(parseColor("rgb(255, 218, 97)")).toEqual({
+      ok: true,
+      value: "#ffda61",
+    });
+    expect(parseColor("blue")).toEqual({ ok: true, value: "#0000ff" });
+    expect(parseColor("wide").ok).toBe(false);
   });
 
   it("reads sizes with units", () => {

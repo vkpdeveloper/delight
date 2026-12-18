@@ -10,6 +10,7 @@ import type {
   VariableValue,
 } from "@delight/protocol";
 import { useId, useMemo, useState } from "react";
+import { ColorPopover } from "@/components/ui/color-picker";
 import {
   Badge,
   SearchField,
@@ -37,6 +38,11 @@ import {
   tierLabel,
   variablesOfTypes,
 } from "./model";
+
+function parseColorOrUndefined(text: string): string | undefined {
+  const read = parseColor(text);
+  return read.ok ? read.value : undefined;
+}
 
 export interface ValueEditorProps {
   index: LibraryIndex;
@@ -360,12 +366,26 @@ function ColorEditor({
 }) {
   const [text, setText] = useState(initial);
   const parsed = parseColor(text);
+  const report = (next: string) => {
+    setText(next);
+    const read = parseColor(next);
+    onChange(
+      read.ok
+        ? { ok: true, value: { kind: "color", value: read.value } }
+        : read,
+    );
+  };
   return (
     <div className="flex items-end gap-2">
-      <span
-        aria-hidden="true"
-        className="mb-1.5 size-4 shrink-0 rounded-sm ring-1 ring-border"
-        style={{ backgroundColor: parsed.ok ? parsed.value : "transparent" }}
+      <ColorPopover
+        label="Color"
+        value={parsed.ok ? parsed.value : undefined}
+        side="bottom"
+        className="mb-1"
+        onChange={(next, final) => {
+          // The picker shows a drag itself; the draft changes on release.
+          if (final) report(next);
+        }}
       />
       <TextField
         label="Color"
@@ -373,14 +393,10 @@ function ColorEditor({
         className="flex-1"
         value={text}
         error={parsed.ok ? undefined : parsed.error}
-        onChange={(event) => {
-          setText(event.target.value);
-          const next = parseColor(event.target.value);
-          onChange(
-            next.ok
-              ? { ok: true, value: { kind: "color", value: next.value } }
-              : next,
-          );
+        onChange={(event) => report(event.target.value)}
+        onBlur={() => {
+          // Show the tidy form of whatever was pasted, such as `##ffda61`.
+          if (parsed.ok && parsed.value !== text) setText(parsed.value);
         }}
       />
     </div>
@@ -739,21 +755,37 @@ function ShadowEditor({
               {shadowFallbackColor(index, draft.colorToken) ?? draft.color}
             </p>
           ) : (
-            <TextField
-              label="Color"
-              mono
-              className="col-span-2"
-              value={draft.color}
-              onChange={(event) =>
-                update(
-                  drafts.map((d) =>
-                    d.key === draft.key
-                      ? { ...d, color: event.target.value }
-                      : d,
-                  ),
-                )
-              }
-            />
+            <div className="col-span-2 flex min-w-0 items-end gap-2">
+              <ColorPopover
+                label={`Shadow ${position + 1} color`}
+                value={parseColorOrUndefined(draft.color)}
+                side="bottom"
+                className="mb-1"
+                onChange={(color, final) => {
+                  if (!final) return;
+                  update(
+                    drafts.map((d) =>
+                      d.key === draft.key ? { ...d, color } : d,
+                    ),
+                  );
+                }}
+              />
+              <TextField
+                label="Color"
+                mono
+                className="min-w-0 flex-1"
+                value={draft.color}
+                onChange={(event) =>
+                  update(
+                    drafts.map((d) =>
+                      d.key === draft.key
+                        ? { ...d, color: event.target.value }
+                        : d,
+                    ),
+                  )
+                }
+              />
+            </div>
           )}
           <label className="col-span-1 flex items-center gap-1.5 self-end pb-1.5 text-xs">
             <input

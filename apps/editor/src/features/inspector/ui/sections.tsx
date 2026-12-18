@@ -2,6 +2,8 @@
 // the selection; the root decides which sections appear.
 
 import { ALLOWED_TAGS } from "@delight/protocol";
+import { Blend } from "lucide-react";
+import { Icon } from "@/components/ui/icon";
 import { readField } from "../model/props";
 import { useInspector } from "./context";
 import { PropField } from "./prop-field";
@@ -85,13 +87,20 @@ export function AutoLayoutSection() {
 export function AppearanceSection({ textOnly }: { textOnly: boolean }) {
   return (
     <Section title="Appearance">
-      <PropField base="opacity" prefix="%" step={0.01} min={0} max={1} />
+      <PropField
+        base="opacity"
+        prefix={<Icon icon={Blend} className="size-3.5" />}
+        percent
+        min={0}
+        max={100}
+        placeholder="100%"
+      />
       {textOnly ? null : (
         <>
-          <PropField base="radius" min={0} />
+          <PropField base="radius" min={0} placeholder="0" />
           <PropField base="fill" wide />
           <PropField base="stroke" wide />
-          <PropField base="strokeWidth" min={0} />
+          <PropField base="strokeWidth" min={0} placeholder="0" />
           <PropField base="shadow" wide />
         </>
       )}

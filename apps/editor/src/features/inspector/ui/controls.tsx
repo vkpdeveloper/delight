@@ -3,13 +3,8 @@
 // leaving the field, or releasing the pointer), so each session is one edit.
 
 import type { NumberValue, Unit } from "@delight/protocol";
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  useRef,
-  useState,
-} from "react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { useFieldDraft } from "@/components/ui/use-field-draft";
 import { cn } from "@/lib/utils";
 import {
   formatNumberValue,
@@ -70,6 +65,7 @@ function release(target: Element, pointerId: number) {
 
 interface Scrub {
   x: number;
+  /** Where the drag started, in what the field shows. */
   start: NumberValue;
   moved: boolean;
 }
@@ -78,8 +74,8 @@ export interface NumberFieldProps {
   id: string;
   /** The accessible name, such as `Width`. */
   label: string;
-  /** The short visible prefix, such as `W`. Drag it to scrub. */
-  prefix: string;
+  /** The short visible prefix, such as `W`, or an icon. Drag it to scrub. */
+  prefix: ReactNode;
   value?: NumberValue;
   mixed?: boolean;
   placeholder?: string;
@@ -89,12 +85,44 @@ export interface NumberFieldProps {
   step?: number;
   min?: number;
   max?: number;
+  /**
+   * Shows a 0 to 1 amount as a percentage, as Figma shows opacity: 0.5 reads
+   * `50%`, typing `75` stores 0.75. `step`, `min` and `max` count percent.
+   */
+  percent?: boolean;
   onCommit: (value: NumberValue) => void;
+  /**
+   * Moves every selected layer by the same amount when their values differ,
+   * from the arrow keys or a scrub. Counts what the field shows.
+   */
+  onNudge?: (delta: number) => void;
+}
+
+/** What a percent field shows for a stored amount. */
+function toPercent(value: NumberValue): NumberValue {
+  return value.unit === "percent"
+    ? value
+    : { value: Number((value.value * 100).toFixed(4)), unit: "percent" };
+}
+
+/** The stored amount for a percentage, in the unit already stored. */
+function fromPercent(shown: NumberValue, stored: NumberValue | undefined) {
+  return stored?.unit === "percent"
+    ? { value: shown.value, unit: "percent" as const }
+    : { value: Number((shown.value / 100).toFixed(4)), unit: "none" as const };
+}
+
+/** How far one arrow press or one pixel of scrub moves. */
+function stepSize(step: number, big: boolean, fine: boolean) {
+  return step * (big ? 10 : fine ? 0.1 : 1);
 }
 
 /**
- * A number field with a prefix you can drag to scrub. Arrow keys step by
- * one (Shift for ten), Enter or leaving the field applies, Escape reverts.
+ * A number field with a prefix you can drag to scrub, as in Figma. Arrow
+ * keys apply a step at once (Shift for ten, Alt for a tenth). Typing takes
+ * sums like `12*2` or `100/3`, Enter or leaving the field applies, Escape
+ * reverts. With several layers whose values differ, arrows and scrubbing
+ * move each layer by the same amount.
  */
 export function NumberField({
   id,
@@ -108,62 +136,89 @@ export function NumberField({
   step = 1,
   min,
   max,
+  percent = false,
   onCommit,
+  onNudge,
 }: NumberFieldProps) {
-  const [draft, setDraft] = useState<string | null>(null);
   const scrub = useRef<Scrub | null>(null);
-  const fallbackUnit = value?.unit ?? unit;
-  const shown =
-    draft ?? (value === undefined || mixed ? "" : formatNumberValue(value));
+  const shownValue =
+    value === undefined ? undefined : percent ? toPercent(value) : value;
+  const fallbackUnit: Unit = percent ? "percent" : (value?.unit ?? unit);
+  const relative = mixed && onNudge !== undefined;
 
   const limit = (amount: number) => {
     const low = min === undefined ? amount : Math.max(min, amount);
     return max === undefined ? low : Math.min(max, low);
   };
 
-  const stepFrom = (start: NumberValue, steps: number): NumberValue => ({
-    ...start,
-    value: limit(Number((start.value + steps * step).toFixed(4))),
-  });
-
-  const commit = (text: string | null) => {
-    setDraft(null);
-    if (text === null) return;
-    const parsed = parseNumberInput(text, fallbackUnit);
-    if (parsed === undefined) return;
-    const next = { ...parsed, value: limit(parsed.value) };
+  /** Applies a value as the field shows it. */
+  const apply = (shown: NumberValue) => {
+    const limited: NumberValue = {
+      unit: percent ? "percent" : shown.unit,
+      value: limit(Number(shown.value.toFixed(4))),
+    };
+    const next = percent ? fromPercent(limited, value) : limited;
     if (!mixed && valuesEqual(next, value)) return;
     onCommit(next);
   };
 
-  const current = (): NumberValue =>
-    parseNumberInput(shown, fallbackUnit) ?? { value: 0, unit: fallbackUnit };
+  const read = (text: string | null) =>
+    text === null ? undefined : parseNumberInput(text, fallbackUnit);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      commit(draft);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      setDraft(null);
-    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault();
-      const direction = event.key === "ArrowUp" ? 1 : -1;
-      const steps = direction * (event.shiftKey ? 10 : 1);
-      setDraft(formatNumberValue(stepFrom(current(), steps)));
-    }
-  };
+  /** Where a step starts: the typed draft, the value, or the empty look. */
+  const startFrom = (draft: string | null): NumberValue =>
+    read(draft) ??
+    (mixed ? undefined : shownValue) ?? {
+      value: percent ? 100 : 0,
+      unit: fallbackUnit,
+    };
 
-  const scrubTo = (event: PointerEvent<HTMLLabelElement>, active: Scrub) => {
-    const pixels = Math.round(event.clientX - active.x);
-    const steps = pixels * (event.shiftKey ? 10 : 1);
-    return formatNumberValue(stepFrom(active.start, steps));
+  const field = useFieldDraft({
+    display:
+      shownValue === undefined || mixed ? "" : formatNumberValue(shownValue),
+    commit: (text) => {
+      const parsed = read(text);
+      if (parsed !== undefined) apply(parsed);
+    },
+    step: ({ direction, big, fine }, draft) => {
+      const amount = direction * stepSize(step, big, fine);
+      if (relative && read(draft) === undefined) {
+        onNudge?.(amount);
+        return;
+      }
+      const start = startFrom(draft);
+      const moved = limit(Number((start.value + amount).toFixed(4)));
+      // At a limit the arrow moves nothing and an unset field stays unset,
+      // but a value typed just before still applies.
+      if (moved === start.value) {
+        if (read(draft) !== undefined) apply(start);
+        return;
+      }
+      apply({ ...start, value: moved });
+    },
+  });
+
+  const scrubAmount = (event: PointerEvent<HTMLLabelElement>, x: number) =>
+    Math.round(event.clientX - x) *
+    stepSize(step, event.shiftKey, event.altKey);
+
+  const scrubText = (event: PointerEvent<HTMLLabelElement>, active: Scrub) => {
+    const amount = Number(scrubAmount(event, active.x).toFixed(4));
+    if (relative) return amount < 0 ? `${amount}` : `+${amount}`;
+    return formatNumberValue({
+      ...active.start,
+      value: limit(Number((active.start.value + amount).toFixed(4))),
+    });
   };
 
   const onPointerDown = (event: PointerEvent<HTMLLabelElement>) => {
     if (disabled || event.button !== 0) return;
     event.preventDefault();
-    scrub.current = { x: event.clientX, start: current(), moved: false };
+    scrub.current = {
+      x: event.clientX,
+      start: startFrom(field.draft),
+      moved: false,
+    };
     capture(event.currentTarget, event.pointerId);
   };
 
@@ -172,7 +227,7 @@ export function NumberField({
     if (active === null) return;
     if (!active.moved && Math.abs(event.clientX - active.x) < 2) return;
     active.moved = true;
-    setDraft(scrubTo(event, active));
+    field.setDraft(scrubText(event, active));
   };
 
   const onPointerUp = (event: PointerEvent<HTMLLabelElement>) => {
@@ -180,19 +235,28 @@ export function NumberField({
     scrub.current = null;
     release(event.currentTarget, event.pointerId);
     if (active === null || !active.moved) return;
-    commit(scrubTo(event, active));
+    field.setDraft(null);
+    if (relative) {
+      const amount = Number(scrubAmount(event, active.x).toFixed(4));
+      if (amount !== 0) onNudge?.(amount);
+      return;
+    }
+    apply({
+      ...active.start,
+      value: active.start.value + scrubAmount(event, active.x),
+    });
   };
 
   const onPointerCancel = (event: PointerEvent<HTMLLabelElement>) => {
     scrub.current = null;
     release(event.currentTarget, event.pointerId);
-    setDraft(null);
+    field.setDraft(null);
   };
 
   return (
     <div
       className={cn(
-        "flex h-7 min-w-0 items-center rounded-md bg-field focus-within:ring-2 focus-within:ring-ring",
+        "flex h-7 min-w-0 items-center rounded-md bg-field has-focus-visible:ring-2 has-focus-visible:ring-ring",
         disabled && "opacity-50",
       )}
     >
@@ -201,7 +265,7 @@ export function NumberField({
         title={`Drag to change ${label.toLowerCase()}`}
         data-scrub-handle=""
         className={cn(
-          "flex h-full w-6 shrink-0 select-none items-center justify-center text-2xs text-muted-foreground",
+          "flex h-full min-w-6 shrink-0 select-none items-center justify-center px-1 text-2xs text-muted-foreground",
           disabled ? "cursor-not-allowed" : "cursor-ew-resize",
         )}
         onPointerDown={onPointerDown}
@@ -218,13 +282,10 @@ export function NumberField({
         autoComplete="off"
         spellCheck={false}
         aria-label={label}
-        value={shown}
         placeholder={mixed ? "Mixed" : placeholder}
         disabled={disabled}
-        className="h-full w-full min-w-0 bg-transparent pr-2 text-xs text-foreground tabular-nums outline-none placeholder:text-faint disabled:cursor-not-allowed"
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={onKeyDown}
-        onBlur={() => commit(draft)}
+        className="h-full w-full min-w-0 bg-transparent pr-2 text-xs text-foreground tabular-nums outline-none placeholder:text-faint focus-visible:outline-none disabled:cursor-not-allowed"
+        {...field.inputProps}
       />
     </div>
   );

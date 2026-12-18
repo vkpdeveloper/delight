@@ -11,19 +11,16 @@ import {
   type Shadow,
 } from "@delight/protocol";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { ColorField } from "@/components/ui/color-picker";
+import { colorAlpha, readColor, withAlpha } from "@/lib/color";
 import {
   componentOf,
   type OverrideBlock,
   overrideBlock,
 } from "../model/instance";
 import { editLabel, patchOps, setInstanceOp, unbindOps } from "../model/ops";
-import { keyAt, readField } from "../model/props";
-import {
-  defaultUnit,
-  optionLabel,
-  parseColorInput,
-  propertyLabel,
-} from "../model/values";
+import { keyAt, readField, readNodeProp } from "../model/props";
+import { defaultUnit, optionLabel, propertyLabel } from "../model/values";
 import { useInspector } from "./context";
 import {
   CheckboxField,
@@ -35,7 +32,7 @@ import {
   SelectField,
   TextField,
 } from "./controls";
-import { TokenBinding, TokenPicker } from "./token-binding";
+import { TokenBinding, TokenList, TokenPicker } from "./token-binding";
 
 /** Why some selected instance may not set this key locally. */
 function instanceBlock(
@@ -60,8 +57,8 @@ const BLOCK_HINTS: Record<OverrideBlock, string> = {
 
 export interface PropFieldProps {
   base: string;
-  /** Short prefix inside number fields, such as `W`. */
-  prefix?: string;
+  /** Short prefix inside number fields, such as `W`, or an icon. */
+  prefix?: ReactNode;
   /** How a string with allowed values is shown. */
   control?: "select" | "segmented";
   /** Choices for a free string, such as the allowed tags. */
@@ -70,6 +67,8 @@ export interface PropFieldProps {
   step?: number;
   min?: number;
   max?: number;
+  /** Shows a 0 to 1 number as a percentage; `min` and `max` count percent. */
+  percent?: boolean;
   placeholder?: string;
 }
 
@@ -82,6 +81,7 @@ export function PropField({
   step,
   min,
   max,
+  percent = false,
   placeholder,
 }: PropFieldProps) {
   const inspector = useInspector();
@@ -117,6 +117,33 @@ export function PropField({
       overridden.map((node) => setInstanceOp(node.id, { reset: [key] })),
       editLabel("Reset", base, overridden.length),
     );
+  /**
+   * One edit that changes each layer from its own value, for layers whose
+   * values differ. `change` returns nothing to leave a layer alone.
+   */
+  const setEach = (
+    change: (current: PropValue | undefined) => PropValue | undefined,
+  ) => {
+    const ops = nodes.flatMap((node) => {
+      const next = change(readNodeProp(node, base, breakpoint).value);
+      return next === undefined ? [] : patchOps([node], { [key]: next });
+    });
+    if (ops.length > 0) emit(ops, editLabel("Set", base, count));
+  };
+  const nudge = (delta: number) =>
+    setEach((current) => {
+      if (current !== undefined && current.kind !== "number") return undefined;
+      const start = current ?? {
+        kind: "number" as const,
+        value: percent ? 1 : 0,
+        unit: percent ? ("none" as const) : defaultUnit(base),
+      };
+      const scale = percent && start.unit !== "percent" ? 100 : 1;
+      let shown = start.value * scale + delta;
+      if (min !== undefined) shown = Math.max(min, shown);
+      if (max !== undefined) shown = Math.min(max, shown);
+      return { ...start, value: Number((shown / scale).toFixed(4)) };
+    });
   const unbind = () =>
     emit(unbindOps(nodes, [key]), editLabel("Unbind", base, count));
   const closePicker = () => {
@@ -196,40 +223,55 @@ export function PropField({
         step={step}
         min={min}
         max={max}
+        percent={percent}
         onCommit={(next) => set({ kind: "number", ...next })}
+        onNudge={nudge}
       />
     );
   } else if (spec.value === "color") {
     input = (
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="size-5 shrink-0 rounded-sm ring-1 ring-border"
-          style={{
-            background: value?.kind === "color" ? value.value : "transparent",
-          }}
-        />
-        <div className="min-w-0 flex-1">
-          <TextField
-            id={id}
-            label={label}
-            value={value?.kind === "color" ? value.value : undefined}
-            mixed={mixed}
-            placeholder="#000000"
-            disabled={disabled}
-            mono
-            validate={(text) =>
-              parseColorInput(text) === undefined
-                ? "Use #rrggbb, #rrggbbaa or oklch(L C H / A)"
-                : undefined
+      <ColorField
+        id={id}
+        label={label}
+        value={value?.kind === "color" ? value.value : undefined}
+        mixed={mixed}
+        placeholder="Not set"
+        disabled={disabled}
+        onCommit={(color) => set({ kind: "color", value: color })}
+        onMixedColor={(typed) =>
+          setEach((current) => ({
+            kind: "color",
+            value:
+              current?.kind === "color"
+                ? withAlpha(typed, colorAlpha(current.value))
+                : typed.value,
+          }))
+        }
+        onMixedAlpha={(alpha) =>
+          setEach((current) => {
+            if (current?.kind !== "color") return undefined;
+            const parsed = readColor(current.value);
+            if (parsed === undefined || colorAlpha(current.value) === alpha) {
+              return undefined;
             }
-            onCommit={(text) => {
-              const color = parseColorInput(text);
-              if (color !== undefined) set({ kind: "color", value: color });
-            }}
-          />
-        </div>
-      </div>
+            return { kind: "color", value: withAlpha(parsed, alpha) };
+          })
+        }
+        tokens={
+          spec.tokens.length > 0 && !disabled
+            ? (close) => (
+                <TokenList
+                  base={base}
+                  label={label}
+                  onPick={(variable) => {
+                    close();
+                    set({ kind: "token", variableId: variable.id });
+                  }}
+                />
+              )
+            : undefined
+        }
+      />
     );
   } else if (spec.value === "bool") {
     input = (
@@ -394,24 +436,14 @@ function ShadowEditor({
             />
           ))}
           <div className="col-span-2 flex min-w-0 items-center gap-1.5">
-            <div className="min-w-0 flex-1">
-              <TextField
-                id={`${id}-${index}-color`}
-                label={`Shadow color ${index + 1}`}
-                value={shadow.color}
-                disabled={disabled}
-                mono
-                validate={(text) =>
-                  parseColorInput(text) === undefined
-                    ? "Not a color"
-                    : undefined
-                }
-                onCommit={(text) => {
-                  const color = parseColorInput(text);
-                  if (color !== undefined) update(index, { color });
-                }}
-              />
-            </div>
+            <ColorField
+              id={`${id}-${index}-color`}
+              label={`Shadow color ${index + 1}`}
+              value={shadow.color}
+              disabled={disabled}
+              className="flex-1"
+              onCommit={(color) => update(index, { color })}
+            />
             <InlineButton
               label={`Remove shadow ${index + 1}`}
               disabled={disabled}

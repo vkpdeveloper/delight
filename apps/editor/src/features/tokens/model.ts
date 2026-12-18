@@ -16,6 +16,7 @@ import type {
   VariableType,
   VariableValue,
 } from "@delight/protocol";
+import { normalizeColor } from "@/lib/color";
 import type { ArtboardSummary, TokenUsage } from "./types";
 
 export const VARIABLE_TYPES: readonly { type: VariableType; label: string }[] =
@@ -522,25 +523,17 @@ export function formatValue(index: LibraryIndex, value: VariableValue): string {
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const HEX = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-const OKLCH =
-  /^oklch\(\s*[\d.]+%?\s+[\d.]+\s+[\d.]+(?:deg)?\s*(?:\/\s*[\d.]+%?\s*)?\)$/i;
-
-/** Accepts `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` and `oklch(L C H / A)`. */
+/**
+ * Reads a color however it was typed or pasted: with or without `#` (or
+ * with one too many), short hex, `rgb()`, `hsl()`, `oklch()`, a CSS name or
+ * a whole CSS declaration. Hex comes back as `#rrggbb` or `#rrggbbaa`.
+ */
 export function parseColor(text: string): Parsed<string> {
-  const trimmed = text.trim();
-  if (HEX.test(trimmed)) {
-    const body = trimmed.slice(1).toLowerCase();
-    const full =
-      body.length <= 4 ? [...body].map((char) => char + char).join("") : body;
-    return { ok: true, value: `#${full}` };
-  }
-  if (OKLCH.test(trimmed)) {
-    return { ok: true, value: trimmed.toLowerCase() };
-  }
+  const value = normalizeColor(text);
+  if (value !== undefined) return { ok: true, value };
   return {
     ok: false,
-    error: "Use a hex color like #4f46e5 or oklch(0.55 0.2 277).",
+    error: "Use a color like #4f46e5, rgb(79 70 229) or oklch(0.55 0.2 277).",
   };
 }
 

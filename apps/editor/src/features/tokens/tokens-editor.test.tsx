@@ -113,7 +113,7 @@ describe("TokensEditor", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Color" }), {
       target: { value: "not a color" },
     });
-    expect(screen.getByText(/Use a hex color/)).toBeTruthy();
+    expect(screen.getByText(/Use a color like/)).toBeTruthy();
     expect(
       (
         screen.getByRole("button", {
