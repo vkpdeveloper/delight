@@ -8,6 +8,7 @@
 //!
 //! Each later area gets its own file here and one line below.
 
+mod issues;
 mod lifecycle;
 mod live;
 mod tools;
@@ -39,6 +40,7 @@ impl App {
     /// hub's frame ticker when called inside a Tokio runtime.
     pub fn new(config: &Config, metrics: Arc<Metrics>) -> std::io::Result<Arc<Self>> {
         let runtime = Runtime::new(RuntimeConfig::new(config.projects_dir.clone()))?;
+        issues::attach(&runtime);
         let ticker = tokio::runtime::Handle::try_current()
             .ok()
             .map(|_| runtime.hub().spawn_ticker());
