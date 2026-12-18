@@ -116,17 +116,20 @@ pub async fn run(
             // The burst has drained once every client due on this mark has
             // had its burst write answered and the queue is empty. An empty
             // queue alone isn't enough: a client still waiting on an
-            // earlier write sends its burst write late.
+            // earlier write sends its burst write late. The count is read
+            // before the queue is sampled, so the empty queue is one seen
+            // after the last burst write was answered.
             while at.elapsed() < DRAIN_LIMIT {
+                let finished = log
+                    .lock()
+                    .map(|log| log.get(&mark).copied().unwrap_or(0))
+                    .unwrap_or(0);
                 match server.get_json("/api/metrics").await {
                     Ok(metrics) => {
                         let depth = queued(&metrics).unwrap_or(0);
                         burst.max_depth = burst.max_depth.max(depth);
-                        burst.finished_writes = log
-                            .lock()
-                            .map(|log| log.get(&mark).copied().unwrap_or(0))
-                            .unwrap_or(0);
-                        if depth == 0 && burst.finished_writes >= want {
+                        burst.finished_writes = finished;
+                        if depth == 0 && finished >= want {
                             burst.drained_ms = Some(at.elapsed().as_secs_f64() * 1000.0);
                             break;
                         }
