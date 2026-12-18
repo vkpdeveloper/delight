@@ -11,9 +11,15 @@ const USAGE: &str =
 Runs the script's agents against a running Delight runtime and prints how long
 each write took to be acknowledged. The token comes from --token, then
 DELIGHT_TOKEN, then a new pairing through the runtime's own API.
+
+`delight-agent-sim trace --help` shows the load harness's commands.
 ";
 
 fn main() -> ExitCode {
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    if all.first().is_some_and(|first| first == "trace") {
+        return delight_agent_sim::trace::cli::main(&all[1..]);
+    }
     let mut script = None;
     let mut url = std::env::var("DELIGHT_URL").unwrap_or_else(|_| "http://127.0.0.1:7410".into());
     let mut token = std::env::var("DELIGHT_TOKEN").ok();
