@@ -76,7 +76,7 @@ export function PresentHint() {
   if (!presenting) return null;
   return (
     <div className="pointer-events-none absolute bottom-6 left-1/2 z-30 -translate-x-1/2">
-      <p className="flex animate-hint items-center gap-2 rounded-full bg-island/90 px-3 py-1.5 text-muted-foreground text-xs shadow-popover ring-1 ring-border backdrop-blur">
+      <p className="flex animate-hint items-center gap-2 rounded-full bg-island px-3 py-1.5 text-muted-foreground text-xs shadow-popover ring-1 ring-border">
         Press <Kbd>Esc</Kbd> to stop presenting
       </p>
     </div>

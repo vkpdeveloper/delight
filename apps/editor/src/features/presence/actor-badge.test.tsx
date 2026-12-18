@@ -91,6 +91,22 @@ describe("ActorBadge", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
+  test("the details render into <body> on the solid popover surface, placed in the window", () => {
+    // A panel that clips what overflows it, like the Layers island.
+    const { container } = render(
+      <div style={{ overflow: "hidden", width: 120 }}>
+        <ActorBadge actor={amberFalcon} />
+      </div>,
+    );
+    fireEvent.mouseEnter(badgeOf(amberFalcon.id));
+    const tip = screen.getByRole("tooltip");
+    expect(container.contains(tip)).toBe(false);
+    expect(tip.parentElement).toBe(document.body);
+    expect(tip.className).toContain("bg-popover");
+    expect(tip.style.position).toBe("fixed");
+    expect(tip.style.visibility).not.toBe("hidden");
+  });
+
   test("a person shows a name and a circle with no client mark", () => {
     render(<ActorBadge actor={mayaChen} size="full" />);
     const maya = badgeOf(mayaChen.id);

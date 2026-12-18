@@ -12,6 +12,13 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  FloatingPortal,
+  pointBox,
+  useFloatingPosition,
+} from "@/components/ui/floating";
+import { popupSurface } from "@/components/ui/motion";
+import { cn } from "@/lib/utils";
 import { DeletePageDialog } from "./DeletePageDialog";
 import {
   createPageOp,
@@ -63,7 +70,12 @@ function PageMenu({
   y: number;
   onClose: () => void;
 }) {
+  // Rendered into <body>, so the Pages island can't clip it or become the
+  // box its fixed position is measured from, and kept inside the window.
   const ref = useRef<HTMLDivElement>(null);
+  const position = useFloatingPosition(ref, true, () => pointBox(x, y), {
+    offset: 0,
+  });
   const reduced = useReducedMotion() ?? false;
 
   useEffect(() => {
@@ -103,36 +115,44 @@ function PageMenu({
   };
 
   return (
-    <motion.div
-      ref={ref}
-      aria-label="Page actions"
-      className="fixed z-50 min-w-44 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg"
-      style={{ left: x, top: y }}
-      initial={reduced ? false : { opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: seconds(durations.fast), ease: easings.standard }}
-    >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          disabled={item.disabled}
-          onKeyDown={onKeyDown}
-          onClick={() => {
-            item.run();
-            onClose();
-          }}
-          className={`flex h-[30px] w-full items-center gap-6 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
-            item.destructive ? "text-destructive" : ""
-          }`}
-        >
-          <span className="flex-1">{item.label}</span>
-          <kbd className="font-sans text-xs text-muted-foreground">
-            {item.shortcut}
-          </kbd>
-        </button>
-      ))}
-    </motion.div>
+    <FloatingPortal>
+      <motion.div
+        ref={ref}
+        aria-label="Page actions"
+        className={cn(
+          popupSurface,
+          "z-50 max-h-[calc(100dvh-16px)] min-w-44 overflow-y-auto p-1 text-sm",
+        )}
+        style={position.style}
+        initial={reduced ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: seconds(durations.fast),
+          ease: easings.standard,
+        }}
+      >
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            disabled={item.disabled}
+            onKeyDown={onKeyDown}
+            onClick={() => {
+              item.run();
+              onClose();
+            }}
+            className={`flex h-[30px] w-full items-center gap-6 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
+              item.destructive ? "text-destructive" : ""
+            }`}
+          >
+            <span className="flex-1">{item.label}</span>
+            <kbd className="font-sans text-xs text-muted-foreground">
+              {item.shortcut}
+            </kbd>
+          </button>
+        ))}
+      </motion.div>
+    </FloatingPortal>
   );
 }
 

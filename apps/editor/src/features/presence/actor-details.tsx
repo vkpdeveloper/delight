@@ -6,10 +6,18 @@ import { motion } from "motion/react";
 import {
   Fragment,
   type KeyboardEvent,
+  type RefObject,
   useCallback,
   useId,
+  useRef,
   useState,
 } from "react";
+import {
+  boxOf,
+  FloatingPortal,
+  useFloatingPosition,
+} from "@/components/ui/floating";
+import { popupSurface } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 import { actorDetailRows } from "./actor-text";
 import { durations, useReducedMotion } from "./motion";
@@ -57,42 +65,71 @@ export function useDetailsDisclosure(): DetailsDisclosure {
 export interface ActorDetailsProps {
   actor: Actor;
   id: string;
+  /** The element the details describe; the card sits under it, or over it near the window's bottom. */
+  anchor: RefObject<HTMLElement | null>;
   className?: string;
-  style?: { top?: number; left?: number };
 }
 
-/** A small tooltip card with the actor's client, model and reasoning effort. */
+/**
+ * A small tooltip card with the actor's client, model and reasoning effort.
+ * It renders into <body> on a solid popover surface, so no panel clips it
+ * and no row paints over it, and it stays inside the window: under its
+ * anchor when there is room, over it otherwise, slid along so both edges
+ * show. Long values wrap rather than run off the card.
+ */
 export function ActorDetails({
   actor,
   id,
+  anchor,
   className,
-  style,
 }: ActorDetailsProps) {
   const reduced = useReducedMotion();
   const rows = actorDetailRows(actor);
+  const card = useRef<HTMLDivElement>(null);
+  const position = useFloatingPosition(card, true, boxOf(anchor), {
+    side: "bottom",
+    align: "start",
+    offset: 4,
+  });
   return (
-    <motion.div
-      animate={{ opacity: 1, y: 0 }}
-      className={cn(
-        "pointer-events-none absolute z-50 w-max max-w-72 rounded-lg border border-border bg-popover p-2 text-left text-popover-foreground text-xs shadow-md",
-        className,
-      )}
-      data-actor-id={actor.id}
-      id={id}
-      initial={reduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }}
-      role="tooltip"
-      style={style}
-      transition={{ duration: reduced ? 0 : durations.fast / 1000 }}
-    >
-      <p className="font-medium">{actor.displayName}</p>
-      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        {rows.map((row) => (
-          <Fragment key={row.term}>
-            <dt className="text-muted-foreground">{row.term}</dt>
-            <dd className="font-mono">{row.value}</dd>
-          </Fragment>
-        ))}
-      </dl>
-    </motion.div>
+    <FloatingPortal>
+      <motion.div
+        animate={{ opacity: 1, y: 0 }}
+        className={cn(
+          popupSurface,
+          "pointer-events-none z-50 w-max max-w-[min(20rem,calc(100vw-16px))] p-2 text-left text-xs",
+          className,
+        )}
+        data-actor-details=""
+        data-actor-id={actor.id}
+        data-side={position.side}
+        id={id}
+        initial={
+          reduced
+            ? { opacity: 1, y: 0 }
+            : { opacity: 0, y: position.side === "top" ? -4 : 4 }
+        }
+        ref={card}
+        role="tooltip"
+        style={position.style}
+        transition={{ duration: reduced ? 0 : durations.fast / 1000 }}
+      >
+        <p className="font-medium [overflow-wrap:anywhere]">
+          {actor.displayName}
+        </p>
+        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+          {rows.map((row) => (
+            <Fragment key={row.term}>
+              <dt className="whitespace-nowrap text-muted-foreground">
+                {row.term}
+              </dt>
+              <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">
+                {row.value}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      </motion.div>
+    </FloatingPortal>
   );
 }

@@ -3,6 +3,13 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { type KeyboardEvent, useEffect, useRef } from "react";
+import {
+  FloatingPortal,
+  pointBox,
+  useFloatingPosition,
+} from "@/components/ui/floating";
+import { popupSurface } from "@/components/ui/motion";
+import { cn } from "@/lib/utils";
 import { durations, easings, seconds } from "./motion";
 
 export interface LayerMenuItem {
@@ -16,14 +23,23 @@ export interface LayerMenuItem {
 
 export interface LayerMenuProps {
   items: readonly LayerMenuItem[];
-  /** Top-left corner in viewport coordinates. */
+  /**
+   * Where it opens, in window coordinates: its top-left corner, unless the
+   * window has no room there, when it flips up or slides left to fit.
+   */
   x: number;
   y: number;
   onClose: () => void;
 }
 
 export function LayerMenu({ items, x, y, onClose }: LayerMenuProps) {
+  // Rendered into <body>: the Layers island clips what overflows it, and
+  // its will-change transform would make it, not the window, the box a
+  // fixed menu is placed in.
   const ref = useRef<HTMLDivElement>(null);
+  const position = useFloatingPosition(ref, true, () => pointBox(x, y), {
+    offset: 0,
+  });
   const reduced = useReducedMotion() ?? false;
 
   useEffect(() => {
@@ -69,37 +85,45 @@ export function LayerMenu({ items, x, y, onClose }: LayerMenuProps) {
   };
 
   return (
-    <motion.div
-      ref={ref}
-      aria-label="Layer actions"
-      className="fixed z-50 min-w-48 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-lg"
-      style={{ left: x, top: y }}
-      initial={reduced ? false : { opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: seconds(durations.fast), ease: easings.standard }}
-    >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          disabled={item.disabled}
-          onKeyDown={moveFocus}
-          onClick={() => {
-            item.run();
-            onClose();
-          }}
-          className={`flex h-[30px] w-full items-center gap-6 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
-            item.destructive ? "text-destructive" : ""
-          }`}
-        >
-          <span className="flex-1">{item.label}</span>
-          {item.shortcut ? (
-            <kbd className="font-sans text-xs text-muted-foreground">
-              {item.shortcut}
-            </kbd>
-          ) : null}
-        </button>
-      ))}
-    </motion.div>
+    <FloatingPortal>
+      <motion.div
+        ref={ref}
+        aria-label="Layer actions"
+        className={cn(
+          popupSurface,
+          "z-50 max-h-[calc(100dvh-16px)] min-w-48 overflow-y-auto p-1 text-sm",
+        )}
+        style={position.style}
+        initial={reduced ? false : { opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: seconds(durations.fast),
+          ease: easings.standard,
+        }}
+      >
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            disabled={item.disabled}
+            onKeyDown={moveFocus}
+            onClick={() => {
+              item.run();
+              onClose();
+            }}
+            className={`flex h-[30px] w-full items-center gap-6 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
+              item.destructive ? "text-destructive" : ""
+            }`}
+          >
+            <span className="flex-1">{item.label}</span>
+            {item.shortcut ? (
+              <kbd className="font-sans text-xs text-muted-foreground">
+                {item.shortcut}
+              </kbd>
+            ) : null}
+          </button>
+        ))}
+      </motion.div>
+    </FloatingPortal>
   );
 }
