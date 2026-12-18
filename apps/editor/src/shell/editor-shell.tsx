@@ -16,6 +16,7 @@ import {
 import type { CanvasInsets, CanvasSlotProps } from "@/shell/canvas-contract";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { EditorState } from "@/shell/editor-store";
+import { useKeepInView } from "@/shell/keep-in-view";
 import { type ShellLayout, useShellLayout } from "@/shell/layout";
 import { LeftIsland } from "@/shell/left-island";
 import {
@@ -158,6 +159,7 @@ export function EditorShell({ slots }: EditorShellProps) {
 function ShellFrame() {
   const layout = useShellLayout();
   const insets = useCanvasInsets(layout);
+  useKeepInView(insets);
   const { height } = useWindowSize();
   const snap = useEditorState((s) => s.sheetSnap);
   const phone = layout === "phone";

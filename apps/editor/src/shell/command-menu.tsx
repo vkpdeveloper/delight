@@ -6,7 +6,11 @@ import { Icon } from "@/components/ui/icon";
 import { Kbd } from "@/components/ui/kbd";
 import type { ShellData } from "@/data/model";
 import { walkLayers } from "@/data/stand-in";
-import { availableCommands, type Command } from "@/shell/commands";
+import {
+  agentCommands,
+  availableCommands,
+  type Command,
+} from "@/shell/commands";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { EditorState } from "@/shell/editor-store";
 import { formatShortcut } from "@/shell/shortcuts";
@@ -135,9 +139,14 @@ function CommandMenuContent() {
   // What applies is read once when the menu opens.
   const [state] = useState(() => store.get());
 
+  // Agents come and go, so their Follow commands are read at open too.
+  const [all] = useState(() => [
+    ...commands,
+    ...agentCommands(actions, data),
+  ]);
   const groups = useMemo(
-    () => commandMenuGroups(query, commands, state, data, actions.focusNode),
-    [query, commands, state, data, actions],
+    () => commandMenuGroups(query, all, state, data, actions.focusNode),
+    [query, all, state, data, actions],
   );
 
   const run = (entry: MenuEntry) => {
