@@ -5,7 +5,7 @@
 
 import type { CanvasNode, StyleValue } from "@delight/canvas";
 import type { Artboard, Library, Node, PropValue } from "@delight/protocol";
-import { propKeyBreakpoint } from "@delight/protocol";
+import { DEFAULT_SLOT, propKeyBreakpoint } from "@delight/protocol";
 import {
   effectiveModes,
   lengthCss,
@@ -17,6 +17,12 @@ import {
   TYPOGRAPHY_PARTS,
 } from "@/features/preview/tokens";
 import type { ModeChoice } from "@/features/preview/types";
+import {
+  HOST_STYLE_KEYS,
+  instanceClassName,
+  instanceDefinition,
+  instanceIsInline,
+} from "./instance-drawing";
 
 type Style = Record<string, StyleValue>;
 
@@ -30,6 +36,8 @@ export interface StyleContext {
   modes: ModeChoice;
   parent?: ParentLayout;
   hasAbsoluteChild: boolean;
+  /** The parent is a linked instance, so this node fills one of its slots. */
+  inInstance?: boolean;
 }
 
 const SAFE_TAGS = new Set([
@@ -345,6 +353,31 @@ export function nodeStyle(node: Node, ctx: StyleContext): Style {
   return style;
 }
 
+/**
+ * Inline styles for a linked instance's own element: only its place in the
+ * layout, since the component's rendering inside it carries every other
+ * style. It lays its one child, the component's root, out as a column, and
+ * sits in a line of text when that root does.
+ */
+export function instanceStyle(node: Node, ctx: StyleContext): Style {
+  const full = nodeStyle(node, ctx);
+  const style: Style = {};
+  for (const key of HOST_STYLE_KEYS) {
+    const value = full[key];
+    if (value !== undefined) style[key] = value;
+  }
+  const definition = instanceDefinition(ctx.library, node);
+  const inline = definition
+    ? instanceIsInline(
+        definition,
+        instanceClassName(definition, node, ctx.library, ctx.hasAbsoluteChild),
+      )
+    : false;
+  style.display = inline ? "inline-flex" : "flex";
+  style.flexDirection = "column";
+  return style;
+}
+
 /** One field of a type style: a literal or another token. */
 function typographyPartCss(
   value: PropValue,
@@ -405,9 +438,13 @@ export function toCanvasNode(
           : "element",
     name: node.name,
     parentId,
-    tag: nodeTag(node),
-    style: nodeStyle(node, ctx),
+    tag: node.kind === "instance" ? "div" : nodeTag(node),
+    style:
+      node.kind === "instance"
+        ? instanceStyle(node, ctx)
+        : nodeStyle(node, ctx),
   };
+  if (ctx.inInstance) record.slot = node.slot ?? DEFAULT_SLOT;
   const text = textOf(node);
   if (text !== undefined) record.text = text;
   const attrs = nodeAttrs(node);

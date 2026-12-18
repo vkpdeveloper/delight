@@ -1,5 +1,5 @@
 import { normalizeWheelDelta, wheelZoomFactor } from "./camera";
-import { isEditableTarget } from "./dom";
+import { isEditableTarget, originalTarget } from "./dom";
 import type { AlignEdge, CanvasEngine } from "./engine";
 import {
   expandRect,
@@ -197,8 +197,11 @@ export class Interactions {
     });
     // In Preview, links don't navigate and forms don't submit.
     const stopLinks = (e: Event) => {
-      const target = e.target as Element | null;
-      if (target?.closest?.("a[href]")) e.preventDefault();
+      // The path reaches into instance drawings, where `target` can't.
+      const link = e
+        .composedPath()
+        .some((item) => item instanceof Element && item.matches("a[href]"));
+      if (link) e.preventDefault();
     };
     const stopSubmit = (e: Event) => e.preventDefault();
     world.addEventListener("click", stopLinks, true);
@@ -362,7 +365,7 @@ export class Interactions {
     if (preview || e.button !== 0) return;
 
     // Edit mode, primary button.
-    if (!isEditableTarget(e.target)) {
+    if (!isEditableTarget(originalTarget(e))) {
       e.preventDefault();
       root.focus({ preventScroll: true });
     }
@@ -718,8 +721,9 @@ export class Interactions {
 
   /** In Preview, let a scrollable element inside an artboard take the wheel. */
   private contentCanScroll(e: WheelEvent): boolean {
-    let el = e.target instanceof Element ? e.target : null;
-    while (el && el !== this.world) {
+    // The path reaches into instance drawings, where `target` can't.
+    for (const el of e.composedPath()) {
+      if (el === this.world) break;
       if (el instanceof HTMLElement) {
         const style = getComputedStyle(el);
         const y =
@@ -744,7 +748,6 @@ export class Interactions {
         }
         if (el.dataset.artboardId) return false;
       }
-      el = el.parentElement;
     }
     return false;
   }
@@ -754,7 +757,7 @@ export class Interactions {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (fromHostUi(e)) return;
     if (e.key === "Control") this.ctrlHeld = true;
-    if (isEditableTarget(e.target)) return;
+    if (isEditableTarget(originalTarget(e))) return;
     const engine = this.engine;
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key;

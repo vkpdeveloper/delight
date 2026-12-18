@@ -38,8 +38,9 @@ export interface Insets {
  * - `artboard`: a bounded design placed on the page. Has a page-space `frame`.
  * - `element`: an HTML element inside an artboard (div, button, img, ...).
  * - `text`: an element whose content is plain text.
- * - `instance`: a linked component instance; rendered by the host's
- *   `renderInstance` when given, otherwise as a plain element.
+ * - `instance`: a linked component instance; drawn by the host's
+ *   `renderInstance` in the instance's own shadow root when given, otherwise
+ *   as a plain element.
  */
 export type NodeKind = "artboard" | "element" | "text" | "instance";
 
@@ -71,6 +72,11 @@ export interface CanvasNode {
   componentId?: string;
   /** Declared component properties, for `instance` nodes. */
   props?: Readonly<Record<string, unknown>>;
+  /**
+   * For a child of an `instance` node: the slot it fills in the instance's
+   * drawing, matched by `<slot name>` in what `renderInstance` returns.
+   */
+  slot?: string;
 }
 
 export interface CanvasPageSnapshot {

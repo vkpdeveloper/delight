@@ -237,6 +237,8 @@ export class CanvasEngine {
 
   private previews = new PreviewCache();
   private captureQueue = new Set<NodeId>();
+  /** Artboards whose picture predates a `refreshDrawing`. */
+  private staleDrawings = new Set<NodeId>();
   private capture: {
     id: NodeId;
     version: number;
@@ -519,6 +521,7 @@ export class CanvasEngine {
     for (const cleanup of this.cleanups) cleanup();
     this.cleanups = [];
     this.previews.clear();
+    this.staleDrawings.clear();
   }
 
   get root(): HTMLElement | null {
@@ -1451,6 +1454,36 @@ export class CanvasEngine {
     this.requestFrame();
   }
 
+  /**
+   * Tell the canvas that nodes draw differently though their records did
+   * not change, as when an instance's drawing or the stylesheet behind it
+   * changes. Give the nodes that changed, or nothing for every artboard. It
+   * measures again and retakes those artboards' pictures: mounted ones now,
+   * the others when they next mount. A picture counts as out of date until
+   * one taken after this call replaces it.
+   */
+  refreshDrawing(nodes?: Iterable<NodeId>): void {
+    const artboards = new Set<NodeId>();
+    if (nodes) {
+      for (const id of nodes) {
+        const artboardId = this.store.artboardOf(id);
+        if (artboardId) artboards.add(artboardId);
+      }
+    } else {
+      for (const id of this.previews.ids()) artboards.add(id);
+      for (const id of this.readyAt.keys()) artboards.add(id);
+    }
+    for (const id of artboards) {
+      this.staleDrawings.add(id);
+      // A picture already being taken may predate the change.
+      if (this.capture?.id === id) this.capture = null;
+      if (this.readyAt.has(id)) this.captureQueue.add(id);
+    }
+    if (artboards.size === 0) return;
+    this.overviewDirty = true;
+    this.invalidateLayout();
+  }
+
   /** The topmost artboard under a viewport point. */
   artboardAt(point: Point): NodeId | null {
     const page = this.screenToPage(point);
@@ -1766,7 +1799,11 @@ export class CanvasEngine {
       this.chromeDirty = true;
       this.layoutVersion++;
       const preview = this.previews.peek(id);
-      if (!preview || preview.version !== this.store.artboardVersion(id))
+      if (
+        this.staleDrawings.has(id) ||
+        !preview ||
+        preview.version !== this.store.artboardVersion(id)
+      )
         this.captureQueue.add(id);
       fading = true;
     }
@@ -1864,6 +1901,7 @@ export class CanvasEngine {
       });
       if (entry) {
         this.previews.set(capture.id, entry);
+        this.staleDrawings.delete(capture.id);
         this.overviewDirty = true;
       }
     }
