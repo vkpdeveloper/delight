@@ -6,6 +6,7 @@ use delight_protocol::{
     ExceptionId, Node, NodeId, OperationId, Page, PageId, Policy, PolicyException, Project,
     Variable, VariableCollection, VariableId, WriteResult,
 };
+use std::collections::BTreeSet;
 
 /// The stored answer to a committed write, kept under its operation ID so a
 /// retry returns the original result instead of applying the batch again.
@@ -84,6 +85,11 @@ pub struct Commit {
     /// Where the writer worked: the first created or changed node. The sync
     /// hub sends it in the writer's presence and in each patch.
     pub cursor: Option<CursorTarget>,
+    /// Artboards whose own record changed in this write: created, renamed,
+    /// resized, given new modes or moved. An artboard that only took a new
+    /// revision because its layers changed is not listed, so checks can
+    /// look at just the changed layers instead of the whole artboard.
+    pub reshaped_artboards: BTreeSet<ArtboardId>,
 }
 
 impl Commit {

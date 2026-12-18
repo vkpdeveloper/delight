@@ -1,6 +1,6 @@
 //! What a commit asks to be checked again.
 
-use delight_engine::DocumentRead;
+use delight_engine::{Commit, DocumentRead};
 use delight_protocol::sync::Change;
 use delight_protocol::{ArtboardId, ComponentId, ExceptionId, NodeId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -91,6 +91,30 @@ impl RecheckScope {
     /// Removals and exception changes set [`RecheckScope::refresh`]. A
     /// change with nothing to check gives an empty scope.
     pub fn from_changes(view: &dyn DocumentRead, changes: &[Change]) -> Self {
+        Self::scoped(view, changes, |_| true)
+    }
+
+    /// What a stored commit asks to be checked again: as
+    /// [`RecheckScope::from_changes`], except that an artboard which only
+    /// took a new revision because some of its layers changed is checked at
+    /// those layers, not whole. Only an artboard whose own record changed
+    /// (see [`Commit::reshaped_artboards`]) is checked whole, so an edit to
+    /// one layer costs the same on a 5,000-layer artboard as on a small one.
+    pub fn from_commit(view: &dyn DocumentRead, commit: &Commit) -> Self {
+        Self::scoped(view, &commit.changes, |id| {
+            commit.reshaped_artboards.contains(id)
+        })
+    }
+
+    /// `whole` says whether an upserted artboard is checked whole; when it
+    /// isn't, the artboard is still listed (with no layers of its own), so
+    /// other checkers' findings on it go stale and its layers' changes are
+    /// checked.
+    fn scoped(
+        view: &dyn DocumentRead,
+        changes: &[Change],
+        whole: impl Fn(&ArtboardId) -> bool,
+    ) -> Self {
         let mut scope = Self::default();
         let mut whole_library = false;
         for change in changes {
@@ -99,7 +123,12 @@ impl RecheckScope {
                     scope.add_node(changed.node.artboard_id.clone(), changed.node.id.clone());
                 }
                 Change::ArtboardUpserted(changed) => {
-                    scope.add(changed.artboard.id.clone(), None);
+                    let id = changed.artboard.id.clone();
+                    if whole(&id) {
+                        scope.add(id, None);
+                    } else {
+                        scope.add(id, Some(BTreeSet::new()));
+                    }
                 }
                 Change::ComponentUpserted(changed) => {
                     let id = changed.component.id.clone();

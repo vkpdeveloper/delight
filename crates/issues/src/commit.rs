@@ -49,6 +49,7 @@ pub fn issue_commit(view: &dyn DocumentRead, reporter: &ActorId, changes: Vec<Ch
             result,
         },
         cursor: None,
+        reshaped_artboards: Default::default(),
     }
 }
 

@@ -12,7 +12,7 @@ use delight_mcp::{Availability, LintRun, LintScope};
 use delight_protocol::sync::Change;
 use delight_protocol::{Actor, ArtboardId, CheckStatus, ProtocolError};
 use delight_sync::{Commit as SyncCommit, CommitChange, Hub};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Work that finishes off the write thread: the first step runs on its own
@@ -110,14 +110,28 @@ pub(crate) fn follow_up(
 /// Stores one checks commit and hands it to the hub. A failure is logged:
 /// the write it follows is already saved, and the next commit rechecks.
 fn store_and_publish(writer: &ProjectWriter<StoreDoc>, hub: &Hub, actor: &Actor, commit: &Commit) {
-    // Removals carry only an ID; route each to the artboard it was on.
-    let artboards: BTreeMap<String, ArtboardId> = writer.read(|doc| {
-        doc.store(|store| store.issues(None))
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|issue| Some((issue.id.0, issue.artboard_id?)))
-            .collect()
-    });
+    // Removals carry only an ID; route each to the artboard it was on. The
+    // whole list is read only when something is removed.
+    let removed: BTreeSet<&str> = commit
+        .changes
+        .iter()
+        .filter_map(|change| match change {
+            Change::IssueRemoved(removed) => Some(removed.id.as_str()),
+            _ => None,
+        })
+        .collect();
+    let artboards: BTreeMap<String, ArtboardId> = if removed.is_empty() {
+        BTreeMap::new()
+    } else {
+        writer.read(|doc| {
+            doc.store(|store| store.issues(None))
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|issue| removed.contains(issue.id.0.as_str()))
+                .filter_map(|issue| Some((issue.id.0, issue.artboard_id?)))
+                .collect()
+        })
+    };
     if let Err(error) = writer.with_store_mut(|doc| doc.commit(commit)) {
         tracing::warn!(%error, "could not store the checks' results");
         return;

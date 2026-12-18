@@ -14,6 +14,7 @@ use delight_protocol::{
 };
 use rusqlite::{OptionalExtension, Params};
 use serde::de::DeserializeOwned;
+use std::collections::BTreeMap;
 
 /// The deepest subtree read allowed in one call.
 pub const MAX_SUBTREE_DEPTH: u32 = 64;
@@ -396,6 +397,29 @@ impl Store {
             )?
             .query_row([id.as_str()], |row| row.get(0))?;
         Ok(from_sql_int(count))
+    }
+
+    /// How many linked instances each component has, counting every node
+    /// whose `instance.componentId` names it. Starts from the reference
+    /// index, so it reads only the instance layers, not every layer.
+    pub fn instance_counts(&self) -> Result<BTreeMap<ComponentId, u64>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT r.target_id, count(*) FROM refs r
+             JOIN nodes n ON n.id = r.owner_id
+             WHERE r.owner_kind = 'node'
+               AND r.target_id >= 'cmp_' AND r.target_id < 'cmp`'
+               AND json_extract(n.body, '$.instance.componentId') = r.target_id
+             GROUP BY r.target_id",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, count)| (ComponentId(id), from_sql_int(count)))
+            .collect())
     }
 
     /// Every font asset and whether its content is embedded.
