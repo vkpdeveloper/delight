@@ -26,6 +26,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { LiveAttributionOverlay } from "@/features/attribution/live";
 import {
   ArtboardActivityLayer,
   type Box,
@@ -414,6 +415,12 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
               selfActorId={session.selfActorId}
               reducedMotion={props.agentMotion ? undefined : true}
               onActivateActor={(actorId) => followFromCanvas(actorId)}
+            />
+            <LiveAttributionOverlay
+              pageId={props.pageId}
+              resolveNodeBox={resolveNodeBox}
+              transform={transform}
+              reducedMotion={props.agentMotion ? undefined : true}
             />
           </div>
         ) : null}
