@@ -1,12 +1,17 @@
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
 import { Kbd } from "@/components/ui/kbd";
-import { popupMotion, popupSurface } from "@/components/ui/motion";
+import { tipMotion, tipSurface } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
+/**
+ * The first tooltip waits 400ms; once one is showing, moving to the next
+ * control shows its tooltip at once, so running along the dock reads as
+ * one continuous label.
+ */
 export function TooltipProvider({ children }: { children: ReactNode }) {
   return (
-    <BaseTooltip.Provider delay={500} closeDelay={0}>
+    <BaseTooltip.Provider delay={400} closeDelay={0} timeout={600}>
       {children}
     </BaseTooltip.Provider>
   );
@@ -33,16 +38,20 @@ export function Tip({
     <BaseTooltip.Root disabled={disabled}>
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
-        <BaseTooltip.Positioner side={side} sideOffset={6} className="z-50">
+        <BaseTooltip.Positioner side={side} sideOffset={8} className="z-50">
           <BaseTooltip.Popup
             className={cn(
-              popupSurface,
-              popupMotion,
-              "flex items-center gap-2 rounded-md px-2 py-1 text-xs",
+              tipSurface,
+              tipMotion,
+              "flex min-h-6.5 max-w-xs items-center gap-1.5 px-2 py-1 font-medium text-xs",
             )}
           >
             {label}
-            {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+            {shortcut ? (
+              <Kbd className="bg-tip-key text-tip-muted ring-0 inset-shadow-none dark:bg-tip-key">
+                {shortcut}
+              </Kbd>
+            ) : null}
           </BaseTooltip.Popup>
         </BaseTooltip.Positioner>
       </BaseTooltip.Portal>

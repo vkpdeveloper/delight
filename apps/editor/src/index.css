@@ -81,12 +81,30 @@
   --agent-6: #a21caf;
   --agent-foreground: #ffffff;
 
-  /* elevation, doubled in dark where the hairline does most of the work */
+  /* Elevation: a tight contact shadow under a soft ambient one, so a
+     surface reads as resting on the canvas rather than glued to it.
+     Doubled in dark, where the hairline and a faint top highlight do most
+     of the work. */
   --elevation-island:
-    0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06);
+    0 1px 1px rgb(28 27 25 / 0.03), 0 2px 6px rgb(28 27 25 / 0.04),
+    0 10px 28px rgb(28 27 25 / 0.06);
   --elevation-popover:
-    0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12);
+    0 1px 2px rgb(28 27 25 / 0.05), 0 4px 12px rgb(28 27 25 / 0.07),
+    0 18px 44px rgb(28 27 25 / 0.12);
   --elevation-raised: 0 1px 2px rgb(28 27 25 / 0.08);
+  --elevation-dialog:
+    0 2px 4px rgb(28 27 25 / 0.04), 0 12px 24px rgb(28 27 25 / 0.08),
+    0 32px 72px rgb(28 27 25 / 0.16);
+
+  /* Tooltips are the one inverted surface: a dark chip on the light
+     chrome, a lifted grey chip on the dark one. */
+  --tip: #1c1b19;
+  --tip-foreground: #ffffff;
+  --tip-muted: rgb(255 255 255 / 0.62);
+  --tip-key: rgb(255 255 255 / 0.14);
+
+  /* What dims the editor behind a dialog. */
+  --scrim: rgb(28 27 25 / 0.18);
 
   --radius: 6px;
 
@@ -133,10 +151,24 @@
   --agent-6: #e879f9;
   --agent-foreground: #161615;
 
-  --elevation-island: 0 1px 2px rgb(0 0 0 / 0.16), 0 4px 16px rgb(0 0 0 / 0.24);
+  --elevation-island:
+    inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(0 0 0 / 0.2),
+    0 10px 28px rgb(0 0 0 / 0.32);
   --elevation-popover:
-    0 2px 4px rgb(0 0 0 / 0.24), 0 12px 32px rgb(0 0 0 / 0.48);
-  --elevation-raised: 0 1px 2px rgb(0 0 0 / 0.32);
+    inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 4px rgb(0 0 0 / 0.24),
+    0 18px 44px rgb(0 0 0 / 0.5);
+  --elevation-raised:
+    inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.32);
+  --elevation-dialog:
+    inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 24px rgb(0 0 0 / 0.32),
+    0 32px 72px rgb(0 0 0 / 0.56);
+
+  --tip: #3a3934;
+  --tip-foreground: #f6f5f2;
+  --tip-muted: rgb(246 245 242 / 0.78);
+  --tip-key: rgb(255 255 255 / 0.12);
+
+  --scrim: rgb(0 0 0 / 0.5);
 
   --checker-light: #4a4945;
   --checker-dark: #2e2d2a;
@@ -180,6 +212,11 @@
   --color-agent-5: var(--agent-5);
   --color-agent-6: var(--agent-6);
   --color-agent-foreground: var(--agent-foreground);
+  --color-tip: var(--tip);
+  --color-tip-foreground: var(--tip-foreground);
+  --color-tip-muted: var(--tip-muted);
+  --color-tip-key: var(--tip-key);
+  --color-scrim: var(--scrim);
 
   --radius-sm: 4px;
   --radius-md: var(--radius);
@@ -211,8 +248,18 @@
   --shadow-island: var(--elevation-island);
   --shadow-popover: var(--elevation-popover);
   --shadow-raised: var(--elevation-raised);
+  --shadow-dialog: var(--elevation-dialog);
+  /* The bottom edge of a keycap, so a shortcut reads as a key. */
+  --inset-shadow-key: inset 0 -1px 0 var(--border);
+  /* The faint top highlight on the brand gradient. */
+  --inset-shadow-brand:
+    inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.12);
 
   --ease-delight: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* For something arriving that the person should notice: a dialog, a
+     sheet, a panel coming back. Same curve as motion/tokens.ts. */
+  --ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
@@ -228,6 +275,9 @@
   --animate-agent-outline: agent-outline 1400ms ease-out both;
   --animate-agent-content: agent-content 200ms ease-out both;
   --animate-hint: hint 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  --animate-fade-in: agent-content 160ms ease-out both;
+  --animate-rise-in: rise-in 320ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards;
 
   @keyframes agent-in {
     from {
@@ -281,6 +331,28 @@
     }
   }
 
+  /* A soft band of light that sweeps across a loading placeholder. */
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+
+  /* Something arriving in its place: a fade and a short rise. */
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
   @keyframes hint {
     0% {
       opacity: 0;
@@ -296,6 +368,22 @@
       translate: 0 0;
     }
   }
+}
+
+/*
+ * A loading placeholder: the muted fill with a soft band of light that
+ * sweeps across it. With reduced motion the band holds still.
+ */
+@utility bg-skeleton {
+  background-color: var(--muted);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--island) 70%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
 }
 
 /* The checkerboard drawn under swatches and the alpha slider. */
@@ -376,6 +464,8 @@
     --animate-agent-outline: none;
     --animate-agent-content: none;
     --animate-hint: none;
+    --animate-shimmer: none;
+    --animate-rise-in: none;
   }
 
   *,
@@ -398,6 +488,8 @@ html[data-agent-motion="off"] {
 
 html[data-motion="reduced"] {
   --animate-hint: none;
+  --animate-shimmer: none;
+  --animate-rise-in: none;
 }
 
 html[data-motion="reduced"] *,
@@ -470,20 +562,29 @@ html[data-agent-motion="off"] [data-agent-overlay] {
   transition: none;
 }
 
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    translate: 0 6px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
+/*
+ * The editor theme cross-fades when the browser supports it, and so does
+ * going between the projects home and a project: both are pages on the
+ * same server, so the browser can blend one into the next instead of
+ * flashing white.
+ */
+@view-transition {
+  navigation: auto;
 }
 
-/* The editor theme cross-fades when the browser supports it. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 200ms;
   animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+html[data-motion="reduced"]::view-transition-old(root),
+html[data-motion="reduced"]::view-transition-new(root) {
+  animation: none;
 }

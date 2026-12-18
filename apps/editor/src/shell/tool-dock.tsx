@@ -12,6 +12,7 @@ import {
   Square,
   Type,
 } from "lucide-react";
+import { motion } from "motion/react";
 import { Fragment } from "react";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { springTransition } from "@/motion";
 import type { EditorTool } from "@/shell/canvas-contract";
 import { SHORTCUTS, TOOLS } from "@/shell/commands";
 import { useEditor, useEditorState } from "@/shell/context";
@@ -39,8 +41,24 @@ const TOOL_ICON: Record<EditorTool, LucideIcon> = {
   line: Minus,
 };
 
+/*
+ * A 36px round tool. The active tool sits on a solid iris disc that glides
+ * from the last tool to the new one; tools press in while held.
+ */
 const toolClass =
-  "flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-disabled:opacity-40 data-pressed:bg-iris-soft data-pressed:text-iris";
+  "relative isolate flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none transition-[color,background-color,scale] duration-120 ease-delight not-data-pressed:hover:bg-accent not-data-pressed:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-92 data-disabled:opacity-40 data-pressed:text-primary-foreground";
+
+/** The active tool's disc, shared by every tool so it can glide between them. */
+function ActiveDisc() {
+  return (
+    <motion.span
+      aria-hidden="true"
+      layoutId="dock-active-tool"
+      transition={springTransition("layout")}
+      className="absolute inset-0 -z-10 rounded-full bg-iris shadow-raised"
+    />
+  );
+}
 
 /**
  * The tool dock: a pill at the bottom centre with select and pan, a
@@ -63,7 +81,7 @@ export function ToolDock({
   return (
     <div
       className={cn(
-        "flex h-10 items-center gap-0.5 rounded-full bg-island p-1 shadow-island ring-1 ring-border",
+        "flex h-11 items-center gap-0.5 rounded-full bg-island p-1 shadow-island ring-1 ring-border",
         className,
       )}
     >
@@ -81,7 +99,7 @@ export function ToolDock({
           ({ tool: id, label, shortcut }, index) => (
             <Fragment key={id}>
               {index === 2 ? (
-                <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
+                <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
               ) : null}
               <Tip label={label} shortcut={formatShortcut(shortcut)} side="top">
                 <Toggle
@@ -90,6 +108,7 @@ export function ToolDock({
                   disabled={preview && id !== "select" && id !== "pan"}
                   className={toolClass}
                 >
+                  {tool === id ? <ActiveDisc /> : null}
                   <Icon icon={TOOL_ICON[id]} />
                 </Toggle>
               </Tip>
@@ -97,7 +116,7 @@ export function ToolDock({
           ),
         )}
       </ToggleGroup>
-      <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
+      <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
       <ZoomMenu />
     </div>
   );
@@ -114,10 +133,13 @@ function ZoomMenu() {
       <Tip label="Zoom" side="top">
         <MenuTrigger
           aria-label={`Zoom, ${percent}`}
-          className="flex h-8 min-w-16 items-center justify-center gap-0.5 rounded-full px-2 text-sm text-muted-foreground tabular-nums outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent data-popup-open:text-foreground"
+          className="group/zoom flex h-9 min-w-16 items-center justify-center gap-0.5 rounded-full px-2.5 font-medium text-sm text-muted-foreground tabular-nums outline-none transition-[color,background-color,scale] duration-120 ease-delight hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 data-popup-open:bg-accent data-popup-open:text-foreground"
         >
           {percent}
-          <Icon icon={ChevronDown} className="size-3.5" />
+          <Icon
+            icon={ChevronDown}
+            className="size-3.5 transition-transform duration-150 ease-delight group-data-popup-open/zoom:rotate-180"
+          />
         </MenuTrigger>
       </Tip>
       <MenuContent side="top" align="end">

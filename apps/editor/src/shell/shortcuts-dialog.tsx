@@ -67,13 +67,13 @@ export function ShortcutsDialog() {
   return (
     <Dialog open={open} onOpenChange={(next) => actions.setShortcutsOpen(next)}>
       <DialogContent className="w-[min(680px,calc(100vw-24px))]">
-        <div className="flex h-11 shrink-0 items-center border-b px-4">
+        <div className="flex h-13 shrink-0 items-center border-b px-5">
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <Kbd className="ml-auto">Esc</Kbd>
         </div>
         <section
           aria-label="All shortcuts"
-          className="scrollbar-quiet grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-2"
+          className="scrollbar-quiet grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-2"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls and has no controls of its own, so it takes focus for keyboard scrolling (WCAG 2.1.1).
           tabIndex={0}
         >

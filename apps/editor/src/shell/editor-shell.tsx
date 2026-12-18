@@ -64,8 +64,8 @@ function OnceOpened({
 
 /** Gap between the window edge and floating chrome. */
 const EDGE = 8;
-/** Room the dock takes at the bottom: 40px pill, 12px above the edge. */
-const DOCK_ROOM = 64;
+/** Room the dock takes at the bottom: 44px pill, 12px above the edge. */
+const DOCK_ROOM = 68;
 /** Room the narrow layouts' top bar takes. */
 const BAR_ROOM = 56;
 

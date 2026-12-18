@@ -113,7 +113,7 @@ export function RestoreDialog({
           className="flex flex-col gap-3 overflow-y-auto p-4"
           data-restore-dialog=""
         >
-          <DialogTitle className="text-base">Restore {name}?</DialogTitle>
+          <DialogTitle>Restore {name}?</DialogTitle>
           <DialogDescription>
             Today's design is saved as an automatic version first, so you can
             come back to it.
@@ -295,9 +295,7 @@ export function RecoverDialog({
           className="flex flex-col gap-3 overflow-y-auto p-4"
           data-recover-dialog=""
         >
-          <DialogTitle className="text-base">
-            Bring back an artboard from {name}
-          </DialogTitle>
+          <DialogTitle>Bring back an artboard from {name}</DialogTitle>
           <DialogDescription>
             A copy goes on the page you pick. Today's artboards stay as they
             are.

@@ -106,6 +106,8 @@ export interface LabelHit {
 
 export const LABEL_FONT_SIZE = 12;
 const HANDLE = 8;
+/** The corner of a resize handle. */
+const HANDLE_RADIUS = 2;
 
 const fitCache = new Map<string, string>();
 
@@ -239,6 +241,7 @@ export function drawChrome(ctx: Ctx, scene: ChromeScene): LabelHit[] {
     const ys = [c.y, c.y + c.height / 2, c.y + c.height];
     const showEdges = c.width > HANDLE * 3 && c.height > HANDLE * 3;
     ctx.fillStyle = "#ffffff";
+    const round = typeof ctx.roundRect === "function";
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 3; j++) {
         if (i === 1 && j === 1) continue;
@@ -247,8 +250,16 @@ export function drawChrome(ctx: Ctx, scene: ChromeScene): LabelHit[] {
         const hx = Math.round(((xs[i] ?? 0) - HANDLE / 2) * dpr) / dpr;
         const hy = Math.round(((ys[j] ?? 0) - HANDLE / 2) * dpr) / dpr;
         const half = Math.max(1, Math.round(dpr)) % 2 === 1 ? 0.5 / dpr : 0;
-        ctx.fillRect(hx, hy, HANDLE, HANDLE);
-        ctx.strokeRect(hx + half, hy + half, HANDLE, HANDLE);
+        // Handles are softly rounded squares: white, with the iris edge.
+        if (round) {
+          ctx.beginPath();
+          ctx.roundRect(hx + half, hy + half, HANDLE, HANDLE, HANDLE_RADIUS);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillRect(hx, hy, HANDLE, HANDLE);
+          ctx.strokeRect(hx + half, hy + half, HANDLE, HANDLE);
+        }
       }
     }
   }
@@ -289,15 +300,16 @@ export function drawChrome(ctx: Ctx, scene: ChromeScene): LabelHit[] {
   return labels;
 }
 
+/** The size pill under a selection: W × H on iris, a full pill. */
 function drawBadge(ctx: Ctx, text: string, s: Rect, theme: CanvasTheme): void {
   ctx.font = `500 11px ${theme.font}`;
-  const w = Math.ceil(ctx.measureText(text).width) + 12;
+  const w = Math.ceil(ctx.measureText(text).width) + 14;
   const h = 18;
   const x = Math.round(s.x + s.width / 2 - w / 2);
   const y = Math.round(s.y + s.height + 8);
   ctx.fillStyle = theme.iris;
   ctx.beginPath();
-  if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, 4);
+  if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, h / 2);
   else ctx.rect(x, y, w, h);
   ctx.fill();
   ctx.fillStyle = theme.onIris;

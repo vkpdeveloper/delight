@@ -36,6 +36,7 @@ import type {
   EditorTool,
 } from "@/shell/canvas-contract";
 import { useEditor } from "@/shell/context";
+import { EmptyPageHint } from "@/shell/empty-page-hint";
 import { assetPath } from "./assets";
 import { canvasCommitToWrite } from "./canvas-edits";
 import { CanvasInstance, useInstanceStyles } from "./canvas-instances";
@@ -338,65 +339,82 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
 
   const preview = props.mode === "preview";
   void version;
+  const pageEmpty =
+    !preview &&
+    !props.presenting &&
+    session.artboardsOnPage(props.pageId, view).length === 0;
 
   return (
-    <div
-      className="absolute inset-0"
-      onPointerDownCapture={onPointerDownCapture}
-      onWheelCapture={() => latest.current.onUserNavigate()}
-      data-live-canvas=""
-      data-page-id={props.pageId}
-    >
-      <DelightCanvas
-        store={session.canvasStore}
-        mode={props.presenting ? "preview" : "edit"}
-        insets={props.insets}
-        motion={props.agentMotion ? "auto" : "reduced"}
-        onCommit={onCommit}
-        onSelectionChange={onSelectionChange}
-        createId={newNodeId}
-        agents={NO_AGENTS}
-        renderInstance={renderInstance}
-        onReady={onReady}
-        label="Design canvas"
-        style={{ position: "absolute", inset: 0 }}
+    <>
+      <div
+        className="absolute inset-0"
+        onPointerDownCapture={onPointerDownCapture}
+        onWheelCapture={() => latest.current.onUserNavigate()}
+        data-live-canvas=""
+        data-page-id={props.pageId}
       >
-        {engine ? (
-          <>
-            <AgentsAtWork
-              canvas={engine}
-              presence={session.presence}
-              pageId={props.pageId}
-              selfActorId={session.selfActorId}
-              followActorId={props.followActorId}
-              agentMotion={props.agentMotion}
-              onUserNavigate={() => latest.current.onUserNavigate()}
-              onActivateActor={followFromCanvas}
-            />
-            <div
-              data-presence-ui=""
-              style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-            >
-              <LiveAttributionOverlay
-                pageId={props.pageId}
-                resolveNodeBox={resolveNodeBox}
-                transform={transform}
-                reducedMotion={props.agentMotion ? undefined : true}
-              />
-            </div>
-          </>
-        ) : null}
-      </DelightCanvas>
-      {preview ? (
-        <LivePreview
-          pageId={props.pageId}
-          selection={props.selection}
-          onSelectionChange={props.onSelectionChange}
-          artboards={session.artboardsOnPage(props.pageId, view)}
+        <DelightCanvas
+          store={session.canvasStore}
+          mode={props.presenting ? "preview" : "edit"}
           insets={props.insets}
+          motion={props.agentMotion ? "auto" : "reduced"}
+          onCommit={onCommit}
+          onSelectionChange={onSelectionChange}
+          createId={newNodeId}
+          agents={NO_AGENTS}
+          renderInstance={renderInstance}
+          onReady={onReady}
+          label="Design canvas"
+          style={{ position: "absolute", inset: 0 }}
+        >
+          {engine ? (
+            <>
+              <AgentsAtWork
+                canvas={engine}
+                presence={session.presence}
+                pageId={props.pageId}
+                selfActorId={session.selfActorId}
+                followActorId={props.followActorId}
+                agentMotion={props.agentMotion}
+                onUserNavigate={() => latest.current.onUserNavigate()}
+                onActivateActor={followFromCanvas}
+              />
+              <div
+                data-presence-ui=""
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  pointerEvents: "none",
+                }}
+              >
+                <LiveAttributionOverlay
+                  pageId={props.pageId}
+                  resolveNodeBox={resolveNodeBox}
+                  transform={transform}
+                  reducedMotion={props.agentMotion ? undefined : true}
+                />
+              </div>
+            </>
+          ) : null}
+        </DelightCanvas>
+        {preview ? (
+          <LivePreview
+            pageId={props.pageId}
+            selection={props.selection}
+            onSelectionChange={props.onSelectionChange}
+            artboards={session.artboardsOnPage(props.pageId, view)}
+            insets={props.insets}
+          />
+        ) : null}
+      </div>
+      {pageEmpty ? (
+        <EmptyPageHint
+          insets={props.insets}
+          tool={props.tool}
+          onChooseArtboard={() => props.onToolChange("artboard")}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

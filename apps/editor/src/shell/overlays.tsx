@@ -1,11 +1,19 @@
 import { X } from "lucide-react";
-import type { CSSProperties } from "react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import type { CSSProperties, Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import {
+  durations,
+  springTransition,
+  tweenTransition,
+  useReducedMotion,
+} from "@/motion";
 import { Avatar } from "@/shell/agent-identity";
 import { useEditor, useEditorState } from "@/shell/context";
+import type { Toast as ToastData } from "@/shell/editor-store";
 
 /** The x offset that centres a left-1/2 overlay on the visible canvas. */
 export function centerOffset(left: number, right: number): string {
@@ -84,8 +92,9 @@ export function PresentHint() {
 }
 
 /**
- * Short confirmations, bottom centre above the dock. They fade and rise
- * in, and leave on their own after a few seconds.
+ * Short confirmations, bottom centre above the dock. They rise in on the
+ * panel spring, leave with a quick fade, and the ones still showing glide
+ * into the gap a dismissed one leaves.
  */
 export function Toasts({
   bottom,
@@ -96,7 +105,6 @@ export function Toasts({
   left: number;
   right: number;
 }) {
-  const { actions } = useEditor();
   const toasts = useEditorState((s) => s.toasts);
 
   return (
@@ -106,24 +114,69 @@ export function Toasts({
       className="pointer-events-none absolute left-1/2 z-40 flex flex-col items-center gap-2 transition-[translate] duration-220 ease-delight"
       style={{ bottom, ...centeredIn(left, right) }}
     >
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          role={toast.tone === "error" ? "alert" : "status"}
-          className={cn(
-            "pointer-events-auto flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-popover py-1 pr-1 pl-3.5 text-popover-foreground text-sm shadow-popover ring-1 ring-border motion-safe:animate-[toast-in_180ms_var(--ease-delight)_both]",
-            toast.tone === "error" && "text-destructive",
-          )}
-        >
-          {toast.message}
-          <IconButton
-            label="Dismiss"
-            icon={X}
-            className="size-6 rounded-full"
-            onClick={() => actions.dismissToast(toast.id)}
+      <AnimatePresence initial={false} mode="popLayout">
+        {toasts.map((toast) => (
+          <Toast
+            key={toast.id}
+            id={toast.id}
+            message={toast.message}
+            tone={toast.tone}
           />
-        </div>
-      ))}
+        ))}
+      </AnimatePresence>
     </section>
+  );
+}
+
+/** One toast. It takes a ref, which the pop-out layout uses to measure it. */
+function Toast({
+  id,
+  message,
+  tone,
+  ref,
+}: ToastData & { ref?: Ref<HTMLDivElement> }) {
+  const { actions } = useEditor();
+  const reduced = useReducedMotion();
+  // A toast on its way out takes no clicks or focus.
+  const present = useIsPresent();
+  return (
+    <motion.div
+      ref={ref}
+      layout={reduced ? false : "position"}
+      inert={!present}
+      role={tone === "error" ? "alert" : "status"}
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+      animate={{
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        transition: reduced
+          ? { duration: 0 }
+          : {
+              ...springTransition("panel"),
+              opacity: tweenTransition(durations.fast),
+            },
+      }}
+      exit={{
+        opacity: 0,
+        scale: reduced ? 1 : 0.98,
+        transition: reduced
+          ? { duration: 0 }
+          : tweenTransition(durations.fast, "exit"),
+      }}
+      transition={reduced ? { duration: 0 } : springTransition("layout")}
+      className={cn(
+        "pointer-events-auto flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-popover py-1 pr-1 pl-3.5 text-popover-foreground text-sm shadow-popover ring-1 ring-border",
+        tone === "error" && "text-destructive",
+      )}
+    >
+      {message}
+      <IconButton
+        label="Dismiss"
+        icon={X}
+        className="size-6 rounded-full"
+        onClick={() => actions.dismissToast(id)}
+      />
+    </motion.div>
   );
 }

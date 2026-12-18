@@ -1,29 +1,20 @@
-// Local motion constants until the motion foundation (W1-11) merges. The
-// names match its tokens exactly, so switching to `@/motion/tokens` later is
-// an import change only.
+// The library panel moves with the editor's shared motion tokens, so its
+// timings, curves and springs are the same as everywhere else.
 
 import type { Transition } from "motion/react";
+import { durations, easings, springTransition } from "@/motion";
 
 /** Durations in milliseconds. */
-export const duration = {
-  instant: 0,
-  fast: 120,
-  base: 180,
-  slow: 280,
-} as const;
+export const duration = durations;
 
 /** Cubic-bezier easings. */
-export const easing = {
-  standard: [0.2, 0, 0, 1],
-  emphasized: [0.2, 0.8, 0.2, 1],
-  exit: [0.4, 0, 1, 1],
-} as const satisfies Record<string, readonly [number, number, number, number]>;
+export const easing = easings;
 
 /** Springs, critically damped so nothing overshoots. */
 export const spring = {
-  panel: { type: "spring", stiffness: 420, damping: 41, mass: 1 },
-  layout: { type: "spring", stiffness: 520, damping: 46, mass: 1 },
-  cursor: { type: "spring", stiffness: 380, damping: 39, mass: 1 },
+  panel: springTransition("panel"),
+  layout: springTransition("layout"),
+  cursor: springTransition("cursor"),
 } as const satisfies Record<string, Transition>;
 
 const seconds = (ms: number) => ms / 1000;

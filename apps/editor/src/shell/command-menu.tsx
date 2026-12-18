@@ -169,27 +169,26 @@ function CommandMenuContent() {
         autoHighlight="always"
         keepHighlight
       >
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-          <Icon icon={Search} className="text-muted-foreground" />
+        <div className="flex h-13 shrink-0 items-center gap-2.5 border-b px-4">
+          <Icon icon={Search} className="size-4.5 text-muted-foreground" />
           <Autocomplete.Input
             ref={inputRef}
             aria-label="Search commands and layers"
             placeholder="Search commands and layers"
-            className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-faint"
+            className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />
-          <Kbd>Esc</Kbd>
         </div>
-        <Autocomplete.Empty className="px-3 py-8 text-center text-muted-foreground text-sm empty:hidden">
+        <Autocomplete.Empty className="px-4 py-10 text-center text-muted-foreground text-sm empty:hidden">
           No commands or layers match “{query.trim()}”.
         </Autocomplete.Empty>
-        <Autocomplete.List className="scrollbar-quiet max-h-[min(420px,56vh)] scroll-py-1.5 overflow-y-auto overscroll-contain p-1.5 empty:hidden">
+        <Autocomplete.List className="scrollbar-quiet max-h-[min(420px,56vh)] scroll-py-2 overflow-y-auto overscroll-contain p-2 empty:hidden">
           {(group: MenuGroup) => (
             <Autocomplete.Group
               key={group.value}
               items={group.items}
               className="pb-1"
             >
-              <Autocomplete.GroupLabel className="px-2 pt-1.5 pb-1 font-medium text-2xs text-muted-foreground">
+              <Autocomplete.GroupLabel className="px-2.5 pt-2 pb-1 font-medium text-2xs text-muted-foreground">
                 {group.value}
               </Autocomplete.GroupLabel>
               <Autocomplete.Collection>
@@ -198,7 +197,7 @@ function CommandMenuContent() {
                     key={entry.id}
                     value={entry}
                     onClick={() => run(entry)}
-                    className="flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm outline-none data-highlighted:bg-accent"
+                    className="flex h-9 cursor-default select-none items-center gap-2 rounded-lg px-2.5 text-sm outline-none transition-colors duration-75 data-highlighted:bg-accent"
                   >
                     <span className="truncate">{entry.label}</span>
                     {entry.detail ? (
@@ -216,7 +215,7 @@ function CommandMenuContent() {
           )}
         </Autocomplete.List>
       </Autocomplete.Root>
-      <div className="flex h-8 shrink-0 items-center gap-3 border-t px-3 text-2xs text-muted-foreground">
+      <div className="flex h-9 shrink-0 items-center gap-4 border-t bg-canvas/60 px-4 text-2xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>
@@ -225,6 +224,10 @@ function CommandMenuContent() {
         <span className="flex items-center gap-1">
           <Kbd>↵</Kbd>
           to run
+        </span>
+        <span className="ml-auto flex items-center gap-1">
+          <Kbd>Esc</Kbd>
+          to close
         </span>
       </div>
     </DialogContent>

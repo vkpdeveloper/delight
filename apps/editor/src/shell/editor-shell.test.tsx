@@ -71,6 +71,26 @@ describe("EditorShell", () => {
     );
   });
 
+  it("puts one active disc under the current tool", () => {
+    renderShell();
+    const discs = () =>
+      screen
+        .getByRole("group", { name: "Tools" })
+        .querySelectorAll("[data-pressed] > span[aria-hidden]");
+    expect(discs()).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Select" }).querySelector("span"),
+    ).not.toBeNull();
+    press("KeyT");
+    expect(discs()).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Text" }).querySelector("span"),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Select" }).querySelector("span"),
+    ).toBeNull();
+  });
+
   it("ignores single-key shortcuts while typing", async () => {
     const user = userEvent.setup();
     renderShell();
