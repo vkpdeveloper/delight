@@ -166,7 +166,7 @@ pub async fn run(
         profile.nodes_per_project,
         profile.name
     );
-    let dataset = seed::seed(server, profile, &tag).await?;
+    let dataset = seed::seed(server, profile, &tag, Some(&out.join("seed-progress.csv"))).await?;
     dataset.save(&out.join("dataset.json"))?;
     eprintln!(
         "Seeded {} layers ({} linked instances) in {:.1} s",

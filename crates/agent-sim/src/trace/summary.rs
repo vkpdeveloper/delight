@@ -10,6 +10,7 @@
 use super::{
     dataset::{read_json, write_json},
     profile::Profile,
+    writer::WRITE_TIMEOUT,
 };
 use crate::{Result, SimError};
 use serde_json::{Value, json};
@@ -153,6 +154,28 @@ pub const QUIET_CPU_PCT: f64 = 2.0;
 /// window and still count as no growth.
 pub const GROWTH_ALLOWED: f64 = 0.05;
 
+/// How far seeding got, from `seed-progress.csv`: each line is `unix_ms,
+/// project index, layers seeded in that project so far`.
+pub fn seed_progress(text: &str, nodes_per_project: usize) -> Value {
+    let mut layers: BTreeMap<u64, u64> = BTreeMap::new();
+    for line in text.lines() {
+        let mut fields = line.split(',').map(str::trim);
+        let (Some(_), Some(project), Some(done)) = (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if let (Ok(project), Ok(done)) = (project.parse::<u64>(), done.parse::<u64>()) {
+            let entry = layers.entry(project).or_default();
+            *entry = (*entry).max(done);
+        }
+    }
+    json!({
+        "layers": layers.values().sum::<u64>(),
+        "projectsStarted": layers.len(),
+        "projectsComplete": layers.values().filter(|&&n| n >= nodes_per_project as u64).count(),
+    })
+}
+
 fn integrity_files(dir: &Path) -> Vec<Value> {
     let mut found: Vec<(String, Value)> = std::fs::read_dir(dir)
         .into_iter()
@@ -173,7 +196,15 @@ fn integrity_files(dir: &Path) -> Vec<Value> {
 
 /// Writes `summary.md` and `summary.json`; returns the Markdown.
 pub fn write(dir: &Path, profile: &Profile) -> Result<String> {
-    let dataset: Value = read_json(&dir.join("dataset.json")).unwrap_or(Value::Null);
+    // Without dataset.json, seeding never finished; say how far it got.
+    let dataset: Value = read_json(&dir.join("dataset.json")).unwrap_or_else(|_| {
+        json!({
+            "progress": seed_progress(
+                &std::fs::read_to_string(dir.join("seed-progress.csv")).unwrap_or_default(),
+                profile.nodes_per_project,
+            )
+        })
+    });
     let run_info = std::fs::read_to_string(dir.join("run-info.txt")).unwrap_or_default();
     let run_info = parse_info(&run_info);
     // A trace cut short by the server stopping leaves no trace.json; the
@@ -261,6 +292,36 @@ pub fn render(
     } else {
         usage(samples, measured_from, measured_to)
     };
+    // Without dataset.json the server stopped while seeding; without
+    // trace.json alone it stopped during the trace, which then saved nothing.
+    let seeding_only = !dataset["projects"].is_array();
+    let before_stop = if seeding_only {
+        "while seeding"
+    } else {
+        "before the server stopped"
+    };
+    // What the server used while the trace ran at all, seeding included:
+    // all there is to report when the trace saved nothing.
+    let seeding = if trace.is_null() {
+        usage(samples, trace_start, trace_end)
+    } else {
+        Usage::default()
+    };
+    let not_run = || {
+        let why = if seeding_only {
+            "the workload never ran"
+        } else {
+            "the trace saved no results"
+        };
+        if seeding.samples == 0 {
+            format!("not measured: {why}")
+        } else {
+            format!(
+                "not measured: {why}; peak {:.1} MiB {before_stop}",
+                mib(seeding.max_rss)
+            )
+        }
+    };
     let quiet = usage(
         samples,
         run_info
@@ -281,7 +342,13 @@ pub fn render(
             "Write acknowledgement p95 under {} ms",
             targets.write_p95_ms
         ),
-        result: format!("{p95:.1} ms over {writes} writes"),
+        result: if trace.is_null() && seeding_only {
+            "no writes ran: the server stopped first".into()
+        } else if trace.is_null() {
+            "not measured: the trace saved no results".into()
+        } else {
+            format!("{p95:.1} ms over {writes} writes")
+        },
         verdict: if writes == 0 {
             Verdict::NotMeasured
         } else {
@@ -308,7 +375,9 @@ pub fn render(
     if let Some(limit) = targets.rss_mib {
         rows.push(Row {
             target: format!("RSS under {limit} MiB, steady"),
-            result: if measured.samples == 0 {
+            result: if trace.is_null() {
+                not_run()
+            } else if measured.samples == 0 {
                 "no process samples".into()
             } else {
                 format!(
@@ -334,7 +403,9 @@ pub fn render(
             "No memory growth (under {:.0}% from the first to the last fifth)",
             GROWTH_ALLOWED * 100.0
         ),
-        result: if growth.is_nan() {
+        result: if trace.is_null() {
+            not_run()
+        } else if growth.is_nan() {
             "no process samples".into()
         } else {
             format!(
@@ -492,7 +563,7 @@ pub fn render(
             .all(|r| r["passed"].as_bool().unwrap_or(false));
     let _ = writeln!(
         md,
-        "Integrity: **{}** ({}). Write acknowledgement p50 {}, p95 {}, p99 {}. Peak RSS {}.\n",
+        "Integrity: **{}**{}. Write acknowledgement p50 {}, p95 {}, p99 {}. Peak RSS {}.\n",
         if integrity_passed {
             "passed".to_string()
         } else if integrity.is_empty() {
@@ -503,23 +574,32 @@ pub fn render(
         } else {
             "FAILED".to_string()
         },
-        integrity
-            .iter()
-            .map(|r| format!(
-                "{}: {} lost writes, {} silent conflicts",
-                r["label"].as_str().unwrap_or_default(),
-                r["lostWrites"],
-                r["silentConflicts"]
-            ))
-            .collect::<Vec<_>>()
-            .join("; "),
+        if integrity.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " ({})",
+                integrity
+                    .iter()
+                    .map(|r| format!(
+                        "{}: {} lost writes, {} silent conflicts",
+                        r["label"].as_str().unwrap_or_default(),
+                        r["lostWrites"],
+                        r["silentConflicts"]
+                    ))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            )
+        },
         ms(&trace["writes"]["p50"]),
         ms(&trace["writes"]["p95"]),
         ms(&trace["writes"]["p99"]),
-        if measured.samples == 0 {
-            "not sampled".to_string()
-        } else {
+        if measured.samples > 0 {
             format!("{:.1} MiB", mib(measured.max_rss))
+        } else if seeding.samples > 0 {
+            format!("{:.1} MiB {before_stop}", mib(seeding.max_rss))
+        } else {
+            "not sampled".to_string()
         }
     );
 
@@ -551,28 +631,64 @@ pub fn render(
         .flatten()
         .filter_map(|p| p["instances"].as_u64())
         .sum();
+    if dataset["projects"].is_array() {
+        let _ = writeln!(
+            md,
+            "- **Dataset:** {projects} projects, {} layers each ({nodes} in all), {instances} \
+             linked Button instances expanded from the starter definition, seeded through MCP in \
+             {:.1} s",
+            dataset["nodesPerProject"],
+            dataset["seconds"].as_f64().unwrap_or(0.0)
+        );
+    } else {
+        let progress = &dataset["progress"];
+        let wanted = profile.projects();
+        let ran_for = run_info
+            .get("trace_end_ms")
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|&end| trace_start > 0 && end >= trace_start)
+            .map_or_else(String::new, |end| {
+                format!(
+                    ", {:.0} s after the trace started",
+                    (end - trace_start) as f64 / 1000.0
+                )
+            });
+        let _ = writeln!(
+            md,
+            "- **Dataset:** seeding {wanted} projects of {} layers each ({} in all) through MCP \
+             didn't finish{ran_for}. {} layers were seeded on {} of the {wanted} projects, and {} \
+             projects were complete.",
+            profile.nodes_per_project,
+            wanted * profile.nodes_per_project,
+            progress["layers"].as_u64().unwrap_or(0),
+            progress["projectsStarted"].as_u64().unwrap_or(0),
+            progress["projectsComplete"].as_u64().unwrap_or(0)
+        );
+    }
     let _ = writeln!(
         md,
-        "- **Dataset:** {projects} projects, {} layers each ({nodes} in all), {instances} linked \
-         Button instances expanded from the starter definition, seeded through MCP in {:.1} s",
-        dataset["nodesPerProject"],
-        dataset["seconds"].as_f64().unwrap_or(0.0)
-    );
-    let _ = writeln!(
-        md,
-        "- **Configuration:** profile `{}`, {} clients; each writes every {} s, reads context every \
+        "- **Configuration:** profile `{}`, {}; each writes every {} s, reads context every \
          {} s and saves a checkpoint every {} s, staggered, plus a synchronized write every {} s; \
          mix 70% text and property edits, 20% subtree inserts and replacements of 10 to 50 layers, \
          10% moves, duplicates and deletes; write timeout {} ms",
         profile.name,
-        trace["clients"]
-            .as_u64()
-            .map_or_else(|| "unknown".to_string(), |n| n.to_string()),
+        trace["clients"].as_u64().map_or_else(
+            || {
+                format!(
+                    "{} clients planned{}",
+                    profile.peak_writers(),
+                    if seeding_only { ", none started" } else { "" }
+                )
+            },
+            |n| format!("{n} clients")
+        ),
         profile.trace.write_every_secs,
         profile.trace.context_every_secs,
         profile.trace.checkpoint_every_secs,
         profile.trace.burst_every_secs,
         trace["writeTimeoutMs"]
+            .as_u64()
+            .unwrap_or(WRITE_TIMEOUT.as_millis() as u64)
     );
     for phase in trace["phases"].as_array().into_iter().flatten() {
         let _ = writeln!(
@@ -601,152 +717,188 @@ pub fn render(
         );
     }
 
-    let _ = writeln!(md, "\n## Write latency by operation type\n");
-    let _ = writeln!(
-        md,
-        "Measured window only; the acknowledged try alone. Strict lint waits are not measured: the \
-         trace writes with each project's default checks.\n"
-    );
-    let _ = writeln!(
-        md,
-        "| Operation | Count | p50 | p95 | p99 | Max |\n| --- | --- | --- | --- | --- | --- |"
-    );
-    let row = |md: &mut String, name: &str, stats: &Value| {
+    if trace.is_null() {
+        let when = died.map_or("early", String::as_str);
         let _ = writeln!(
             md,
-            "| {name} | {} | {} | {} | {} | {} |",
-            stats["count"],
-            ms(&stats["p50"]),
-            ms(&stats["p95"]),
-            ms(&stats["p99"]),
-            ms(&stats["max"])
+            "\n## Writes\n\n{} Latency, clients, live updates, the write queue and history come \
+             from the trace's results, so they aren't reported.\n",
+            if seeding_only {
+                format!(
+                    "No client wrote anything: the server stopped {when}, before the trace's \
+                     clients started."
+                )
+            } else {
+                format!(
+                    "The trace saved no results: the server stopped {when}. The integrity check \
+                     below still compares what the clients had acknowledged."
+                )
+            }
         );
-    };
-    for (kind, stats) in trace["byKind"].as_object().into_iter().flatten() {
-        row(&mut md, kind, stats);
-    }
-    row(&mut md, "**all writes**", &trace["writes"]);
-    row(
-        &mut md,
-        "all writes, retries included",
-        &trace["writesWithRetries"],
-    );
-
-    let totals = &trace["totals"];
-    let _ = writeln!(md, "\n## Clients\n");
-    let _ = writeln!(
-        md,
-        "All clients: {} attempted, {} accepted, {} conflicted, {} retried, {} timed out, {} failed.\n",
-        totals["attempted"],
-        totals["accepted"],
-        totals["conflicted"],
-        totals["retried"],
-        totals["timedOut"],
-        totals["failed"]
-    );
-    let _ = writeln!(
-        md,
-        "| Client | Phase | Agent | Attempted | Accepted | Conflicted | Retried | Timed out | Failed |\n\
-         | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
-    );
-    for client in trace["clientReports"].as_array().into_iter().flatten() {
-        let counters = &client["counters"];
+        let _ = writeln!(md, "## Memory and CPU\n");
         let _ = writeln!(
             md,
-            "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
-            client["index"],
-            client["phase"].as_str().unwrap_or_default(),
-            client["clientName"].as_str().unwrap_or_default(),
-            counters["attempted"],
-            counters["accepted"],
-            counters["conflicted"],
-            counters["retried"],
-            counters["timedOut"],
-            counters["failed"]
+            "Process samples every 5 s while the trace ran ({} samples{}): RSS peak {:.1} MiB, \
+             last {:.1} MiB; CPU mean {:.1}%, peak {:.1}%.\n",
+            seeding.samples,
+            if seeding_only {
+                ", all during seeding"
+            } else {
+                ""
+            },
+            mib(seeding.max_rss),
+            mib(seeding.last_rss),
+            seeding.mean_cpu,
+            seeding.max_cpu
         );
-    }
-
-    let live = &trace["live"];
-    let _ = writeln!(md, "\n## Live updates\n");
-    let _ = writeln!(
-        md,
-        "End to end, from a client sending a write to its patch arriving on a subscribed socket: \
-         p50 {}, p95 {}, p99 {} over {} writes; {} patches, {} resyncs. Commit-to-paint is not \
-         measured here: it needs the editor's frame timing.\n",
-        ms(&live["endToEnd"]["p50"]),
-        ms(&live["endToEnd"]["p95"]),
-        ms(&live["endToEnd"]["p99"]),
-        live["endToEnd"]["count"],
-        live["patches"],
-        live["resyncs"]
-    );
-
-    let _ = writeln!(md, "## Memory and CPU\n");
-    let _ = writeln!(
-        md,
-        "Process samples every 5 s ({} in the measured window): RSS peak {:.1} MiB, last {:.1} MiB; \
-         CPU mean {:.1}%, peak {:.1}%. Quiet window after the trace: CPU mean {:.2}%.\n",
-        measured.samples,
-        mib(measured.max_rss),
-        mib(measured.last_rss),
-        measured.mean_cpu,
-        measured.max_cpu,
-        quiet.mean_cpu
-    );
-
-    let _ = writeln!(md, "## Write queue after each burst\n");
-    if bursts.is_empty() {
-        let _ = writeln!(md, "No measured bursts.\n");
     } else {
+        let _ = writeln!(md, "\n## Write latency by operation type\n");
         let _ = writeln!(
             md,
-            "| Burst at | Deepest queue | Drained after |\n| --- | --- | --- |"
+            "Measured window only; the acknowledged try alone. Strict lint waits are not measured: the \
+             trace writes with each project's default checks.\n"
         );
-        for burst in &bursts {
+        let _ = writeln!(
+            md,
+            "| Operation | Count | p50 | p95 | p99 | Max |\n| --- | --- | --- | --- | --- | --- |"
+        );
+        let row = |md: &mut String, name: &str, stats: &Value| {
             let _ = writeln!(
                 md,
-                "| {:.0} s | {} | {} |",
-                burst["atSecs"].as_f64().unwrap_or(0.0),
-                burst["maxDepth"],
-                burst["drainedMs"]
-                    .as_f64()
-                    .map_or_else(|| "not within 30 s".into(), |v| format!("{v:.0} ms"))
+                "| {name} | {} | {} | {} | {} | {} |",
+                stats["count"],
+                ms(&stats["p50"]),
+                ms(&stats["p95"]),
+                ms(&stats["p99"]),
+                ms(&stats["max"])
             );
+        };
+        for (kind, stats) in trace["byKind"].as_object().into_iter().flatten() {
+            row(&mut md, kind, stats);
         }
-        let _ = writeln!(md);
-    }
+        row(&mut md, "**all writes**", &trace["writes"]);
+        row(
+            &mut md,
+            "all writes, retries included",
+            &trace["writesWithRetries"],
+        );
 
-    let _ = writeln!(md, "## History\n");
-    let _ = writeln!(
-        md,
-        "Server restart, from start to answering: {} ms.\n",
-        info(run_info, "restart_ready_ms")
-    );
-    for (label, files) in stores {
+        let totals = &trace["totals"];
+        let _ = writeln!(md, "\n## Clients\n");
         let _ = writeln!(
             md,
-            "Project files, {label}:\n\n| File | Bytes | Log bytes | Checkpoints | Checkpoint bytes | Open and check |\n| --- | --- | --- | --- | --- | --- |"
+            "All clients: {} attempted, {} accepted, {} conflicted, {} retried, {} timed out, {} failed.\n",
+            totals["attempted"],
+            totals["accepted"],
+            totals["conflicted"],
+            totals["retried"],
+            totals["timedOut"],
+            totals["failed"]
         );
-        for file in files.as_array().into_iter().flatten() {
+        let _ = writeln!(
+            md,
+            "| Client | Phase | Agent | Attempted | Accepted | Conflicted | Retried | Timed out | Failed |\n\
+             | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+        );
+        for client in trace["clientReports"].as_array().into_iter().flatten() {
+            let counters = &client["counters"];
             let _ = writeln!(
                 md,
-                "| {} | {} | {} | {} | {} | {:.0} ms |",
-                file["fileName"].as_str().unwrap_or_default(),
-                file["fileBytes"],
-                file["walBytes"],
-                file["checkpoints"],
-                file["snapshotBytes"],
-                file["openMs"].as_f64().unwrap_or(0.0)
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                client["index"],
+                client["phase"].as_str().unwrap_or_default(),
+                client["clientName"].as_str().unwrap_or_default(),
+                counters["attempted"],
+                counters["accepted"],
+                counters["conflicted"],
+                counters["retried"],
+                counters["timedOut"],
+                counters["failed"]
             );
         }
-        let _ = writeln!(md);
-    }
-    if short {
+
+        let live = &trace["live"];
+        let _ = writeln!(md, "\n## Live updates\n");
         let _ = writeln!(
             md,
-            "The 200-checkpoint history measure needs the full run; a short check saves only a few \
-             checkpoints per client.\n"
+            "End to end, from a client sending a write to its patch arriving on a subscribed socket: \
+             p50 {}, p95 {}, p99 {} over {} writes; {} patches, {} resyncs. Commit-to-paint is not \
+             measured here: it needs the editor's frame timing.\n",
+            ms(&live["endToEnd"]["p50"]),
+            ms(&live["endToEnd"]["p95"]),
+            ms(&live["endToEnd"]["p99"]),
+            live["endToEnd"]["count"],
+            live["patches"],
+            live["resyncs"]
         );
+
+        let _ = writeln!(md, "## Memory and CPU\n");
+        let _ = writeln!(
+            md,
+            "Process samples every 5 s ({} in the measured window): RSS peak {:.1} MiB, last {:.1} MiB; \
+             CPU mean {:.1}%, peak {:.1}%. Quiet window after the trace: CPU mean {:.2}%.\n",
+            measured.samples,
+            mib(measured.max_rss),
+            mib(measured.last_rss),
+            measured.mean_cpu,
+            measured.max_cpu,
+            quiet.mean_cpu
+        );
+
+        let _ = writeln!(md, "## Write queue after each burst\n");
+        if bursts.is_empty() {
+            let _ = writeln!(md, "No measured bursts.\n");
+        } else {
+            let _ = writeln!(
+                md,
+                "| Burst at | Deepest queue | Drained after |\n| --- | --- | --- |"
+            );
+            for burst in &bursts {
+                let _ = writeln!(
+                    md,
+                    "| {:.0} s | {} | {} |",
+                    burst["atSecs"].as_f64().unwrap_or(0.0),
+                    burst["maxDepth"],
+                    burst["drainedMs"]
+                        .as_f64()
+                        .map_or_else(|| "not within 30 s".into(), |v| format!("{v:.0} ms"))
+                );
+            }
+            let _ = writeln!(md);
+        }
+
+        let _ = writeln!(md, "## History\n");
+        let _ = writeln!(
+            md,
+            "Server restart, from start to answering: {} ms.\n",
+            info(run_info, "restart_ready_ms")
+        );
+        for (label, files) in stores {
+            let _ = writeln!(
+                md,
+                "Project files, {label}:\n\n| File | Bytes | Log bytes | Checkpoints | Checkpoint bytes | Open and check |\n| --- | --- | --- | --- | --- | --- |"
+            );
+            for file in files.as_array().into_iter().flatten() {
+                let _ = writeln!(
+                    md,
+                    "| {} | {} | {} | {} | {} | {:.0} ms |",
+                    file["fileName"].as_str().unwrap_or_default(),
+                    file["fileBytes"],
+                    file["walBytes"],
+                    file["checkpoints"],
+                    file["snapshotBytes"],
+                    file["openMs"].as_f64().unwrap_or(0.0)
+                );
+            }
+            let _ = writeln!(md);
+        }
+        if short {
+            let _ = writeln!(
+                md,
+                "The 200-checkpoint history measure needs the full run; a short check saves only a few \
+                 checkpoints per client.\n"
+            );
+        }
     }
 
     let _ = writeln!(md, "## Integrity\n");
@@ -900,23 +1052,33 @@ mod tests {
              server_died=during seeding\n",
         );
         let samples = parse_samples("1000,24012390,0\n6000,1040187392,98\n11000,1131413504,97\n");
-        let (md, summary) = render(
-            &profile,
-            &Value::Null,
-            &Value::Null,
-            &info,
-            &samples,
-            &[],
-            &[],
-        );
+        let dataset = json!({
+            "progress": seed_progress("5000,0,5000\n9000,1,5000\n10500,0,10000\n", 100_000)
+        });
+        let (md, summary) = render(&profile, &Value::Null, &dataset, &info, &samples, &[], &[]);
         assert!(md.contains("SHORT CHECK: not a performance gate"), "{md}");
         assert!(md.contains("The server stopped during seeding"), "{md}");
         assert!(md.contains("exit code 137"), "{md}");
         assert!(md.contains("1079.0 MiB at 97% CPU"), "{md}");
         assert!(
-            md.contains("not run: the server was killed during seeding"),
+            md.contains("not run: the server was killed during seeding."),
             "{md}"
         );
+        assert!(md.contains("Peak RSS 1079.0 MiB while seeding"), "{md}");
+        assert!(
+            md.contains(&format!(
+                "seeding {} projects of 100000 layers each",
+                profile.projects()
+            )),
+            "{md}"
+        );
+        assert!(md.contains("15000 layers were seeded on 2 of the"), "{md}");
+        assert!(md.contains("clients planned, none started"), "{md}");
+        assert!(md.contains("write timeout 10000 ms"), "{md}");
+        assert!(md.contains("No client wrote anything"), "{md}");
+        assert!(md.contains("peak 1079.0 MiB while seeding"), "{md}");
+        assert!(!md.contains("null"), "{md}");
+        assert!(!md.contains("()"), "{md}");
         assert_eq!(summary["integrityPassed"], false);
         let oom = summary["targets"]
             .as_array()

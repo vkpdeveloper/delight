@@ -1,7 +1,9 @@
 //! Seeding: one project per profile slot, each filled with the profile's
 //! layer count before the trace starts. Every project is seeded through
 //! MCP like an agent would build it, in parallel, and the result is written
-//! to `dataset.json`.
+//! to `dataset.json`. Progress goes to `seed-progress.csv` as each artboard
+//! is filled, so a run whose server stops during seeding can say how far it
+//! got.
 //!
 //! Each artboard holds one seed frame with groups of 50 layers: a group
 //! frame, one linked Button instance and 48 text layers.
@@ -16,7 +18,41 @@ use crate::{
     mcp::{Identity, McpClient},
 };
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
+use std::{
+    fs::File,
+    io::Write as _,
+    path::Path,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+/// Where seeding reports each filled artboard: one line of `unix_ms,
+/// project index, layers seeded in that project so far`.
+#[derive(Clone, Default)]
+struct Progress(Option<Arc<Mutex<File>>>);
+
+impl Progress {
+    fn create(path: Option<&Path>) -> Result<Self> {
+        let Some(path) = path else {
+            return Ok(Self(None));
+        };
+        let file = File::create(path)
+            .map_err(|err| SimError(format!("Couldn't create {}: {err}.", path.display())))?;
+        Ok(Self(Some(Arc::new(Mutex::new(file)))))
+    }
+
+    /// Best effort: losing a progress line only makes the report vaguer.
+    fn record(&self, project: usize, layers: usize) {
+        let Some(file) = &self.0 else {
+            return;
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis());
+        let mut file = file.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = writeln!(file, "{now},{project},{layers}");
+    }
+}
 
 const BATCH_NODES: usize = 1000;
 const GROUP: usize = 50;
@@ -39,15 +75,22 @@ fn identity() -> Identity {
 }
 
 /// Seeds every project of the profile, in parallel.
-pub async fn seed(server: &Server, profile: &Profile, tag: &str) -> Result<Dataset> {
+pub async fn seed(
+    server: &Server,
+    profile: &Profile,
+    tag: &str,
+    progress: Option<&Path>,
+) -> Result<Dataset> {
     let started = Instant::now();
+    let progress = Progress::create(progress)?;
     let mut tasks = Vec::new();
     for index in 0..profile.projects() {
         let server = server.clone();
         let profile = profile.clone();
         let tag = tag.to_string();
+        let progress = progress.clone();
         tasks.push(tokio::spawn(async move {
-            seed_project(&server, &profile, index, &tag).await
+            seed_project(&server, &profile, index, &tag, &progress).await
         }));
     }
     let mut projects = Vec::new();
@@ -270,6 +313,7 @@ async fn seed_project(
     profile: &Profile,
     index: usize,
     tag: &str,
+    progress: &Progress,
 ) -> Result<SeededProject> {
     let started = Instant::now();
     let mut client = server.client(identity()).await?;
@@ -382,6 +426,7 @@ async fn seed_project(
             .await?;
             seed_writes += 1;
         }
+        progress.record(index, nodes);
     }
     eprintln!(
         "Seeded {project} ({file_name}): {nodes} layers on {} artboards in {:.1} s",

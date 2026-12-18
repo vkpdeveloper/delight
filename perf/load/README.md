@@ -53,7 +53,8 @@ target as "met in the short check" or "missed in the short check". The
 If the server stops during the trace, for example when the container is
 killed for running out of memory, the run still writes its summary: the
 out-of-memory row is missed with the server's exit code, and `run.sh` exits
-with 1 instead of a harness error.
+with 1 instead of a harness error. If it stopped while seeding, the summary
+says how many layers were seeded and the server's peak memory until then.
 
 The container image is built with `docker buildx build`, because
 `packaging/Dockerfile` uses BuildKit cache mounts. Where `docker buildx`
@@ -72,6 +73,7 @@ the server through MCP.
 | `summary.md`, `summary.json` | The result: hardware, dataset, configuration, git SHA, targets, latency by operation type, clients, live updates, memory, queue, history and integrity. |
 | `trace.json`                 | Everything the trace measured.                                                                                                                          |
 | `dataset.json`               | The seeded projects.                                                                                                                                    |
+| `seed-progress.csv`          | `unix_ms,project,layers` each time seeding fills an artboard, so a run cut short during seeding shows how far it got.                                   |
 | `acks.jsonl`                 | Every acknowledged write and checkpoint, with what the store must hold.                                                                                 |
 | `integrity-*.json`           | One report per integrity check.                                                                                                                         |
 | `store-*.json`               | Project file sizes, checkpoints and open times.                                                                                                         |
