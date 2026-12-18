@@ -17,6 +17,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ShellData } from "@/data/model";
+import { LiveUndo } from "@/features/undo";
 import { Presence } from "@/motion";
 import { EditorProvider, useEditor } from "@/shell/context";
 import { EditorShell } from "@/shell/editor-shell";
@@ -148,6 +149,7 @@ function LiveShell({
     <EditorProvider data={data} initialState={initialState}>
       <LiveBridge session={session} />
       <EditorShell slots={LIVE_SLOTS} />
+      <LiveUndo session={session} />
       <ConnectionBanner session={session} />
       <LinkNote explanation={target.explanation} />
     </EditorProvider>
