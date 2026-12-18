@@ -156,7 +156,13 @@ for (const zoom of ZOOMED) {
       );
       await page.keyboard.press("Escape");
 
-      await page.getByRole("button", { name: "Delight menu" }).click();
+      // The pane bar has its own Delight menu; the one in the closed Layers
+      // drawer is inert and off screen.
+      await page
+        .getByRole("button", { name: "Delight menu" })
+        .filter({ visible: true })
+        .first()
+        .click();
       const menu = page.getByRole("menu");
       await expect(menu).toBeVisible();
       await settle(page);

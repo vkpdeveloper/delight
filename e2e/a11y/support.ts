@@ -753,10 +753,15 @@ export const COBALT = {
   reasoningEffort: "medium",
 } as const;
 
-/** `Amber Falcon` and `Codex`, in that order, with only punctuation between. */
+/**
+ * `Amber Falcon` and `Codex`, in that order, with only punctuation between:
+ * "Amber Falcon, Codex" or "Amber Falcon (Codex)". Parentheses let a
+ * control that shows only the name on screen still start its accessible
+ * name with the words a person sees (WCAG 2.5.3).
+ */
 export function nameAndClient(declared: Declared): RegExp {
   return new RegExp(
-    `${literal(declared.displayName)}[\\s,·:.-]+${literal(declared.client)}`,
+    `${literal(declared.displayName)}[\\s,·:.(-]+${literal(declared.client)}`,
   );
 }
 

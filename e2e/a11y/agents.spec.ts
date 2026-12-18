@@ -3,7 +3,9 @@
 // artboard, the "Here now" row, and the badges in the Layers panel and the
 // inspector. A screen reader user hears "Amber Falcon, Codex", not just
 // "Amber Falcon", so two agents with the same model in different clients
-// read apart.
+// read apart. Where only the name shows on screen, the client follows it in
+// parentheses, "Amber Falcon (Codex)", so the name still starts with what a
+// person sees.
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { DelightServer } from "../support/server";
@@ -142,6 +144,7 @@ test("the Here now row names the agent and its client", async ({ page }) => {
     const badge = hereNowOf(page, who);
     await expect(badge, `${who.displayName} in Here now`).toBeVisible();
     // "Follow Amber Falcon, Codex": the action, then who, then which client.
+    // The initials on screen are part of the avatar picture.
     await expect(badge).toHaveAccessibleName(nameAndClient(who));
     await expect(badge).toHaveAccessibleName(/^Follow /);
   }
