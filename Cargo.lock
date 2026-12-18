@@ -283,6 +283,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-render"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "delight-protocol",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+]
+
+[[package]]
 name = "delight-server"
 version = "0.1.0"
 dependencies = [
