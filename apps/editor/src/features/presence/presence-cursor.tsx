@@ -16,7 +16,7 @@ import {
 } from "./actor-text";
 import { useCursorSpring } from "./cursor-spring";
 import { toScreen } from "./cursor-target";
-import { LABEL_OFFSET, showsWriteLabel } from "./labels";
+import { LABEL_OFFSET, LABEL_SHADOW, showsWriteLabel } from "./labels";
 import { ClientMark } from "./marks";
 import { durations } from "./motion";
 import type {
@@ -55,10 +55,6 @@ const POINTER_PATH =
   "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z";
 const POINTER_SIZE = 24;
 const POINTER_TIP = 4.2 * (POINTER_SIZE / 24);
-
-/** A crisp edge inside the label and a soft two-layer shadow under it. */
-const LABEL_SHADOW =
-  "inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.14), 0 6px 16px -4px rgb(0 0 0 / 0.24)";
 
 function round(value: number): string {
   return String(Math.round(value * 100) / 100);
@@ -185,6 +181,7 @@ export function PresenceCursor({
               ? "rounded-[4px_11px_11px_11px]"
               : "rounded-[4px_12px_12px_12px] pb-1.5",
             kind === undefined ? "px-2.5" : "pr-2.5 pl-[3px]",
+            LABEL_SHADOW,
           )}
           data-cursor-label=""
           data-label-offset={labelOffset}
@@ -197,7 +194,6 @@ export function PresenceCursor({
             transform: `translateY(${labelOffset}px)`,
             backgroundColor: actor.color,
             color: textColor,
-            boxShadow: LABEL_SHADOW,
           }}
           tabIndex={leaving ? -1 : 0}
           type="button"
@@ -215,7 +211,9 @@ export function PresenceCursor({
                 showLabel={false}
               />
             )}{" "}
-            <span className="font-semibold">{actor.displayName}</span>{" "}
+            <span className="font-semibold" data-cursor-name="">
+              {actor.displayName}
+            </span>{" "}
             {model === null ? null : (
               <span
                 className="max-w-40 truncate opacity-75"

@@ -65,7 +65,9 @@ const NAME_PATTERNS: ReadonlyArray<readonly [RegExp, AgentBrand]> = [
   [/codex/i, "codex"],
   [/claude/i, "claude"],
   [/antigravity/i, "antigravity"],
-  [/copilot|github/i, "copilot"],
+  // Only Copilot's own names: other GitHub tools, such as an Actions
+  // runner, aren't Copilot.
+  [/copilot/i, "copilot"],
   [/cursor/i, "cursor"],
   [/open[\s_-]?code/i, "opencode"],
   [/\bzed\b/i, "zed"],

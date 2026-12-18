@@ -6,10 +6,22 @@ import { actorBrand, actorModelName } from "./actor-text";
 
 /** Gap between stacked labels, in screen pixels. */
 export const LABEL_GAP = 4;
+
+/**
+ * A crisp edge inside a cursor label or activity tag and a soft two-layer
+ * shadow under it. A Tailwind shadow, not an inline one, so the keyboard
+ * focus ring still draws over it.
+ */
+export const LABEL_SHADOW =
+  "shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18),0_1px_2px_rgb(0_0_0/0.14),0_6px_16px_-4px_rgb(0_0_0/0.24)]";
 /** Where a label sits relative to its cursor's tip, in screen pixels. */
 export const LABEL_OFFSET = { x: 12, y: 16 } as const;
 const LINE_HEIGHT = 22;
-const SECOND_LINE_HEIGHT = 16;
+/**
+ * What a write label adds to the cursor label: a 2px gap, a 16px line and
+ * 3px more padding below, so two lines are 43px tall.
+ */
+const SECOND_LINE_HEIGHT = 21;
 
 export interface LabelRect {
   id: string;

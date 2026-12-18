@@ -1,7 +1,7 @@
 // "Save this as Billing approved. Then try a compact layout, keep the old
 // version and let me compare them": an agent does it over MCP, then a
 // person does the same in the editor. The version list shows the Codex
-// agent's two-word name, its client mark, model and reasoning effort, and
+// agent's two-word name, its tool's logo and its model, and
 // the comparison draws both versions side by side at one width.
 
 import { expect, test } from "@playwright/test";
@@ -67,8 +67,8 @@ test("save, try a compact layout and compare, by MCP and in the editor", async (
     await expect(row.locator('[data-client-kind="codex"]')).toHaveCount(1);
     await badge.hover();
     const details = page.getByRole("tooltip").filter({ hasText: CODEX.name });
-    await expect(details).toContainText(CODEX.model);
-    await expect(details).toContainText(CODEX.reasoningEffort);
+    await expect(details).toContainText(CODEX.modelName);
+    await expect(details).not.toContainText(/reasoning|effort/i);
 
     // Compare, timing the move into the side-by-side view.
     const stopFrames = await startFrames(page);

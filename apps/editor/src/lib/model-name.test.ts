@@ -50,6 +50,15 @@ describe("readableModelName", () => {
       "GPT-6.3 Astra",
     );
     expect(readableModelName("GPT-5 (high)")).toBe("GPT-5");
+    expect(readableModelName("claude-opus-5-5 (high)")).toBe("Claude Opus 5.5");
+    expect(readableModelName("gpt-5-2025-08-07-high")).toBe("GPT-5");
+    expect(readableModelName("gpt-5-2025-08-07")).toBe("GPT-5");
+    expect(readableModelName("o3-2025-04-16-high")).toBe("o3");
+  });
+
+  it("doesn't read names inherited from Object", () => {
+    expect(readableModelName("constructor")).toBe("Constructor");
+    expect(readableModelName("toString")).toBe("ToString");
   });
 
   it("keeps a name that already reads as one", () => {

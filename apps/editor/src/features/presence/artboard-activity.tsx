@@ -14,6 +14,7 @@ import {
   readableTextColor,
 } from "./actor-text";
 import { toScreen } from "./cursor-target";
+import { LABEL_SHADOW } from "./labels";
 import { ClientMark } from "./marks";
 import type {
   CanvasTransform,
@@ -44,6 +45,7 @@ export function ArtboardActivityTag({
       className={cn(
         "pointer-events-auto inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-xs leading-4 outline-none transition-[filter] duration-100 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         kind === undefined ? "pl-2.5" : "pl-[3px]",
+        LABEL_SHADOW,
         className,
       )}
       data-activity={activity}
@@ -54,8 +56,6 @@ export function ArtboardActivityTag({
       style={{
         backgroundColor: actor.color,
         color: readableTextColor(actor.color),
-        boxShadow:
-          "inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.14), 0 6px 16px -4px rgb(0 0 0 / 0.24)",
       }}
       type="button"
     >

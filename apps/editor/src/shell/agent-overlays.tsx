@@ -118,13 +118,15 @@ export function AgentTag({
 
   const tagRef = useRef<HTMLDivElement>(null);
   const label = `${agent.name} · ${state}`;
-  // The tag's width in screen pixels, read once per label so the canvas
-  // can stack tags without measuring layout while it moves.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the width changes with the label
+  const showLogo = hasLogo(agent);
+  // The tag's width in screen pixels, read once per label (and again when
+  // the logo chip comes or goes) so the canvas can stack tags without
+  // measuring layout while it moves.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the width changes with the label and the logo chip
   useLayoutEffect(() => {
     const tag = tagRef.current;
     if (tag) tag.dataset.width = String(tag.offsetWidth);
-  }, [label]);
+  }, [label, showLogo]);
 
   return (
     <div
@@ -150,7 +152,7 @@ export function AgentTag({
         <span
           className={cn(
             "flex h-[22px] animate-agent-in items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-2xs text-agent-foreground group-focus-visible/tag:ring-2 group-focus-visible/tag:ring-ring group-focus-visible/tag:ring-offset-1",
-            hasLogo(agent) ? "pl-[3px]" : "pl-2.5",
+            showLogo ? "pl-[3px]" : "pl-2.5",
             LABEL_SHADOW,
             AGENT_BG[slot],
           )}

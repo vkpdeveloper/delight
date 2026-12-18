@@ -43,7 +43,9 @@ function isSnapshot(token: string): boolean {
 
 function word(token: string, family: string): string {
   const lower = token.toLowerCase();
-  const known = WORDS[lower];
+  // Own entries only, so a model called `constructor` isn't looked up on
+  // Object.prototype.
+  const known = Object.hasOwn(WORDS, lower) ? WORDS[lower] : undefined;
   if (known !== undefined) {
     // GPT writes "mini" and "nano" in lower case; other families don't.
     if ((lower === "mini" || lower === "nano") && family !== "gpt") {
@@ -67,9 +69,15 @@ function word(token: string, family: string): string {
  * A name that already reads like one, with spaces, is kept as it is.
  */
 export function readableModelName(id: string | undefined): string | null {
-  const raw = (id ?? "").trim();
-  if (raw === "" || raw.toLowerCase() === "unknown") return null;
-  if (/\s/.test(raw)) return raw.replace(EFFORT_SUFFIX, "").trim() || null;
+  const trimmed = (id ?? "").trim();
+  if (trimmed === "" || trimmed.toLowerCase() === "unknown") return null;
+  // Drop an effort written after the name first, so `claude-opus-5-5 (high)`
+  // reads the same as `claude-opus-5-5`.
+  const raw = /\s/.test(trimmed)
+    ? trimmed.replace(EFFORT_SUFFIX, "").trim()
+    : trimmed;
+  if (raw === "") return null;
+  if (/\s/.test(raw)) return raw;
 
   let text = raw
     // OpenRouter and friends: `anthropic/claude-sonnet-4.5`.
@@ -85,8 +93,12 @@ export function readableModelName(id: string | undefined): string | null {
     .replace(/[-_](?:latest|preview-\d{2}-\d{2})$/i, (match) =>
       match.toLowerCase().includes("preview") ? "-preview" : "",
     )
-    // Dates: `-2024-08-06`, `-20250929`.
-    .replace(/[-_]\d{4}-\d{2}-\d{2}$/, "");
+    // Dates: `-2024-08-06`, `-20250929`, also before an effort, as in
+    // `gpt-5-2025-08-07-high`.
+    .replace(
+      /[-_]\d{4}-\d{2}-\d{2}(?=$|[-_](?:minimal|low|medium|high|xhigh)$)/i,
+      "",
+    );
 
   const tokens = text.split(/[-_:\s]+/).filter((token) => token !== "");
   if (tokens.length === 0) return raw;

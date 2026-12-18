@@ -36,6 +36,7 @@ describe("agentBrandOf", () => {
   it("doesn't read words that only contain a tool's name", () => {
     expect(agentBrandFromClientName("example-client")).toBe("other");
     expect(agentBrandFromClientName("brazed")).toBe("other");
+    expect(agentBrandFromClientName("github-actions-agent")).toBe("other");
   });
 });
 

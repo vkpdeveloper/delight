@@ -650,6 +650,8 @@ export const AMBER = {
   clientKind: "codex",
   client: "Codex",
   model: "gpt-6.3-astra",
+  /** The model as the editor shows it. */
+  modelName: "GPT-6.3 Astra",
   reasoningEffort: "high",
 } as const;
 
@@ -658,6 +660,7 @@ export const COBALT = {
   clientKind: "claudeCode",
   client: "Claude Code",
   model: "claude-sonnet-4-5",
+  modelName: "Claude Sonnet 4.5",
   reasoningEffort: "medium",
 } as const;
 

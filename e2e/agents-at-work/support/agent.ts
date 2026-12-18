@@ -39,6 +39,8 @@ export interface ClientIdentity {
   clientName: string;
   clientVersion: string;
   model: string;
+  /** The model as the editor shows it. */
+  modelName: string;
   reasoningEffort: string;
 }
 
@@ -46,6 +48,7 @@ export const CODEX: ClientIdentity = {
   clientName: "codex-mcp-client",
   clientVersion: "0.98.0",
   model: "gpt-6.3-astra",
+  modelName: "GPT-6.3 Astra",
   reasoningEffort: "high",
 };
 
@@ -53,6 +56,7 @@ export const CLAUDE_CODE: ClientIdentity = {
   clientName: "claude-code",
   clientVersion: "2.3.1",
   model: "claude-sonnet-4-5",
+  modelName: "Claude Sonnet 4.5",
   reasoningEffort: "medium",
 };
 
