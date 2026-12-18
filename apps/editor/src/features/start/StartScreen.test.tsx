@@ -137,8 +137,12 @@ describe("projects home", () => {
     await userEvent.click(
       within(future).getByRole("button", { name: "future" }),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      /newer version/,
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((status) => /newer version/.test(status.textContent ?? "")),
+      ).toBe(true),
     );
     expect(calls.some((c) => c.method === "open")).toBe(false);
   });
