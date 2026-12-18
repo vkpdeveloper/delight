@@ -232,17 +232,17 @@ impl<B: Backend> McpTools<B> {
         let declaration = validate_declaration(&input.agent)?;
         let project = self.backend.project(&input.project_id)?;
         let previous = session.actor(&project.id).cloned();
-        let others = self.backend.agents(&project.id)?;
-        let actor = assign_identity(
-            &declaration,
-            session.session_id(),
-            session.client(),
-            previous.as_ref(),
-            &others,
-        );
-        if previous.as_ref() != Some(&actor) {
-            self.backend.register_agent(&project.id, &actor)?;
-        }
+        let actor = self
+            .backend
+            .claim_agent(&project.id, previous.as_ref(), &|others| {
+                assign_identity(
+                    &declaration,
+                    session.session_id(),
+                    session.client(),
+                    previous.as_ref(),
+                    others,
+                )
+            })?;
         session.declare(declaration, project.id.clone(), actor.clone());
 
         let outlines = self.page_outlines(&project.id, input.page_id.as_ref())?;
