@@ -11,6 +11,7 @@
 mod lifecycle;
 mod live;
 mod tools;
+mod undo;
 
 use crate::{AppState, config::Config, metrics::Metrics};
 use axum::Router;
@@ -27,7 +28,7 @@ use tokio::task::JoinHandle;
 #[derive(Clone)]
 pub struct App {
     runtime: Runtime,
-    tools: Arc<McpTools<Runtime>>,
+    tools: Arc<McpTools<undo::Undoable<Runtime>>>,
     sessions: Arc<Mutex<HashMap<AgentSessionId, Arc<Mutex<AgentSession>>>>>,
     viewers: Arc<Mutex<HashMap<crate::boundary::ConnectionId, live::Viewer>>>,
     ticker: Arc<Mutex<Option<JoinHandle<()>>>>,
@@ -43,7 +44,7 @@ impl App {
             .ok()
             .map(|_| runtime.hub().spawn_ticker());
         Ok(Arc::new(Self {
-            tools: Arc::new(McpTools::new(runtime.clone())),
+            tools: Arc::new(McpTools::new(undo::Undoable::new(runtime.clone()))),
             runtime,
             sessions: Arc::default(),
             viewers: Arc::default(),
