@@ -463,6 +463,22 @@ pub fn render(
              stopped, and checks that needed a running server didn't run.\n",
             exit_code.map_or_else(String::new, |code| format!(", exit code {code}"))
         );
+        let last: Vec<String> = samples
+            .iter()
+            .rev()
+            .take(3)
+            .rev()
+            .map(|s| {
+                format!(
+                    "{:.1} MiB at {:.0}% CPU",
+                    mib(s.rss_bytes as f64),
+                    s.cpu_pct
+                )
+            })
+            .collect();
+        if !last.is_empty() {
+            let _ = writeln!(md, "Last process samples: {}.\n", last.join(", "));
+        }
     }
     let integrity_passed = !integrity.is_empty()
         && integrity
@@ -472,11 +488,14 @@ pub fn render(
         md,
         "Integrity: **{}** ({}). Write acknowledgement p50 {}, p95 {}, p99 {}. Peak RSS {}.\n",
         if integrity_passed {
-            "passed"
+            "passed".to_string()
         } else if integrity.is_empty() {
-            "not run"
+            died.map_or_else(
+                || "not run".to_string(),
+                |when| format!("not run: the server was killed {when}"),
+            )
         } else {
-            "FAILED"
+            "FAILED".to_string()
         },
         integrity
             .iter()
@@ -754,7 +773,14 @@ pub fn render(
         }
     }
     if integrity.is_empty() {
-        let _ = writeln!(md, "No integrity check ran.");
+        match died {
+            Some(when) => {
+                let _ = writeln!(md, "No integrity check ran: the server was killed {when}.");
+            }
+            None => {
+                let _ = writeln!(md, "No integrity check ran.");
+            }
+        }
     }
 
     let json = json!({
@@ -849,16 +875,16 @@ mod tests {
     }
 
     #[test]
-    fn trace_summary_reports_a_server_that_stopped_during_the_trace() {
+    fn trace_summary_reports_a_server_killed_during_seeding() {
         let profile = Profile::parse(include_str!(
             "../../../../perf/load/profiles/small-server.toml"
         ))
         .unwrap();
         let info = parse_info(
             "warmup_minutes=1\nminutes=5\noom_killed=true\nserver_exit_code=137\n\
-             server_died=during the trace\n",
+             server_died=during seeding\n",
         );
-        let samples = parse_samples("1000,1048576000,98\n");
+        let samples = parse_samples("1000,24012390,0\n6000,1040187392,98\n11000,1131413504,97\n");
         let (md, summary) = render(
             &profile,
             &Value::Null,
@@ -869,8 +895,13 @@ mod tests {
             &[],
         );
         assert!(md.contains("SHORT CHECK: not a performance gate"), "{md}");
-        assert!(md.contains("The server stopped during the trace"), "{md}");
+        assert!(md.contains("The server stopped during seeding"), "{md}");
         assert!(md.contains("exit code 137"), "{md}");
+        assert!(md.contains("1079.0 MiB at 97% CPU"), "{md}");
+        assert!(
+            md.contains("not run: the server was killed during seeding"),
+            "{md}"
+        );
         assert_eq!(summary["integrityPassed"], false);
         let oom = summary["targets"]
             .as_array()

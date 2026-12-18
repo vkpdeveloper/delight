@@ -370,8 +370,11 @@ if [[ "$TRACE_STATUS" != 0 ]]; then
     wait "$SAMPLER_PID" 2>/dev/null || true
     SAMPLER_PID=""
     info swap_used_after "$(swap_used_bytes)"
-    record_server_stop "during the trace"
-    say "The server stopped during the trace; summary of what was measured"
+    # dataset.json is written once seeding has finished.
+    WHEN="during the trace"
+    [[ -f "$RUN_DIR/dataset.json" ]] || WHEN="during seeding"
+    record_server_stop "$WHEN"
+    say "The server stopped $WHEN; summary of what was measured"
     "$SIM" trace summary --profile "$PROFILE" --out "$RUN_DIR" || die "writing the summary failed"
     cat "$RUN_DIR/summary.md"
     echo
