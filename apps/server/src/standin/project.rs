@@ -386,6 +386,7 @@ impl Worker {
                     enforcement: Enforcement::Guided,
                     rules: Vec::new(),
                 },
+                exceptions: Vec::new(),
             }),
             Subscription::Presence(_) => Snapshot::Presence(PresenceSnapshot {
                 presence: self.presence_list(),
