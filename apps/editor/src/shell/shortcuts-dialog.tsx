@@ -51,6 +51,7 @@ function sections(): { title: string; rows: readonly Row[] }[] {
       title: "Editor",
       rows: [
         ["Command menu", SHORTCUTS.commandMenu],
+        ["Copy selection reference", SHORTCUTS.copyReference],
         ["Keyboard shortcuts", SHORTCUTS.shortcuts],
         ["Switch editor theme", SHORTCUTS.theme],
       ],

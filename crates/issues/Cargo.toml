@@ -1,0 +1,13 @@
+[package]
+name = "delight-issues"
+version = "0.1.0"
+edition.workspace = true
+description = "Delight's issue list over time: revalidation after edits, exceptions, stale and superseded results, filters and the checks a write reports"
+
+[dependencies]
+delight-engine = { path = "../engine" }
+delight-lint = { path = "../lint" }
+delight-protocol = { path = "../protocol" }
+
+[dev-dependencies]
+serde_json = "1"

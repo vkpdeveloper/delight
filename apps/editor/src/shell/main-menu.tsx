@@ -1,7 +1,9 @@
 import {
   ChevronDown,
   Command,
+  History,
   Keyboard,
+  Link as LinkIcon,
   PanelLeft,
   Presentation,
 } from "lucide-react";
@@ -30,6 +32,7 @@ export function MainMenu() {
   const theme = useEditorState((s) => s.theme);
   const agentMotion = useEditorState((s) => s.agentMotion);
   const panelsHidden = useEditorState((s) => s.panelsHidden);
+  const selected = useEditorState((s) => s.selection.length > 0);
 
   return (
     <Menu>
@@ -56,6 +59,19 @@ export function MainMenu() {
         >
           <Icon icon={Keyboard} />
           Keyboard shortcuts
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem
+          disabled={!selected}
+          onClick={() => void actions.copySelectionReference()}
+          shortcut={formatShortcut(SHORTCUTS.copyReference)}
+        >
+          <Icon icon={LinkIcon} />
+          Copy selection reference
+        </MenuItem>
+        <MenuItem onClick={() => actions.setHistoryOpen(true)}>
+          <Icon icon={History} />
+          Version history
         </MenuItem>
         <MenuSeparator />
         <MenuRadioGroup

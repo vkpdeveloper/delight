@@ -14,7 +14,11 @@ path = "src/main.rs"
 
 [dependencies]
 delight-protocol = { path = "../../crates/protocol" }
+delight-engine = { path = "../../crates/engine" }
+delight-issues = { path = "../../crates/issues" }
+delight-lint = { path = "../../crates/lint" }
 delight-mcp = { path = "../../crates/mcp" }
+delight-render = { path = "../../crates/render" }
 delight-runtime = { path = "../../crates/runtime" }
 delight-sync = { path = "../../crates/sync" }
 delight-undo = { path = "../../crates/undo" }
@@ -27,6 +31,7 @@ sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+delight-auth = { path = "../../crates/auth" }
 
 [dev-dependencies]
 tempfile = "3"

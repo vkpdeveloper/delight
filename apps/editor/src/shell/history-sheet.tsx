@@ -3,7 +3,15 @@ import { Dialog, SheetContent } from "@/components/ui/dialog";
 import { formatTime } from "@/panels/time";
 import { Avatar, describeModel } from "@/shell/agent-identity";
 import { useEditor, useEditorState } from "@/shell/context";
+import { useShellLayout } from "@/shell/layout";
 import { SaveState } from "@/shell/save-state";
+
+/**
+ * On a phone, history rises from the bottom edge like the details sheet,
+ * so it is in reach of a thumb and the artboard above stays in sight.
+ */
+const PHONE_SHEET =
+  "top-auto! left-2! w-auto! max-h-[75dvh]! data-starting-style:translate-x-0! data-starting-style:translate-y-4! data-ending-style:translate-x-0! data-ending-style:translate-y-4!";
 
 /**
  * Version history: named checkpoints, newest first, each saying who made
@@ -13,6 +21,7 @@ import { SaveState } from "@/shell/save-state";
 export function HistorySheet() {
   const { actions, data } = useEditor();
   const open = useEditorState((s) => s.historyOpen);
+  const phone = useShellLayout() === "phone";
   const checkpoints = [...data.checkpoints].sort((a, b) =>
     b.at.localeCompare(a.at),
   );
@@ -22,6 +31,7 @@ export function HistorySheet() {
   return (
     <Dialog open={open} onOpenChange={(next) => actions.setHistoryOpen(next)}>
       <SheetContent
+        className={phone ? PHONE_SHEET : undefined}
         title="Version history"
         description="Checkpoints for this project. Agents make one before large changes."
       >

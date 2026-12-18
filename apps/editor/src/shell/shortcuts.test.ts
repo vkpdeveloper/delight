@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatShortcut,
   isEditableTarget,
+  isInsideClosingWidget,
   isInsideWidget,
   matchesShortcut,
 } from "@/shell/shortcuts";
@@ -95,6 +96,22 @@ describe("targets", () => {
     document.body.append(dialog);
     expect(isInsideWidget(inside)).toBe(true);
     expect(isInsideWidget(document.body)).toBe(false);
+    dialog.remove();
+  });
+
+  it("knows when the widget holding focus is closing", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const input = document.createElement("input");
+    dialog.append(input);
+    document.body.append(dialog);
+    expect(isInsideClosingWidget(input)).toBe(false);
+    dialog.setAttribute("data-ending-style", "");
+    expect(isInsideClosingWidget(input)).toBe(true);
+    dialog.removeAttribute("data-ending-style");
+    dialog.setAttribute("data-closed", "");
+    expect(isInsideClosingWidget(input)).toBe(true);
+    expect(isInsideClosingWidget(document.body)).toBe(false);
     dialog.remove();
   });
 });

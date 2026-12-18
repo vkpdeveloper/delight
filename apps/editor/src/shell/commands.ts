@@ -56,12 +56,13 @@ export const SHORTCUTS = {
   issues: { code: "Digit0", alt: true },
   findLayer: { code: "KeyF", mod: true },
   theme: { code: "KeyT", mod: true, alt: true },
+  copyReference: { code: "KeyC", alt: true, shift: true },
 } satisfies Record<string, Shortcut>;
 
 /** Every action in the shell, each with a keyboard route. */
 export function createCommands(
   actions: EditorActions,
-  data: ShellData,
+  _data: ShellData,
 ): Command[] {
   const commands: Command[] = TOOLS.map(
     ({ tool, label, shortcut }): Command => ({
@@ -199,18 +200,6 @@ export function createCommands(
     },
   );
 
-  for (const agent of data.collaborators) {
-    if (agent.kind !== "agent") continue;
-    commands.push({
-      id: `agent.follow.${agent.id}`,
-      label: `Follow ${agent.name}`,
-      group: "Agents",
-      keywords: [agent.client, agent.model].filter(Boolean).join(" "),
-      run: () => actions.follow(agent.id),
-      when: (s) => s.following !== agent.id,
-    });
-  }
-
   commands.push(
     {
       id: "agent.stop-following",
@@ -277,6 +266,17 @@ export function createCommands(
       when: (s) => s.saveState.status === "failed",
     },
     {
+      id: "editor.copy-reference",
+      label: "Copy selection reference",
+      group: "Editor",
+      shortcut: SHORTCUTS.copyReference,
+      keywords: "link agent selection share",
+      run: () => {
+        void actions.copySelectionReference();
+      },
+      when: (s) => s.selection.length > 0,
+    },
+    {
       id: "editor.share",
       label: "Copy link to this project",
       group: "Editor",
@@ -287,6 +287,30 @@ export function createCommands(
     },
   );
 
+  return commands;
+}
+
+/**
+ * Follow commands for the agents here now. Agents come and go while the
+ * editor is open, so the command menu asks for these each time it opens
+ * rather than keeping a list made at start.
+ */
+export function agentCommands(
+  actions: EditorActions,
+  data: ShellData,
+): Command[] {
+  const commands: Command[] = [];
+  for (const agent of data.collaborators) {
+    if (agent.kind !== "agent") continue;
+    commands.push({
+      id: `agent.follow.${agent.id}`,
+      label: `Follow ${agent.name}`,
+      group: "Agents",
+      keywords: [agent.client, agent.model].filter(Boolean).join(" "),
+      run: () => actions.follow(agent.id),
+      when: (s) => s.following !== agent.id,
+    });
+  }
   return commands;
 }
 

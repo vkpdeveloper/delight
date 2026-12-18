@@ -5,6 +5,7 @@ import {
   useContext,
 } from "react";
 import type { CanvasSlotProps } from "@/shell/canvas-contract";
+import type { ShellLayout } from "@/shell/layout";
 
 /**
  * The slot registry: the places in the shell that features fill.
@@ -31,6 +32,17 @@ export interface PresenceSlotProps {
   className?: string;
 }
 
+/**
+ * Version history. What fills it draws its own sheet, and any view it
+ * opens over the canvas, while `open` is true. On a phone the stand-in
+ * sheet rises from the bottom edge; `layout` lets a feature do the same.
+ */
+export interface HistorySlotProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  layout: ShellLayout;
+}
+
 /** Every slot, with the props the shell passes to what fills it. */
 export interface ShellSlotProps {
   /** The canvas in the middle of the window. */
@@ -49,6 +61,8 @@ export interface ShellSlotProps {
   issues: PanelSlotProps;
   /** Who is here, in the inspector header and the narrow top bar. */
   presence: PresenceSlotProps;
+  /** Version history, compare and restore, opened from the menus. */
+  history: HistorySlotProps;
 }
 
 export type ShellSlotName = keyof ShellSlotProps;

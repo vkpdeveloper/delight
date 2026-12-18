@@ -1,0 +1,26 @@
+# W2-12 acceptance: a Codex agent and a Claude Code agent edit Billing on
+# the seeded Atom project, a few writes each, so the attribution view has
+# changes from both to show and filter.
+
+name = "two agents on Billing"
+note = "Attribution check: who changed what, with client, model and effort."
+project = "prj_atom0000001"
+duration_secs = 30
+max_writes = 4
+pause_ms = 100
+
+[[agents]]
+client_name = "codex-mcp-client"
+client_version = "0.80.0"
+model = "gpt-6.3-astra"
+reasoning_effort = "high"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"
+
+[[agents]]
+client_name = "claude-code"
+client_version = "2.1.0"
+model = "claude-sonnet-4-5"
+reasoning_effort = "medium"
+artboard = "ab_billing0001"
+parent = "n_billingmain1"

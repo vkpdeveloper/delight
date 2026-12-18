@@ -42,6 +42,7 @@ impl Lifecycle for App {
             if let Some(ticker) = lock(&app.ticker).take() {
                 ticker.abort();
             }
+            app.render.shutdown().await;
             let runtime = app.runtime.clone();
             let _ = tokio::task::spawn_blocking(move || runtime.shutdown()).await;
         })

@@ -17,6 +17,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ShellData } from "@/data/model";
+import { useRenderWorker } from "@/features/render-worker";
 import { LiveUndo } from "@/features/undo";
 import { Presence } from "@/motion";
 import { EditorProvider, useEditor } from "@/shell/context";
@@ -36,6 +37,8 @@ export interface LiveEditorProps {
 
 export function LiveEditor({ projectId, socketUrl }: LiveEditorProps) {
   const [session, setSession] = useState<LiveSession | null>(null);
+  // Lend this tab's preview to the runtime's rendered checks.
+  useRenderWorker(projectId);
 
   useEffect(() => {
     const next = new LiveSession(projectId, socketUrl);

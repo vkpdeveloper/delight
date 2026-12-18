@@ -16,9 +16,13 @@ use crate::{
 use axum::{
     Form,
     extract::{Query, Request, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header},
     middleware::Next,
     response::{Html, IntoResponse, Redirect, Response},
+};
+use delight_auth::{
+    HostRules, Permissions,
+    link::{Gate, decode_next, encode_next, gate},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -31,6 +35,8 @@ use std::{
 use tokio::sync::watch;
 
 pub const SESSION_COOKIE: &str = "delight_session";
+/// Where to go after sign-in, set when someone opens a link without a session.
+pub const NEXT_COOKIE: &str = "delight_next";
 const LINK_PREFIX: &str = "dls_";
 const LINK_LIFETIME_SECS: u64 = 15 * 60;
 const SESSION_LIFETIME: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -45,6 +51,9 @@ pub struct Viewer {
     pub name: String,
     pub color: String,
     pub signed_in: bool,
+    /// What this person may do: everything on this computer, or what their
+    /// sign-in link allowed.
+    pub permissions: Permissions,
     /// The sign-in session this viewer came from, by its hash. `None` when
     /// nobody needs to sign in.
     #[serde(skip)]
@@ -58,6 +67,7 @@ struct ViewerSession {
 
 pub struct Access {
     config: Arc<Config>,
+    rules: HostRules,
     local: Viewer,
     sessions: Mutex<HashMap<String, ViewerSession>>,
     /// Counts sign-outs, so live connections can check their session at once.
@@ -75,42 +85,10 @@ struct LinkFile {
 struct Link {
     token_sha256: String,
     expires_at: u64,
-}
-
-fn strip_port(host: &str) -> &str {
-    if let Some(rest) = host.strip_prefix('[') {
-        return rest.split(']').next().unwrap_or(rest);
-    }
-    match host.rsplit_once(':') {
-        Some((name, port)) if port.chars().all(|c| c.is_ascii_digit()) && !name.contains(':') => {
-            name
-        }
-        _ => host,
-    }
-}
-
-fn is_loopback_name(host: &str) -> bool {
-    let host = host.to_ascii_lowercase();
-    host == "localhost"
-        || host.ends_with(".localhost")
-        || host
-            .parse::<std::net::IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback())
-}
-
-fn url_host(url: &str) -> Option<&str> {
-    let rest = url.split_once("://")?.1;
-    let authority = rest.split(['/', '?', '#']).next()?;
-    Some(authority.rsplit('@').next().unwrap_or(authority))
-}
-
-fn url_origin(url: &str) -> Option<String> {
-    let scheme = url.split_once("://")?.0;
-    Some(format!(
-        "{}://{}",
-        scheme.to_ascii_lowercase(),
-        url_host(url)?.to_ascii_lowercase()
-    ))
+    /// What the session it starts may do. Links made before permissions
+    /// existed give all of them.
+    #[serde(default)]
+    permissions: Permissions,
 }
 
 fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
@@ -131,10 +109,18 @@ impl Access {
             name: config.person_name.clone(),
             color: PERSON_COLORS[0].into(),
             signed_in: true,
+            permissions: Permissions::all(),
             session: None,
+        };
+        let rules = HostRules {
+            remote: config.remote,
+            public_url: config.public_url.clone(),
+            allowed_hosts: config.allowed_hosts.clone(),
+            allowed_origins: config.allowed_origins.clone(),
         };
         Self {
             config,
+            rules,
             local,
             sessions: Mutex::new(HashMap::new()),
             signouts: watch::Sender::new(0),
@@ -147,53 +133,11 @@ impl Access {
     }
 
     pub fn host_allowed(&self, host: &str) -> bool {
-        let host = host.trim().to_ascii_lowercase();
-        let name = strip_port(&host);
-        if is_loopback_name(name) {
-            return true;
-        }
-        if let Some(public) = self.config.public_url.as_deref().and_then(url_host)
-            && (public.eq_ignore_ascii_case(&host) || strip_port(public).eq_ignore_ascii_case(name))
-        {
-            return true;
-        }
-        if self
-            .config
-            .allowed_hosts
-            .iter()
-            .any(|h| h.eq_ignore_ascii_case(&host) || h.eq_ignore_ascii_case(name))
-        {
-            return true;
-        }
-        // Remote access with no names configured accepts the addresses people type.
-        self.config.remote
-            && self.config.public_url.is_none()
-            && self.config.allowed_hosts.is_empty()
+        self.rules.host_allowed(host)
     }
 
     pub fn origin_allowed(&self, origin: &str, host: Option<&str>) -> bool {
-        let origin = origin.trim().trim_end_matches('/').to_ascii_lowercase();
-        if origin == "null" {
-            return false;
-        }
-        if let Some(host) = host
-            && url_host(&origin).is_some_and(|h| h.eq_ignore_ascii_case(host.trim()))
-        {
-            return true;
-        }
-        if self
-            .config
-            .public_url
-            .as_deref()
-            .and_then(url_origin)
-            .is_some_and(|o| o == origin)
-        {
-            return true;
-        }
-        self.config
-            .allowed_origins
-            .iter()
-            .any(|o| o.trim_end_matches('/').eq_ignore_ascii_case(&origin))
+        self.rules.origin_allowed(origin, host)
     }
 
     /// The signed-in person for a request, if any.
@@ -234,7 +178,7 @@ impl Access {
         self.signouts.subscribe()
     }
 
-    fn start_session(&self) -> String {
+    fn start_session(&self, permissions: Permissions) -> String {
         let token = random_hex(32);
         let mut sessions = lock(&self.sessions);
         let now = Instant::now();
@@ -256,6 +200,7 @@ impl Access {
                     name: self.config.person_name.clone(),
                     color: PERSON_COLORS[n % PERSON_COLORS.len()].into(),
                     signed_in: true,
+                    permissions,
                     session: None,
                 },
                 expires: now + SESSION_LIFETIME,
@@ -271,25 +216,34 @@ impl Access {
         }
     }
 
+    /// The session cookie. `SameSite=Lax`, so a design link opened from
+    /// chat or mail arrives signed in; other sites still can't send it with
+    /// their own requests, and every request that changes something is also
+    /// checked against its `Origin`.
     fn session_cookie(&self, token: &str, max_age: u64) -> HeaderValue {
+        self.cookie(SESSION_COOKIE, token, max_age)
+    }
+
+    fn cookie(&self, name: &str, value: &str, max_age: u64) -> HeaderValue {
         let secure = if self.config.secure_cookies() {
             "; Secure"
         } else {
             ""
         };
         HeaderValue::from_str(&format!(
-            "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
+            "{name}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"
         ))
         .unwrap_or_else(|_| HeaderValue::from_static(""))
     }
 
-    /// Uses up a sign-in link: `Ok(true)` only once the link is gone from the
-    /// file, so it can't be used twice. Links live in a file so `delight
-    /// signin-link` works while the server runs; both hold a lock shared
-    /// between processes for the whole read, change and replace.
-    fn redeem_link(&self, token: &str) -> Result<bool, Error> {
+    /// Uses up a sign-in link and returns what its session may do, only once
+    /// the link is gone from the file, so it can't be used twice. Links live
+    /// in a file so `delight signin-link` works while the server runs; both
+    /// hold a lock shared between processes for the whole read, change and
+    /// replace.
+    fn redeem_link(&self, token: &str) -> Result<Option<Permissions>, Error> {
         if !token.starts_with(LINK_PREFIX) {
-            return Ok(false);
+            return Ok(None);
         }
         let path = self.config.signin_links_path();
         let _lock = FileLock::acquire(&path).map_err(|e| Error::io(e, "the sign-in link list"))?;
@@ -300,7 +254,8 @@ impl Access {
         let found = file
             .links
             .iter()
-            .any(|l| l.token_sha256 == hash && l.expires_at > now);
+            .find(|l| l.token_sha256 == hash && l.expires_at > now)
+            .map(|l| l.permissions);
         file.links
             .retain(|l| l.token_sha256 != hash && l.expires_at > now);
         if file.links.len() != before {
@@ -325,8 +280,14 @@ fn save_links(path: &Path, file: &mut LinkFile) -> Result<(), Error> {
     write_private(path, &bytes).map_err(|e| Error::io(e, "the sign-in link list"))
 }
 
-/// Creates a one-time sign-in link and returns its address.
+/// Creates a one-time sign-in link with every permission and returns its address.
 pub fn create_signin_link(config: &Config) -> Result<String, Error> {
+    create_signin_link_with(config, Permissions::all())
+}
+
+/// Creates a one-time sign-in link whose session may do only what
+/// `permissions` allows, and returns its address.
+pub fn create_signin_link_with(config: &Config, permissions: Permissions) -> Result<String, Error> {
     let path = config.signin_links_path();
     let _lock = FileLock::acquire(&path).map_err(|e| Error::io(e, "the sign-in link list"))?;
     let mut file = read_links(&path)?;
@@ -337,6 +298,7 @@ pub fn create_signin_link(config: &Config) -> Result<String, Error> {
     file.links.push(Link {
         token_sha256: sha256_hex(&token),
         expires_at: now + LINK_LIFETIME_SECS,
+        permissions,
     });
     save_links(&path, &mut file)?;
     Ok(format!("{}/auth/signin?token={token}", config.base_url()))
@@ -450,34 +412,42 @@ pub struct RedeemForm {
     token: String,
 }
 
-pub async fn redeem(State(state): State<Arc<AppState>>, Form(form): Form<RedeemForm>) -> Response {
+pub async fn redeem(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Form(form): Form<RedeemForm>,
+) -> Response {
     let access = state.access.clone();
     let token = form.token;
     let redeemed = tokio::task::spawn_blocking(move || access.redeem_link(&token))
         .await
         .unwrap_or_else(|e| Err(Error::internal(e.to_string())));
-    let ok = match redeemed {
-        Ok(ok) => ok,
+    let permissions = match redeemed {
+        Ok(Some(permissions)) => permissions,
+        Ok(None) => {
+            return Error::new(
+                ErrorCode::Unauthorized,
+                "This sign-in link was already used or has run out. Make a new one with `delight signin-link`.",
+            )
+            .into_response();
+        }
         Err(err) => {
             tracing::error!(error = %err.message(), "couldn't use up a sign-in link");
             return err.into_response();
         }
     };
-    if !ok {
-        return Error::new(
-            ErrorCode::Unauthorized,
-            "This sign-in link was already used or has run out. Make a new one with `delight signin-link`.",
-        )
-        .into_response();
-    }
-    let session = state.access.start_session();
-    let mut response = Redirect::to("/").into_response();
-    response.headers_mut().insert(
+    let session = state.access.start_session(permissions);
+    // Back to the design link that asked for sign-in, rebuilt from its IDs.
+    let next = cookie(&headers, NEXT_COOKIE).map_or_else(|| "/".into(), |n| decode_next(&n));
+    let mut response = Redirect::to(&next).into_response();
+    let set = response.headers_mut();
+    set.append(
         header::SET_COOKIE,
         state
             .access
             .session_cookie(&session, SESSION_LIFETIME.as_secs()),
     );
+    set.append(header::SET_COOKIE, state.access.cookie(NEXT_COOKIE, "", 0));
     response
 }
 
@@ -487,6 +457,67 @@ pub async fn signout(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
     response
         .headers_mut()
         .insert(header::SET_COOKIE, state.access.session_cookie("", 0));
+    response
+}
+
+/// Serves the editor, or a sign-in page when sign-in is required and the
+/// request has no session. A design link never grants access by itself; the
+/// page remembers it, so the person lands on it after signing in.
+pub async fn editor(
+    State(state): State<Arc<AppState>>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
+    let reading = method == Method::GET || method == Method::HEAD;
+    let path = uri.path();
+    let routed = path.starts_with("/api/") || path == "/mcp" || path == "/ws";
+    if reading && !routed {
+        let signed_in = state.access.viewer(&headers).is_some();
+        let required = state.access.signin_required();
+        if let Gate::SignIn { next } = gate(path, uri.query(), required, signed_in) {
+            return signin_needed(&state, &next);
+        }
+    }
+    crate::editor::serve(method, uri, headers).await
+}
+
+fn signin_needed(state: &AppState, next: &str) -> Response {
+    let (title, lead) = if next.starts_with("/p/") {
+        (
+            "Sign in to open this design",
+            "This Delight server asks people to sign in, and a design link doesn't sign you in by itself.",
+        )
+    } else {
+        (
+            "Sign in to Delight",
+            "This Delight server asks people to sign in.",
+        )
+    };
+    let body = format!(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title}</title>\
+<style>body{{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#111;color:#eee}}main{{max-width:24rem;text-align:center;line-height:1.5}}code{{background:#8883;padding:.1rem .3rem;border-radius:.25rem}}</style></head>\
+<body><main><h1>{title}</h1><p>{lead} Ask the person who runs Delight for a sign-in link; they make one with <code>delight signin-link</code>.</p>\
+<p>After you sign in, you'll come back here.</p></main></body></html>"
+    );
+    let mut response = (
+        StatusCode::UNAUTHORIZED,
+        [
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; style-src 'unsafe-inline'",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        Html(body),
+    )
+        .into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        state
+            .access
+            .cookie(NEXT_COOKIE, &encode_next(next), LINK_LIFETIME_SECS),
+    );
     response
 }
 
@@ -530,7 +561,7 @@ mod tests {
         assert!(access.host_allowed("delight.example.com"));
         assert!(!access.host_allowed("other.example.com"));
         assert!(access.viewer(&HeaderMap::new()).is_none());
-        let token = access.start_session();
+        let token = access.start_session(Permissions::all());
         let mut headers = HeaderMap::new();
         headers.insert(
             header::COOKIE,
@@ -544,12 +575,5 @@ mod tests {
                 .unwrap()
                 .contains("Secure")
         );
-    }
-
-    #[test]
-    fn strips_ports() {
-        assert_eq!(strip_port("localhost:80"), "localhost");
-        assert_eq!(strip_port("[::1]:80"), "::1");
-        assert_eq!(strip_port("example.com"), "example.com");
     }
 }

@@ -259,6 +259,15 @@ impl<B: Backend> Backend for Undoable<B> {
         self.inner.register_agent(project, actor)
     }
 
+    fn claim_agent(
+        &self,
+        project: &ProjectId,
+        previous: Option<&Actor>,
+        assign: &dyn Fn(&[Actor]) -> Actor,
+    ) -> BackendResult<Actor> {
+        self.inner.claim_agent(project, previous, assign)
+    }
+
     /// Commits the write and records it as the writer's newest undo step.
     fn write(&self, request: &WriteRequest, actor: &Actor) -> BackendResult<WriteResult> {
         let reader = self.reader(&request.project_id);
