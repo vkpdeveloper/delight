@@ -154,7 +154,7 @@ fn serve(mut config: Config) -> ExitCode {
         if let Ok(addr) = listener.local_addr() {
             config.addr = addr;
         }
-        let state = match AppState::new(config) {
+        let state = match delight_server::app::state(config) {
             Ok(state) => state,
             Err(err) => {
                 eprintln!("Couldn't use the projects folder: {err}");
