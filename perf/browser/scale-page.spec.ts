@@ -10,7 +10,13 @@ import {
   SCREENS,
   screenArtboard,
 } from "./dataset";
-import { cameraKey, idle, openEditor, scene } from "./support/editor";
+import {
+  cameraKey,
+  idle,
+  openEditor,
+  saveFailure,
+  scene,
+} from "./support/editor";
 import {
   browserInfo,
   FRAME_BUDGET_MS,
@@ -214,7 +220,11 @@ test("the 100,000-node page pans and zooms at 60 fps", async ({
       load.initialInteractionDelayMs,
       "the canvas answered input while loading",
     ).not.toBeNull();
+  } catch (error) {
+    await saveFailure(page, server, "scale-page", info, error);
+    throw error;
   } finally {
+    await saveFailure(page, server, "scale-page", info);
     await server.stop();
   }
 });

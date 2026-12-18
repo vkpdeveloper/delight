@@ -14,7 +14,9 @@ import {
   focusCanvas,
   idle,
   openEditor,
+  saveFailure,
   scene,
+  step,
 } from "./support/editor";
 import {
   FRAME_BUDGET_MS,
@@ -82,9 +84,9 @@ async function visibleCells(page: Page, count: number): Promise<Target[]> {
     return found;
   });
   if (cells.length === 0) return [];
-  const step = Math.max(1, Math.floor(cells.length / count));
+  const stride = Math.max(1, Math.floor(cells.length / count));
   const picked: Target[] = [];
-  for (let i = 0; i < cells.length && picked.length < count; i += step) {
+  for (let i = 0; i < cells.length && picked.length < count; i += stride) {
     const cell = cells[i];
     if (cell) picked.push(cell);
   }
@@ -172,6 +174,53 @@ async function selectTimed(page: Page, target: Target): Promise<Selected> {
   };
 }
 
+/** The page point at the middle of the canvas, from the world transform. */
+async function viewCenter(page: Page): Promise<{ x: number; y: number }> {
+  return page.evaluate(() => {
+    const root = document.querySelector(".dl-canvas");
+    const world = document.querySelector<HTMLElement>(".dl-world");
+    if (!root || !world) return { x: Number.NaN, y: Number.NaN };
+    const area = root.getBoundingClientRect();
+    const m = new DOMMatrixReadOnly(world.style.transform || "none");
+    return {
+      x: Math.round((area.width / 2 - m.e) / m.a),
+      y: Math.round((area.height / 2 - m.f) / m.a),
+    };
+  });
+}
+
+/**
+ * Waits until the huge artboard is mounted with at least `cells` cells in
+ * the DOM, and returns how long that took, or null when it never did.
+ */
+async function waitForCells(
+  page: Page,
+  cells: number,
+  timeoutMs: number,
+): Promise<number | null> {
+  const started = Date.now();
+  try {
+    await page.waitForFunction(
+      ({ id, want }) => {
+        const world = document.querySelector(".dl-world");
+        if (!world?.querySelector(`[data-artboard-id="${id}"]`)) return false;
+        let n = 0;
+        for (const el of world.querySelectorAll("[data-node-id]")) {
+          if (/^n_h\d{3}cell\d{2}$/.test(el.getAttribute("data-node-id") ?? ""))
+            n++;
+          if (n >= want) return true;
+        }
+        return false;
+      },
+      { id: HUGE_ARTBOARD, want: cells },
+      { timeout: timeoutMs, polling: 100 },
+    );
+    return Date.now() - started;
+  } catch {
+    return null;
+  }
+}
+
 test("one huge artboard keeps selection and pan responsive", async ({
   page,
   browser,
@@ -185,11 +234,15 @@ test("one huge artboard keeps selection and pan responsive", async ({
       "huge-artboard",
     );
 
+    step("fitting the huge artboard");
     await cameraKey(page, "Shift+Digit2");
     await idle(page, 2_000);
     const fitZoom = await currentZoom(page);
     const mountedAtFit = await mounted(page);
     const scenes: SceneStats[] = [];
+    // A small swing: at about 3% a screen pixel is some 30 page pixels, so a
+    // longer pan would carry the artboard out of view.
+    step("panning the whole artboard");
     scenes.push(
       await scene(
         page,
@@ -199,16 +252,55 @@ test("one huge artboard keeps selection and pan responsive", async ({
           kind: "pan",
           durationMs: 5_000,
           dx: 0,
-          dy: 20,
-          reverseEveryMs: 1_500,
+          dy: 3,
+          reverseEveryMs: 1_000,
         },
       ),
     );
 
-    await cameraKey(page, "Shift+Digit0");
-    await idle(page, 2_000);
+    // Fit again so actual size lands on the middle of the artboard, then
+    // wait for its layers to mount before measuring anything at 100%.
+    step("zooming to 100% on the middle of the artboard");
+    await cameraKey(page, "Shift+Digit2", "Shift+Digit0");
     const zoom100 = await currentZoom(page);
+    const center = await viewCenter(page);
+    const mountMs = await waitForCells(page, 50, 60_000);
+    await idle(page, 2_000);
     const mountedAt100 = await mounted(page);
+    const onArtboard =
+      center.x >= 0 && center.x <= 1_440 && center.y >= 0 && center.y <= 24_000;
+    process.stdout.write(
+      `[perf] huge at ${round(zoom100 * 100, 1)}%: view center ${center.x}, ${center.y}; cells mounted ${mountMs === null ? "never (60 s)" : `after ${mountMs} ms`}; ${JSON.stringify(mountedAt100)}\n`,
+    );
+    if (mountMs === null) {
+      // Keep what was measured, so the summary reports it next to the miss.
+      await saveResult(info, "huge-artboard", {
+        artboard: HUGE_ARTBOARD,
+        nodes: HUGE_NODES,
+        zoom: { fit: round(fitZoom, 4), full: round(zoom100, 4) },
+        viewCenterAt100: center,
+        mountAt100Ms: null,
+        mounted: { fit: mountedAtFit, full: mountedAt100 },
+        memory: null,
+        selection: { clicks: 0, shown: 0, layersPanelMarked: 0, each: [] },
+        budgets: {
+          selectMs: SELECT_BUDGET_MS,
+          panAnswerP95Ms: PAN_ANSWER_BUDGET_MS,
+        },
+        scenes,
+        traces: [],
+      });
+      throw new Error(
+        `The editor did not mount the huge artboard's layers within 60 s at ${round(
+          zoom100 * 100,
+          1,
+        )}% with the view centered on page point ${center.x}, ${center.y} (${
+          onArtboard ? "on" : "off"
+        } the 1440 x 24,000 artboard); ${mountedAtFit.canvasNodes} layers at fit, ${mountedAt100.canvasNodes} now.`,
+      );
+    }
+
+    step("scrolling through the rows at 100%");
     scenes.push(
       await scene(
         page,
@@ -226,6 +318,7 @@ test("one huge artboard keeps selection and pan responsive", async ({
     await idle(page);
 
     // Select cells one after another.
+    step("selecting cells");
     await focusCanvas(page);
     const targets = await visibleCells(page, CLICKS);
     const selections: Selected[] = [];
@@ -255,6 +348,7 @@ test("one huge artboard keeps selection and pan responsive", async ({
     );
 
     // Pan again with a layer selected.
+    step("scrolling with a cell selected");
     scenes.push(
       await scene(
         page,
@@ -284,6 +378,8 @@ test("one huge artboard keeps selection and pan responsive", async ({
       artboard: HUGE_ARTBOARD,
       nodes: HUGE_NODES,
       zoom: { fit: round(fitZoom, 4), full: round(zoom100, 4) },
+      viewCenterAt100: center,
+      mountAt100Ms: mountMs,
       mounted: { fit: mountedAtFit, full: mountedAt100 },
       memory,
       selection,
@@ -320,7 +416,11 @@ test("one huge artboard keeps selection and pan responsive", async ({
         );
       }
     }
+  } catch (error) {
+    await saveFailure(page, server, "huge-artboard", info, error);
+    throw error;
   } finally {
+    await saveFailure(page, server, "huge-artboard", info);
     await server.stop();
   }
 });

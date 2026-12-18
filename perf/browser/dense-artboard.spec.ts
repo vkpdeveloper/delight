@@ -5,7 +5,13 @@
 import { expect, test } from "@playwright/test";
 import { DelightServer } from "../../e2e/support/server";
 import { DENSE_ARTBOARD, DENSE_NODES, SCALE_PAGE, SCREENS } from "./dataset";
-import { cameraKey, idle, openEditor, scene } from "./support/editor";
+import {
+  cameraKey,
+  idle,
+  openEditor,
+  saveFailure,
+  scene,
+} from "./support/editor";
 import {
   FRAME_BUDGET_MS,
   round,
@@ -140,7 +146,11 @@ test("the dense artboard pans and zooms at 60 fps", async ({
         .soft(stats.medianFrameMs, `${stats.scene} median frame time (ms)`)
         .toBeLessThanOrEqual(FRAME_BUDGET_MS);
     }
+  } catch (error) {
+    await saveFailure(page, server, "dense-artboard", info, error);
+    throw error;
   } finally {
+    await saveFailure(page, server, "dense-artboard", info);
     await server.stop();
   }
 });

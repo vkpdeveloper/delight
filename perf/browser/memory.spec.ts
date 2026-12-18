@@ -6,7 +6,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { DelightServer } from "../../e2e/support/server";
 import { HUGE_PAGE, SCALE_PAGE, SCREENS } from "./dataset";
-import { idle, openEditor } from "./support/editor";
+import { idle, openEditor, saveFailure } from "./support/editor";
 import {
   round,
   saveResult,
@@ -112,7 +112,11 @@ test("repeated navigation leaves little memory behind", async ({
         `[perf] retained heap grew ${(growthShare * 100).toFixed(1)}% over ${CYCLES} cycles\n`,
       );
     }
+  } catch (error) {
+    await saveFailure(page, server, "memory", info, error);
+    throw error;
   } finally {
+    await saveFailure(page, server, "memory", info);
     await server.stop();
   }
 });

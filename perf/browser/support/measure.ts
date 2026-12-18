@@ -71,7 +71,7 @@ export function sceneStats(
       0,
     ),
     frames: gaps.length,
-    medianFrameMs: round(median),
+    medianFrameMs: round(median, 1),
     p95FrameMs: round(percentile(gaps, 0.95)),
     p99FrameMs: round(percentile(gaps, 0.99)),
     longestFrameMs: round(percentile(gaps, 1)),
@@ -92,7 +92,9 @@ export function sceneStats(
       min: round(result.zoomMin, 4),
       max: round(result.zoomMax, 4),
     },
-    meets60: Number.isFinite(median) && median <= FRAME_BUDGET_MS,
+    // Judged on the median as reported, to 0.1 ms: a 60 Hz display shows a
+    // frame every 16.67 ms, so a steady 60 fps median reads 16.7.
+    meets60: Number.isFinite(median) && round(median, 1) <= FRAME_BUDGET_MS,
   };
 }
 

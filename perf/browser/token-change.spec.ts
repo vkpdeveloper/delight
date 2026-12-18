@@ -19,7 +19,7 @@ import {
   screenArtboard,
 } from "./dataset";
 import { PerfAgent } from "./support/agent";
-import { cameraKey, idle, openEditor } from "./support/editor";
+import { cameraKey, idle, openEditor, saveFailure } from "./support/editor";
 import { projectBytes, round, saveResult, traced } from "./support/measure";
 import { mounted } from "./support/probes";
 
@@ -168,18 +168,23 @@ test("a token used by thousands of instances repaints only what is in view", asy
     const historyBefore = await agent.latestHistory();
     const bytesBefore = projectBytes(server.projectsDir);
 
-    const sentAt = await page.evaluate(() => performance.now());
-    const writeStarted = Date.now();
+    // The write is timed on its own: starting and saving the trace around it
+    // takes seconds and is not part of the change.
+    let sentAt = 0;
+    let writeMs = 0;
     const { value: outcome, file: trace } = await traced(
       browser,
       page,
       "token-change",
       async () => {
+        sentAt = await page.evaluate(() => performance.now());
+        const writeStarted = performance.now();
         const result = await agent.write(
           [accentChangeOp(ACCENT_AFTER)],
           "Changing the primary color",
           { library: true },
         );
+        writeMs = performance.now() - writeStarted;
         await page.waitForFunction(
           () => {
             const s = (
@@ -195,7 +200,6 @@ test("a token used by thousands of instances repaints only what is in view", asy
         return result;
       },
     );
-    const ackMs = Date.now() - writeStarted;
     // Let the rest of the change and anything it set off arrive.
     await idle(page, 3_000);
 
@@ -236,7 +240,10 @@ test("a token used by thousands of instances repaints only what is in view", asy
       usedBy: { layers: accentNodeIds().length, buttonInstances: INSTANCES },
       view: { ...watch, mountedBefore: before, mountedAfter: after },
       write: {
-        roundTripMs: ackMs,
+        /** The agent's MCP write, from sending it to its answer. */
+        roundTripMs: round(writeMs, 1),
+        /** From sending the write to the change arriving on the editor's socket. */
+        sendToArrivalMs: patchAt === null ? null : round(patchAt - sentAt, 1),
         outcome,
       },
       database: {
@@ -303,7 +310,11 @@ test("a token used by thousands of instances repaints only what is in view", asy
     expect
       .soft(seen.remounted, "no layer was mounted again for the change")
       .toBe(0);
+  } catch (error) {
+    await saveFailure(page, server, "token-change", info, error);
+    throw error;
   } finally {
+    await saveFailure(page, server, "token-change", info);
     await server.stop();
   }
 });

@@ -104,6 +104,70 @@ function sceneRow(stats: SceneStats): string {
   ).toFixed(1)}% | ${stats.inputToFrameP95Ms} | ${verdict} |`;
 }
 
+/** The huge artboard's line in the result, saying plainly what was not measured. */
+function hugeVerdict(huge: Any): string {
+  const bar = huge.budgets;
+  const mountedLayers = huge.mounted?.full?.canvasNodes ?? 0;
+  if (huge.mountAt100Ms === null || mountedLayers === 0) {
+    return `- **Huge artboard stays usable:** **missed**: its layers never mounted at ${Math.round(
+      (huge.zoom?.full ?? 0) * 100,
+    )}%, so selection and pan over it were not measured.`;
+  }
+  const sel = huge.selection;
+  const selection =
+    sel.clicks === 0
+      ? "selection not measured (no cells in view to click)"
+      : `selection ${
+          sel.shown === sel.clicks && sel.shownP95Ms <= bar.selectMs
+            ? "met"
+            : "**missed**"
+        } (${sel.shown} of ${sel.clicks} clicks shown, p95 ${ms(sel.shownP95Ms)}, bar ${bar.selectMs} ms)`;
+  const panScenes = (huge.scenes as SceneStats[]).filter(
+    (s) => s.scene !== "huge-overview-pan",
+  );
+  const pan =
+    panScenes.length === 0
+      ? "pan not measured"
+      : `pan ${
+          panScenes.every((s) => s.inputToFrameP95Ms <= bar.panAnswerP95Ms)
+            ? "met"
+            : "**missed**"
+        } (wheel to frame p95 ${panScenes
+          .map((s) => `${s.scene} ${ms(s.inputToFrameP95Ms)}`)
+          .join(
+            ", ",
+          )}, bar ${bar.panAnswerP95Ms} ms, with ${mountedLayers} layers mounted)`;
+  return `- **Huge artboard stays usable:** ${selection}; ${pan}. Its frame times are in the table against 60 fps.`;
+}
+
+/** A history entry's change counts, in words. */
+function changeSummary(summary: Any): string {
+  if (typeof summary !== "object" || summary === null) return String(summary);
+  const parts = [
+    `${summary.created ?? 0} created`,
+    `${summary.updated ?? 0} updated`,
+    `${summary.deleted ?? 0} deleted`,
+  ];
+  const lists: [string, unknown][] = [
+    ["artboards", summary.artboardIds],
+    ["components", summary.componentIds],
+    ["variables", summary.variableIds],
+  ];
+  for (const [label, ids] of lists) {
+    if (Array.isArray(ids) && ids.length > 0) {
+      parts.push(`${ids.length} ${label}`);
+    }
+  }
+  return parts.join(", ");
+}
+
+/** Flags an agent write that took over a second to return. */
+function slowWrite(value: number | null | undefined): string {
+  return typeof value === "number" && value > 1_000
+    ? " (**slow**: over 1 s)"
+    : "";
+}
+
 export default async function globalTeardown(): Promise<void> {
   // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by global setup
   const dir = process.env.PERF_RESULTS_DIR;
@@ -152,31 +216,17 @@ export default async function globalTeardown(): Promise<void> {
         .join(", ")}.`,
     );
   }
-  if (huge) {
-    const panScenes = (huge.scenes as SceneStats[]).filter(
-      (s) => s.scene !== "huge-overview-pan",
-    );
-    const panOk = panScenes.every(
-      (s) => s.inputToFrameP95Ms <= huge.budgets.panAnswerP95Ms,
-    );
-    const selectOk =
-      huge.selection.shown === huge.selection.clicks &&
-      huge.selection.shownP95Ms <= huge.budgets.selectMs;
-    out.push(
-      `- **Huge artboard stays usable:** selection ${selectOk ? "met" : "**missed**"} (p95 ${ms(
-        huge.selection.shownP95Ms,
-      )}, bar ${huge.budgets.selectMs} ms); pan ${panOk ? "met" : "**missed**"} (wheel to frame p95 ${panScenes
-        .map((s) => ms(s.inputToFrameP95Ms))
-        .join(", ")}, bar ${huge.budgets.panAnswerP95Ms} ms).`,
-    );
-  } else {
-    out.push("- **Huge artboard stays usable:** not measured.");
-  }
+  if (huge) out.push(hugeVerdict(huge));
+  else out.push("- **Huge artboard stays usable:** not measured.");
   if (token) {
     out.push(
       `- **Token change:** ${token.repaint.changedTokenLayers} layers repainted of ${token.view.mountedTokenLayers} mounted (${token.usedBy.layers} on the page use the token, with ${token.usedBy.buttonInstances} Button instances); every layer in view changed ${ms(
         token.repaint.arrivalToAllInViewMs,
-      )} after the change arrived.`,
+      )} after the change arrived. The agent's write took ${ms(
+        token.write.roundTripMs,
+      )} to return${slowWrite(token.write.roundTripMs)}, and the change reached the editor ${ms(
+        token.write.sendToArrivalMs,
+      )} after it was sent.`,
     );
   } else {
     out.push("- **Token change:** not measured.");
@@ -187,7 +237,7 @@ export default async function globalTeardown(): Promise<void> {
         memory.retained.heapGrowthShare * 100
       ).toFixed(
         1,
-      )}%)${memory.retained.flagged ? ", **flagged** (over 20%)" : ""}.`,
+      )}%)${memory.retained.flagged ? ", **flagged** (over 20%); reported for review, not a pass or fail bar" : ", under the 20% flag"}.`,
     );
   } else {
     out.push("- **Retained memory:** not measured.");
@@ -237,7 +287,7 @@ export default async function globalTeardown(): Promise<void> {
   // ---- frame times
   out.push("## Pan and zoom", "");
   out.push(
-    "Frame times are the gaps between animation frames while a wheel event moves the camera every frame. 60 fps means a median of at most 16.7 ms. Dropped is the share of 60 Hz frames missed. Wheel to frame is from the event to the frame that showed the camera move.",
+    "Frame times are the gaps between animation frames while a wheel event moves the camera every frame. 60 fps means a median of at most 16.7 ms, judged on the median as reported to 0.1 ms (a 60 Hz display shows a frame every 16.67 ms). Dropped is the share of 60 Hz frames missed. Wheel to frame is from the event to the frame that showed the camera move.",
     "",
   );
   const allScenes: SceneStats[] = [
@@ -266,7 +316,12 @@ export default async function globalTeardown(): Promise<void> {
     out.push(
       `- **Canvas on the page:** ${ms(load.canvasOnPageMs)} after navigation; first artboard snapshot ${ms(
         load.firstArtboardSnapshotMs,
-      )}, first artboard drawn ${ms(load.firstArtboardDrawnMs)}, all ${scale.artboards} artboards loaded ${ms(
+      )}, first artboard mounted as layers ${
+        load.firstArtboardDrawnMs === null ||
+        load.firstArtboardDrawnMs === undefined
+          ? "not during loading (the page opens zoomed out, where artboards are drawn as pictures on one canvas, not as layers)"
+          : ms(load.firstArtboardDrawnMs)
+      }, all ${scale.artboards} artboards loaded ${ms(
         load.allArtboardsLoadedMs,
       )}.`,
     );
@@ -331,6 +386,16 @@ export default async function globalTeardown(): Promise<void> {
   // ---- huge artboard
   if (huge) {
     out.push("## Huge artboard", "");
+    const center = huge.viewCenterAt100;
+    out.push(
+      `- **At ${Math.round((huge.zoom?.full ?? 0) * 100)}%:** view centered on page point ${center ? `${center.x}, ${center.y}` : "unknown"}; the cells mounted ${
+        huge.mountAt100Ms === null || huge.mountAt100Ms === undefined
+          ? "**never** (waited 60 s)"
+          : `${huge.mountAt100Ms} ms after the zoom settled`
+      }; ${huge.mounted?.full?.canvasNodes ?? 0} canvas layers mounted.`,
+    );
+  }
+  if (huge && huge.selection.clicks > 0) {
     out.push(
       `- **Selection:** ${huge.selection.shown} of ${huge.selection.clicks} clicks showed the selection; p50 ${ms(
         huge.selection.shownP50Ms,
@@ -340,9 +405,13 @@ export default async function globalTeardown(): Promise<void> {
       `- **Layers panel:** marked the row in ${huge.selection.layersPanelMarked} of ${huge.selection.clicks} clicks, p50 ${ms(
         huge.selection.layersPanelP50Ms,
       )}, p95 ${ms(huge.selection.layersPanelP95Ms)}.`,
-      "",
+    );
+  } else if (huge) {
+    out.push(
+      "- **Selection:** not measured; no cells were mounted in view to click.",
     );
   }
+  if (huge) out.push("");
 
   // ---- token change
   if (token) {
@@ -351,14 +420,16 @@ export default async function globalTeardown(): Promise<void> {
     out.push(
       `- **Change:** \`${token.token}\` to ${token.to} by an agent over MCP; the write returned in ${ms(
         token.write.roundTripMs,
-      )}${outcome.operationId ? ` (operation ${outcome.operationId})` : ""}.`,
+      )}${slowWrite(token.write.roundTripMs)}${outcome.operationId ? ` (operation ${outcome.operationId})` : ""}, and the change arrived on the editor's socket ${ms(
+        token.write.sendToArrivalMs,
+      )} after it was sent. The trace around the write is not counted.`,
     );
     const before = token.database.historyBefore?.sequence;
     const after = token.database.historyAfter?.sequence;
     out.push(
       `- **Database writes:** ${before !== undefined && after !== undefined ? `${after - before} history entr${after - before === 1 ? "y" : "ies"}` : "history not read"}${
         token.database.historyAfter?.summary
-          ? ` ("${token.database.historyAfter.summary}")`
+          ? ` (${changeSummary(token.database.historyAfter.summary)})`
           : ""
       }; project file ${token.database.fileGrowthBytes} bytes and write-ahead log ${token.database.walGrowthBytes} bytes larger.`,
     );
@@ -384,10 +455,7 @@ export default async function globalTeardown(): Promise<void> {
   const diagnostics = existsSync(diagDir) ? readdirSync(diagDir).sort() : [];
   if (diagnostics.length > 0) {
     out.push("## Diagnostics", "");
-    out.push(
-      "A spec saved these when a step failed before it could measure:",
-      "",
-    );
+    out.push("A spec saved these when a step failed or a check missed:", "");
     for (const file of diagnostics) {
       const report = read(diagDir, file.replace(/\.json$/, ""));
       if (!report) continue;

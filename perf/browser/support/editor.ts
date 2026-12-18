@@ -2,7 +2,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import { editorPath } from "../../../e2e/support/editor";
 import type { DelightServer } from "../../../e2e/support/server";
 import { PROJECT } from "../dataset";
@@ -29,6 +29,48 @@ export interface OpenOptions {
 }
 
 const consoleLines = new WeakMap<Page, string[]>();
+/** Errors that already carry diagnostics, so they are not saved twice. */
+const diagnosed = new WeakSet<object>();
+let currentStep = "running the spec";
+
+/** Names the step a spec is on, for the diagnostics if it fails there. */
+export function step(label: string): void {
+  currentStep = label;
+}
+
+/**
+ * Saves diagnostics when a spec fails: with the error it threw, or, when it
+ * finished with soft checks missed, with those checks. Call it from the
+ * spec's `catch` (with the error) and `finally` (without), before the server
+ * stops.
+ */
+export async function saveFailure(
+  page: Page,
+  server: DelightServer,
+  name: string,
+  info: TestInfo,
+  error?: unknown,
+): Promise<void> {
+  if (error !== undefined) {
+    if (typeof error === "object" && error !== null && diagnosed.has(error)) {
+      return;
+    }
+    if (typeof error === "object" && error !== null) diagnosed.add(error);
+    await diagnose(page, server, name, currentStep, error);
+    return;
+  }
+  if (info.errors.length === 0) return;
+  const missed = info.errors
+    .map((e) => (e.message ?? String(e.value ?? "")).split("\n")[0])
+    .join("; ");
+  await diagnose(
+    page,
+    server,
+    `${name}-checks`,
+    "checks after the run",
+    missed,
+  );
+}
 
 function collectConsole(page: Page): void {
   if (consoleLines.has(page)) return;
@@ -135,6 +177,7 @@ export async function openEditor(
   for (const script of options.initScripts ?? []) {
     await page.addInitScript(script);
   }
+  currentStep = "running the spec";
   let step = "loading the editor";
   try {
     await page.goto(
@@ -155,7 +198,9 @@ export async function openEditor(
     step = `waiting for ${options.artboards} artboard snapshots`;
     return await waitForArtboards(page, options.artboards);
   } catch (error) {
-    throw new Error(await diagnose(page, server, name, step, error));
+    const failure = new Error(await diagnose(page, server, name, step, error));
+    diagnosed.add(failure);
+    throw failure;
   }
 }
 
