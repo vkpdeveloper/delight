@@ -1,0 +1,27 @@
+{
+  "starterVersion": "2026.12.0",
+  "registry": {
+    "name": "shadcn",
+    "url": "https://ui.shadcn.com/r",
+    "version": "3.5.0",
+    "baseColor": "neutral"
+  },
+  "foundation": {
+    "name": "@base-ui/react",
+    "version": "1.0.0"
+  },
+  "tailwind": {
+    "name": "tailwindcss",
+    "version": "4.1.17"
+  },
+  "packages": {
+    "@base-ui/react": "1.0.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "0.561.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "tailwind-merge": "3.4.0",
+    "tailwindcss": "4.1.17"
+  }
+}

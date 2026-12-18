@@ -1,0 +1,24 @@
+{
+  "name": "@delight/tailwind",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "biome check ."
+  },
+  "dependencies": {
+    "@delight/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "@types/node": "26.6.12"
+  }
+}

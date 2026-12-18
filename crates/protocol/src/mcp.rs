@@ -24,7 +24,7 @@ use crate::ids::{
 use crate::issues::{Enforcement, Issue, IssueStatus, RuleConfig, Severity};
 use crate::library::{Asset, ComponentDefinition, Variable, VariableCollection, VariableValue};
 use crate::link::DesignLink;
-use crate::model::{Node, Page, Project};
+use crate::model::{Node, NodeKind, Page, Project};
 use crate::ops::Op;
 use crate::write::{CheckStatus, CheckSummary, Expectations, WriteRequest, WriteResult};
 use schemars::JsonSchema;
@@ -895,6 +895,26 @@ pub struct ExportManifest {
     /// Lossy or unsupported conversions, such as DTCG fields.
     #[serde(default)]
     pub lossy: Vec<String>,
+    /// Where each exported design layer ended up in the source, so an
+    /// exported element can be traced back to its node.
+    #[serde(default)]
+    pub node_refs: Vec<ExportNodeRef>,
+}
+
+/// Where one design layer ended up in the exported source.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportNodeRef {
+    pub node_id: NodeId,
+    pub name: String,
+    pub kind: NodeKind,
+    /// Path of the file in `files`.
+    pub file: String,
+    /// 1-based line and column of the element's opening tag.
+    pub line: u32,
+    pub column: u32,
+    /// The element or component it became, or `#text` for a text node.
+    pub element: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]

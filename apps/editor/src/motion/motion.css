@@ -1,0 +1,53 @@
+/*
+ * Delight's motion tokens as CSS custom properties, for CSS transitions
+ * and animations. These are the same values as tokens.ts, and a test keeps
+ * the two in step. The editor imports this file once from its stylesheet.
+ *
+ * With reduced motion, from the system or from the editor's own setting
+ * (data-motion="reduced" on the root element), every duration is zero.
+ */
+
+:root {
+  --motion-duration-instant: 0ms;
+  --motion-duration-fast: 120ms;
+  --motion-duration-base: 180ms;
+  --motion-duration-slow: 280ms;
+
+  --motion-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --motion-spring-panel-stiffness: 520;
+  --motion-spring-panel-damping: 45.7;
+  --motion-spring-panel-mass: 1;
+  --motion-spring-layout-stiffness: 400;
+  --motion-spring-layout-damping: 40.1;
+  --motion-spring-layout-mass: 1;
+  --motion-spring-cursor-stiffness: 700;
+  --motion-spring-cursor-damping: 53;
+  --motion-spring-cursor-mass: 1;
+
+  --motion-agent-lead: 80ms;
+  --motion-agent-content-fade: 200ms;
+  --motion-agent-outline-hold: 600ms;
+  --motion-agent-outline-fade: 200ms;
+  --motion-agent-working-dots: 1400ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-base: 0ms;
+    --motion-duration-slow: 0ms;
+    --motion-agent-content-fade: 0ms;
+    --motion-agent-outline-fade: 0ms;
+  }
+}
+
+:root[data-motion="reduced"] {
+  --motion-duration-fast: 0ms;
+  --motion-duration-base: 0ms;
+  --motion-duration-slow: 0ms;
+  --motion-agent-content-fade: 0ms;
+  --motion-agent-outline-fade: 0ms;
+}

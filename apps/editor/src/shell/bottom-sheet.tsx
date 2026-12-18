@@ -7,12 +7,14 @@ import {
   TabsPanel,
 } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { ActivityPanel } from "@/panels/activity-panel";
-import { DesignPanel } from "@/panels/inspector/design-panel";
-import { IssuesPanel } from "@/panels/issues-panel";
-import { LayersPanel } from "@/panels/layers-panel";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { SheetSnap, SheetTab } from "@/shell/editor-store";
+import {
+  ActivitySlot,
+  InspectorSlot,
+  IssuesSlot,
+  LayersSlot,
+} from "@/shell/slot-content";
 
 /** Height of the sheet's handle and tabs, always visible at the bottom. */
 export const SHEET_PEEK = 76;
@@ -201,16 +203,16 @@ export function BottomSheet() {
           )}
         >
           <TabsPanel value="layers" keepMounted>
-            <LayersPanel idPrefix="sheet" />
+            <LayersSlot place="sheet" />
           </TabsPanel>
           <TabsPanel value="design">
-            <DesignPanel />
+            <InspectorSlot place="sheet" />
           </TabsPanel>
           <TabsPanel value="activity">
-            <ActivityPanel />
+            <ActivitySlot place="sheet" />
           </TabsPanel>
           <TabsPanel value="issues">
-            <IssuesPanel />
+            <IssuesSlot place="sheet" />
           </TabsPanel>
         </div>
       </Tabs>

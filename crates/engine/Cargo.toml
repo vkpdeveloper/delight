@@ -1,0 +1,9 @@
+[package]
+name = "delight-engine"
+version = "0.1.0"
+edition.workspace = true
+description = "Delight's write engine: applies edit batches atomically, checks revisions and produces the changes everyone sees"
+
+[dependencies]
+delight-protocol = { path = "../protocol" }
+serde_json = "1"

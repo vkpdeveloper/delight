@@ -27,9 +27,7 @@
         "artboardId": "ab_0193f2a4c1d27202",
         "nodeId": "n_0193f2a4c1d27633"
       },
-      "selection": [
-        "n_0193f2a4c1d27633"
-      ],
+      "selection": ["n_0193f2a4c1d27633"],
       "activity": "inspecting",
       "label": "Checking contrast in Dark",
       "updatedAt": "2026-12-17T08:31:05Z"

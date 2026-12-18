@@ -20,9 +20,7 @@
     "group": "geometry",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -30,9 +28,7 @@
     "group": "geometry",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -40,9 +36,7 @@
     "group": "geometry",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -50,9 +44,7 @@
     "group": "geometry",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -60,9 +52,7 @@
     "group": "geometry",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -70,20 +60,14 @@
     "group": "geometry",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
     "key": "widthMode",
     "group": "geometry",
     "value": "string",
-    "allowed": [
-      "fixed",
-      "hug",
-      "fill"
-    ],
+    "allowed": ["fixed", "hug", "fill"],
     "tokens": [],
     "responsive": true
   },
@@ -91,11 +75,7 @@
     "key": "heightMode",
     "group": "geometry",
     "value": "string",
-    "allowed": [
-      "fixed",
-      "hug",
-      "fill"
-    ],
+    "allowed": ["fixed", "hug", "fill"],
     "tokens": [],
     "responsive": true
   },
@@ -111,10 +91,7 @@
     "key": "position",
     "group": "layout",
     "value": "string",
-    "allowed": [
-      "flow",
-      "absolute"
-    ],
+    "allowed": ["flow", "absolute"],
     "tokens": [],
     "responsive": true
   },
@@ -122,11 +99,7 @@
     "key": "layout",
     "group": "layout",
     "value": "string",
-    "allowed": [
-      "none",
-      "flex",
-      "grid"
-    ],
+    "allowed": ["none", "flex", "grid"],
     "tokens": [],
     "responsive": true
   },
@@ -134,10 +107,7 @@
     "key": "direction",
     "group": "layout",
     "value": "string",
-    "allowed": [
-      "row",
-      "column"
-    ],
+    "allowed": ["row", "column"],
     "tokens": [],
     "responsive": true
   },
@@ -154,9 +124,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -164,9 +132,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -174,9 +140,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -184,9 +148,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -194,9 +156,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -204,9 +164,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -214,22 +172,14 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
     "key": "alignItems",
     "group": "layout",
     "value": "string",
-    "allowed": [
-      "start",
-      "center",
-      "end",
-      "stretch",
-      "baseline"
-    ],
+    "allowed": ["start", "center", "end", "stretch", "baseline"],
     "tokens": [],
     "responsive": true
   },
@@ -237,14 +187,7 @@
     "key": "justifyContent",
     "group": "layout",
     "value": "string",
-    "allowed": [
-      "start",
-      "center",
-      "end",
-      "between",
-      "around",
-      "evenly"
-    ],
+    "allowed": ["start", "center", "end", "between", "around", "evenly"],
     "tokens": [],
     "responsive": true
   },
@@ -253,9 +196,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "number"
-    ],
+    "tokens": ["number"],
     "responsive": true
   },
   {
@@ -263,9 +204,7 @@
     "group": "layout",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "number"
-    ],
+    "tokens": ["number"],
     "responsive": true
   },
   {
@@ -281,9 +220,7 @@
     "group": "appearance",
     "value": "color",
     "allowed": [],
-    "tokens": [
-      "color"
-    ],
+    "tokens": ["color"],
     "responsive": true
   },
   {
@@ -291,9 +228,7 @@
     "group": "appearance",
     "value": "color",
     "allowed": [],
-    "tokens": [
-      "color"
-    ],
+    "tokens": ["color"],
     "responsive": true
   },
   {
@@ -301,9 +236,7 @@
     "group": "appearance",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -311,9 +244,7 @@
     "group": "appearance",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -321,9 +252,7 @@
     "group": "appearance",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "number"
-    ],
+    "tokens": ["number"],
     "responsive": true
   },
   {
@@ -331,9 +260,7 @@
     "group": "appearance",
     "value": "shadows",
     "allowed": [],
-    "tokens": [
-      "shadow"
-    ],
+    "tokens": ["shadow"],
     "responsive": true
   },
   {
@@ -341,9 +268,7 @@
     "group": "text",
     "value": "string",
     "allowed": [],
-    "tokens": [
-      "string"
-    ],
+    "tokens": ["string"],
     "responsive": false
   },
   {
@@ -351,9 +276,7 @@
     "group": "text",
     "value": "color",
     "allowed": [],
-    "tokens": [
-      "color"
-    ],
+    "tokens": ["color"],
     "responsive": true
   },
   {
@@ -361,10 +284,7 @@
     "group": "text",
     "value": "string",
     "allowed": [],
-    "tokens": [
-      "fontFamily",
-      "string"
-    ],
+    "tokens": ["fontFamily", "string"],
     "responsive": false
   },
   {
@@ -372,10 +292,7 @@
     "group": "text",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "fontWeight",
-      "number"
-    ],
+    "tokens": ["fontWeight", "number"],
     "responsive": true
   },
   {
@@ -383,9 +300,7 @@
     "group": "text",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
@@ -393,10 +308,7 @@
     "group": "text",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "number",
-      "dimension"
-    ],
+    "tokens": ["number", "dimension"],
     "responsive": true
   },
   {
@@ -404,21 +316,14 @@
     "group": "text",
     "value": "number",
     "allowed": [],
-    "tokens": [
-      "dimension"
-    ],
+    "tokens": ["dimension"],
     "responsive": true
   },
   {
     "key": "textAlign",
     "group": "text",
     "value": "string",
-    "allowed": [
-      "left",
-      "center",
-      "right",
-      "justify"
-    ],
+    "allowed": ["left", "center", "right", "justify"],
     "tokens": [],
     "responsive": true
   },
@@ -426,12 +331,7 @@
     "key": "textWrap",
     "group": "text",
     "value": "string",
-    "allowed": [
-      "wrap",
-      "nowrap",
-      "balance",
-      "truncate"
-    ],
+    "allowed": ["wrap", "nowrap", "balance", "truncate"],
     "tokens": [],
     "responsive": true
   },
@@ -440,9 +340,7 @@
     "group": "text",
     "value": "token",
     "allowed": [],
-    "tokens": [
-      "typography"
-    ],
+    "tokens": ["typography"],
     "responsive": true
   },
   {
@@ -457,12 +355,7 @@
     "key": "objectFit",
     "group": "image",
     "value": "string",
-    "allowed": [
-      "cover",
-      "contain",
-      "fill",
-      "none"
-    ],
+    "allowed": ["cover", "contain", "fill", "none"],
     "tokens": [],
     "responsive": true
   },
@@ -478,11 +371,7 @@
     "key": "shapeType",
     "group": "image",
     "value": "string",
-    "allowed": [
-      "rectangle",
-      "ellipse",
-      "line"
-    ],
+    "allowed": ["rectangle", "ellipse", "line"],
     "tokens": [],
     "responsive": false
   },

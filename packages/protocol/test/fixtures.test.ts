@@ -41,6 +41,7 @@ const SCHEMAS = new Map<string, ZodType>([
   ["ReadOutput", protocol.ReadOutputSchema],
   ["InspectOutput", protocol.InspectOutputSchema],
   ["LintInput", protocol.LintInputSchema],
+  ["ExportOutput", protocol.ExportOutputSchema],
 ]);
 
 interface TypedFixture {
