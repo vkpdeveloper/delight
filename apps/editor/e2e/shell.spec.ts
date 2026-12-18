@@ -12,7 +12,7 @@ async function open(page: Page, theme: "light" | "dark") {
   await page.addInitScript((value) => {
     window.localStorage.setItem("delight.editor-theme", value);
   }, theme);
-  await page.goto("/");
+  await page.goto("/stand-in");
   await expect(page.getByRole("main", { name: "Canvas" })).toBeVisible();
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchRoute } from "./match";
+import { HOME_PATH, matchRoute } from "./match";
 
 describe("matchRoute", () => {
   it("opens a live project from a design link", () => {
@@ -19,14 +19,15 @@ describe("matchRoute", () => {
     expect(matchRoute("/render")).toEqual({ kind: "render" });
   });
 
-  it("opens the stand-in editor everywhere else", () => {
-    expect(matchRoute("/")).toEqual({ kind: "stand-in" });
+  it("opens the stand-in editor at /stand-in and everywhere else", () => {
+    expect(matchRoute("/stand-in")).toEqual({ kind: "stand-in" });
     expect(matchRoute("/p/not-a-project")).toEqual({ kind: "stand-in" });
+    expect(matchRoute("/somewhere")).toEqual({ kind: "stand-in" });
   });
 
-  it("opens the start screen at /start, and at / when asked", () => {
+  it("opens the projects home at / and /start", () => {
+    expect(matchRoute("/")).toEqual({ kind: "start" });
+    expect(matchRoute(HOME_PATH)).toEqual({ kind: "start" });
     expect(matchRoute("/start")).toEqual({ kind: "start" });
-    expect(matchRoute("/", "", "start")).toEqual({ kind: "start" });
-    expect(matchRoute("/stand-in", "", "start")).toEqual({ kind: "stand-in" });
   });
 });

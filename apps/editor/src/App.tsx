@@ -10,11 +10,7 @@ import { EditorShell } from "@/shell/editor-shell";
 const startApi = createStartApi();
 
 export default function App() {
-  const route = matchRoute(
-    window.location.pathname,
-    window.location.search,
-    import.meta.env.DEV ? "stand-in" : "start",
-  );
+  const route = matchRoute(window.location.pathname, window.location.search);
   if (route.kind === "render") return <RenderPage />;
   return (
     <MotionRoot>

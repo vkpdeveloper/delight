@@ -31,6 +31,19 @@ bun run dev     # editor and server
 bun run check   # lint, typecheck, test and build everything
 ```
 
+With `bun run dev` running, open <http://localhost:5173/> for the projects
+home. The editor there is always your current code; the server at
+<http://127.0.0.1:7410/> sends you to it in dev. The demo editor, which needs
+no server, is at <http://localhost:5173/stand-in>.
+
+For the single `delight` binary, build the editor first so it is baked in:
+
+```sh
+bunx turbo run build --filter=@delight/editor
+cargo build --release -p delight-server
+./target/release/delight   # http://127.0.0.1:7410/
+```
+
 [Turborepo](https://turborepo.com) runs the tasks across the TypeScript and Rust packages.
 
 ## License

@@ -478,6 +478,11 @@ pub async fn editor(
         if let Gate::SignIn { next } = gate(path, uri.query(), required, signed_in) {
             return signin_needed(&state, &next);
         }
+        if let Some(dev) = state.config.dev_editor.as_deref()
+            && path != "/render"
+        {
+            return crate::editor::to_dev_editor(dev, &uri);
+        }
     }
     crate::editor::serve(method, uri, headers).await
 }

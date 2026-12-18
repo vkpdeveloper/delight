@@ -8,6 +8,8 @@ use std::{
 };
 
 pub const DEFAULT_PORT: u16 = 7410;
+/// Where `bun run dev` serves the editor (Vite's dev server).
+pub const DEV_EDITOR: &str = "http://localhost:5173";
 
 pub const HELP: &str = "\
 Delight: a self-hosted design canvas for people and coding agents.
@@ -35,7 +37,8 @@ Options:
                           (DELIGHT_ALLOWED_ORIGINS, comma separated)
   --data-dir DIR          Where agent credentials and sign-in links live (DELIGHT_DATA_DIR)
   --require-signin        Ask people to sign in even on this computer (DELIGHT_REQUIRE_SIGNIN=1)
-  --dev                   Also accept the editor's Vite dev server at localhost:5173
+  --dev                   Work with the editor's Vite dev server at localhost:5173: accept
+                          its requests and send people there for the editor
   --max-open-projects N   Projects kept open at once (default 32)
   --idle-timeout SECS     Close a project after this long with nobody using it (default 600)
   --cache-mib N           Memory budget for open projects (default 256)
@@ -106,6 +109,10 @@ pub struct Config {
     pub require_signin: bool,
     /// Remote access over plain HTTP was allowed on purpose.
     pub insecure_http: bool,
+    /// The editor's Vite dev server, set by `--dev`. Pages people open here
+    /// go there instead, so they always see the editor's current code and
+    /// never an old build left in `apps/editor/dist`.
+    pub dev_editor: Option<String>,
     pub person_name: String,
     pub limits: Limits,
 }
@@ -140,6 +147,7 @@ impl Config {
             allowed_origins: Vec::new(),
             require_signin: false,
             insecure_http: false,
+            dev_editor: None,
             person_name: "You".into(),
             limits: Limits::default(),
         }
@@ -159,7 +167,10 @@ impl Config {
     }
 
     pub fn editor_url(&self) -> String {
-        format!("{}/", self.base_url())
+        match &self.dev_editor {
+            Some(dev) => format!("{}/", dev.trim_end_matches('/')),
+            None => format!("{}/", self.base_url()),
+        }
     }
 
     pub fn mcp_url(&self) -> String {
@@ -298,6 +309,7 @@ pub fn parse(
             .unwrap_or_default(),
         require_signin: env("DELIGHT_REQUIRE_SIGNIN").is_some_and(|v| truthy(&v)),
         insecure_http: env("DELIGHT_INSECURE_HTTP").is_some_and(|v| truthy(&v)),
+        dev_editor: None,
         person_name: env("USER")
             .or_else(|| env("USERNAME"))
             .filter(|v| !v.is_empty())
@@ -329,9 +341,10 @@ pub fn parse(
             "--insecure-http" => config.insecure_http = true,
             "--json" => json = true,
             "--dev" => {
-                for origin in ["http://localhost:5173", "http://127.0.0.1:5173"] {
+                for origin in [DEV_EDITOR, "http://127.0.0.1:5173"] {
                     config.allowed_origins.push(origin.into());
                 }
+                config.dev_editor = Some(DEV_EDITOR.into());
             }
             "--projects" => {
                 config.projects_dir = PathBuf::from(take_value(&flag, &mut inline, &mut args)?)
@@ -425,6 +438,27 @@ mod tests {
         assert_eq!(config.addr.to_string(), "127.0.0.1:7410");
         assert!(!config.remote);
         assert_eq!(config.mcp_url(), "http://127.0.0.1:7410/mcp");
+    }
+
+    #[test]
+    fn dev_sends_people_to_the_vite_editor() {
+        let Command::Serve(config) = parse(args(&["--dev"]), &no_env).unwrap() else {
+            panic!("expected serve");
+        };
+        assert_eq!(config.dev_editor.as_deref(), Some("http://localhost:5173"));
+        assert_eq!(config.editor_url(), "http://localhost:5173/");
+        assert_eq!(config.mcp_url(), "http://127.0.0.1:7410/mcp");
+        assert!(
+            config
+                .allowed_origins
+                .iter()
+                .any(|o| o == "http://localhost:5173")
+        );
+        let Command::Serve(config) = parse(args(&[]), &no_env).unwrap() else {
+            panic!("expected serve");
+        };
+        assert_eq!(config.dev_editor, None);
+        assert_eq!(config.editor_url(), "http://127.0.0.1:7410/");
     }
 
     #[test]
