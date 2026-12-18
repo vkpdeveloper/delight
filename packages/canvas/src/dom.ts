@@ -82,6 +82,14 @@ export function measureInArtboard(
   return { x, y, width: el.offsetWidth, height: el.offsetHeight };
 }
 
+/**
+ * Where an event started. Inside a shadow root, such as an instance's
+ * drawing, `event.target` names the element holding the root instead.
+ */
+export function originalTarget(event: Event): EventTarget | null {
+  return event.composedPath()[0] ?? event.target;
+}
+
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   if (target.closest("[contenteditable=''], [contenteditable='true']")) {

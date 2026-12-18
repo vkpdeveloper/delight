@@ -241,8 +241,18 @@ function DialogRenderer({
     const wrapper = triggerRef.current;
     if (!wrapper || !interactive) return;
     const onClick = (event: Event) => {
-      const target = event.target as HTMLElement | null;
-      const control = target?.closest?.(FOCUSABLE);
+      // The path reaches into a trigger drawn in a shadow root of its own,
+      // as on the canvas, where `target` stops at the root's element.
+      // Preview draws in a frame of its own, so `instanceof` can't be used.
+      let control: Element | undefined;
+      for (const item of event.composedPath()) {
+        if (item === wrapper) break;
+        const element = item as Partial<Element>;
+        if (element.matches?.(FOCUSABLE)) {
+          control = item as Element;
+          break;
+        }
+      }
       if (!control || control.hasAttribute("disabled")) return;
       openFrom(control);
     };

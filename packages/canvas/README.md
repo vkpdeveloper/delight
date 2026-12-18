@@ -41,8 +41,9 @@ const store = createCanvasStore(snapshot); // { pageId, name, artboards, nodes }
   drawing goes into the instance element's own open shadow root (read it with
   `useInstanceRoot()` to add stylesheets), and the instance's children stay
   canvas layers, slotted in by each child's `slot`. Call
-  `engine.refreshDrawing()` when the drawing's styles change, so pictures are
-  taken again.
+  `engine.refreshDrawing([id])` when an instance draws differently though
+  its record didn't change, or `engine.refreshDrawing()` when the drawings'
+  styles change, so the canvas measures again and retakes its pictures.
 - **The engine**: `onReady(engine)` or `useCanvasEngine()` inside children
   gives `fitPage`, `fitSelection`, `actualSize`, `zoomIn`, `zoomOut`,
   `scrollIntoView`, `alignSelection`, `distributeSelection`,

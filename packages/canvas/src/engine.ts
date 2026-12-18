@@ -1456,15 +1456,30 @@ export class CanvasEngine {
 
   /**
    * Tell the canvas that nodes draw differently though their records did
-   * not change, as when the stylesheet behind instance drawings changes. It
-   * measures again and retakes the artboards' pictures: mounted artboards
-   * now, the others when they next mount.
+   * not change, as when an instance's drawing or the stylesheet behind it
+   * changes. Give the nodes that changed, or nothing for every artboard. It
+   * measures again and retakes those artboards' pictures: mounted ones now,
+   * the others when they next mount. A picture counts as out of date until
+   * one taken after this call replaces it.
    */
-  refreshDrawing(): void {
-    for (const id of this.previews.ids()) {
-      if (!this.readyAt.has(id)) this.staleDrawings.add(id);
+  refreshDrawing(nodes?: Iterable<NodeId>): void {
+    const artboards = new Set<NodeId>();
+    if (nodes) {
+      for (const id of nodes) {
+        const artboardId = this.store.artboardOf(id);
+        if (artboardId) artboards.add(artboardId);
+      }
+    } else {
+      for (const id of this.previews.ids()) artboards.add(id);
+      for (const id of this.readyAt.keys()) artboards.add(id);
     }
-    for (const id of this.readyAt.keys()) this.captureQueue.add(id);
+    for (const id of artboards) {
+      this.staleDrawings.add(id);
+      // A picture already being taken may predate the change.
+      if (this.capture?.id === id) this.capture = null;
+      if (this.readyAt.has(id)) this.captureQueue.add(id);
+    }
+    if (artboards.size === 0) return;
     this.overviewDirty = true;
     this.invalidateLayout();
   }
@@ -1784,9 +1799,8 @@ export class CanvasEngine {
       this.chromeDirty = true;
       this.layoutVersion++;
       const preview = this.previews.peek(id);
-      const stale = this.staleDrawings.delete(id);
       if (
-        stale ||
+        this.staleDrawings.has(id) ||
         !preview ||
         preview.version !== this.store.artboardVersion(id)
       )
@@ -1887,6 +1901,7 @@ export class CanvasEngine {
       });
       if (entry) {
         this.previews.set(capture.id, entry);
+        this.staleDrawings.delete(capture.id);
         this.overviewDirty = true;
       }
     }

@@ -1,4 +1,10 @@
-import { type CanvasNode, CanvasStore, DelightCanvas } from "@delight/canvas";
+import {
+  type CanvasEngine,
+  type CanvasMode,
+  type CanvasNode,
+  CanvasStore,
+  DelightCanvas,
+} from "@delight/canvas";
 import type {
   Artboard,
   ArtboardId,
@@ -7,8 +13,8 @@ import type {
   NodeId,
 } from "@delight/protocol";
 import { act, render, waitFor } from "@testing-library/react";
-import { useCallback } from "react";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { StrictMode, useCallback } from "react";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   billingArtboard,
   billingLibrary,
@@ -88,10 +94,14 @@ function Canvas({
   store,
   source,
   loadTailwind,
+  mode,
+  onReady,
 }: {
   store: CanvasStore;
   source: InstanceSource;
   loadTailwind: TailwindSourceLoader;
+  mode: CanvasMode;
+  onReady: (engine: CanvasEngine) => void;
 }) {
   const styles = useInstanceStyles(source.view().library, loadTailwind);
   const renderInstance = useCallback(
@@ -100,10 +110,23 @@ function Canvas({
     ),
     [source, styles],
   );
-  return <DelightCanvas store={store} renderInstance={renderInstance} />;
+  return (
+    <DelightCanvas
+      store={store}
+      mode={mode}
+      onReady={onReady}
+      renderInstance={renderInstance}
+    />
+  );
 }
 
-function setup(options: { loadTailwind?: TailwindSourceLoader } = {}) {
+function setup(
+  options: {
+    loadTailwind?: TailwindSourceLoader;
+    mode?: CanvasMode;
+    strict?: boolean;
+  } = {},
+) {
   const artboard = billingArtboard();
   const nodes = billingNodes();
   const library = billingLibrary();
@@ -123,16 +146,32 @@ function setup(options: { loadTailwind?: TailwindSourceLoader } = {}) {
   });
   mirror.load(page({ artboard, nodes, library }));
 
-  const result = render(
-    <Canvas
-      store={store}
-      source={source}
-      loadTailwind={options.loadTailwind ?? neverLoads}
-    />,
-  );
+  let engine: CanvasEngine | undefined;
+  const canvas = (mode: CanvasMode) => {
+    const element = (
+      <Canvas
+        store={store}
+        source={source}
+        loadTailwind={options.loadTailwind ?? neverLoads}
+        mode={mode}
+        onReady={(ready) => {
+          engine = ready;
+        }}
+      />
+    );
+    return options.strict ? <StrictMode>{element}</StrictMode> : element;
+  };
+  const result = render(canvas(options.mode ?? "edit"));
   return {
     ...result,
     source,
+    engine() {
+      if (!engine) throw new Error("The canvas has no engine yet.");
+      return engine;
+    },
+    setMode(mode: CanvasMode) {
+      result.rerender(canvas(mode));
+    },
     update(next: { artboard?: Artboard; nodes?: Node[]; library?: Library }) {
       const state = {
         artboard: next.artboard ?? artboard,
@@ -257,7 +296,11 @@ describe("CanvasInstance", () => {
   });
 
   it("styles instances from Tailwind and the artboard's tokens", async () => {
-    const { container, update } = setup({ loadTailwind: loadTailwindFromDisk });
+    // StrictMode runs effects twice; the styles must survive it.
+    const { container, update } = setup({
+      loadTailwind: loadTailwindFromDisk,
+      strict: true,
+    });
     const save = await layer(container, IDS.save);
     await drawing(save, "button");
     const root = save.shadowRoot;
@@ -270,5 +313,61 @@ describe("CanvasInstance", () => {
     await waitFor(() =>
       expect(sheetText(root)).toContain("--primary: #A5B4FC"),
     );
+  });
+
+  it("has the canvas measure again when only the drawing changes", async () => {
+    const { container, update, engine } = setup();
+    const save = await layer(container, IDS.save);
+    await drawing(save, "button");
+    const refresh = vi.spyOn(engine(), "refreshDrawing");
+    // A new label changes the drawing but not the instance's layer.
+    update({
+      nodes: billingNodes().map((node) =>
+        node.id === IDS.save && node.instance
+          ? {
+              ...node,
+              instance: { ...node.instance, props: { label: "Pay now" } },
+            }
+          : node,
+      ),
+    });
+    await waitFor(() =>
+      expect(save.shadowRoot?.querySelector("button")?.textContent).toBe(
+        "Pay now",
+      ),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith([IDS.save]));
+  });
+
+  it("opens a dialog from a trigger drawn in its own shadow root", async () => {
+    const { container, setMode } = setup({ mode: "preview" });
+    const dialog = await layer(container, IDS.dialog);
+    const trigger = await layer(container, IDS.dialogTrigger);
+    const button = await drawing(trigger, "button");
+    act(() => button.click());
+    await drawing(dialog, "dialog[open]");
+
+    // Leaving the presentation forgets that it was opened.
+    setMode("edit");
+    await waitFor(() =>
+      expect(dialog.shadowRoot?.querySelector("dialog")).toBeNull(),
+    );
+    setMode("preview");
+    await drawing(trigger, "button");
+    expect(dialog.shadowRoot?.querySelector("dialog")).toBeNull();
+  });
+
+  it("lets people type into a drawn field while presenting", async () => {
+    const { container } = setup({ mode: "preview" });
+    const email = await layer(container, IDS.email);
+    const input = (await drawing(email, "input")) as HTMLInputElement;
+    const space = new KeyboardEvent("keydown", {
+      key: " ",
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    input.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
   });
 });

@@ -8,8 +8,11 @@ import type { CanvasNode } from "../types";
  * instance's own open shadow root, so the host's styles never meet the
  * editor's; `useInstanceRoot()` inside it gives that root, to attach
  * stylesheets. The instance's children stay canvas layers: each is slotted
- * by its `slot` into the matching `<slot name>` of what this returns.
- * Return `undefined` to draw the instance's children as plain layers.
+ * by its `slot` into the matching `<slot name>` of what this returns. An
+ * instance whose tag can't hold a shadow root, such as `button`, shows what
+ * this returns in place of its children instead. Return `undefined` to draw
+ * the instance's children as plain layers. When the drawing changes but the
+ * record doesn't, call `engine.refreshDrawing([node.id])`.
  *
  * It is called again when the instance's own record changes, not when its
  * children change; children re-render themselves.

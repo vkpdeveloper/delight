@@ -119,19 +119,25 @@ export const NodeView = memo(function NodeView({ id }: { id: NodeId }) {
   let content: ReactNode = visibleChildren(node, reveal).map((child) => (
     <NodeView key={child} id={child} />
   ));
-  if (node.kind === "instance" && renderInstance && SHADOW_HOSTS.has(tag)) {
+  if (node.kind === "instance" && renderInstance) {
     const drawing = renderInstance(node);
     if (drawing !== undefined) {
-      return (
-        <InstanceView
-          tag={tag}
-          props={props}
-          register={register}
-          drawing={drawing}
-        >
-          {content}
-        </InstanceView>
-      );
+      if (!SHADOW_HOSTS.has(tag)) {
+        // An element that can't hold a shadow root, such as a button,
+        // shows the drawing in place of its children.
+        content = drawing;
+      } else {
+        return (
+          <InstanceView
+            tag={tag}
+            props={props}
+            register={register}
+            drawing={drawing}
+          >
+            {content}
+          </InstanceView>
+        );
+      }
     }
   }
   if (node.kind === "text" && node.text) {
