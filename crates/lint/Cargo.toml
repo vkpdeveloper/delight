@@ -1,0 +1,11 @@
+[package]
+name = "delight-lint"
+version = "0.1.0"
+edition.workspace = true
+description = "Delight's design lint rules and the shadcn lint adapter: one issue list for people and agents"
+
+[dependencies]
+delight-protocol = { path = "../protocol" }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
