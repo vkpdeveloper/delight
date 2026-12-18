@@ -8,6 +8,7 @@
 //!
 //! Each later area gets its own file here and one line below.
 
+mod attribution;
 mod lifecycle;
 mod live;
 mod tools;
@@ -69,6 +70,6 @@ pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
 /// Editor HTTP routes on the runtime, behind the viewer check. Each area
 /// adds one line here: `.merge(<name>::routes(app.clone()))`. Handlers get
 /// the person from the `Viewer` extension and the runtime from the `App`.
-fn routes(_app: &Arc<App>) -> Router<Arc<AppState>> {
-    Router::new()
+fn routes(app: &Arc<App>) -> Router<Arc<AppState>> {
+    Router::new().merge(attribution::routes(app.clone()))
 }

@@ -49,9 +49,14 @@ describe("http source", () => {
   test("passes on the runtime's message when it refuses", async () => {
     const source = createHttpAttributionSource(PROJECT_ID, {
       fetch: async () =>
-        new Response(JSON.stringify({ message: "Sign in to see this." }), {
-          status: 401,
-        }),
+        new Response(
+          JSON.stringify({
+            error: { code: "unauthorized", message: "Sign in to see this." },
+          }),
+          {
+            status: 401,
+          },
+        ),
     });
     const error = await source.list({}).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(AttributionRequestError);
