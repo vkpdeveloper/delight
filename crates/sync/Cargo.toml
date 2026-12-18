@@ -1,0 +1,12 @@
+[package]
+name = "delight-sync"
+version = "0.1.0"
+edition.workspace = true
+description = "Live fan-out of committed changes and presence for Delight"
+
+[dependencies]
+delight-protocol = { path = "../protocol" }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
