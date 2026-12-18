@@ -3,11 +3,12 @@
  * Builds the benchmark page, serves it, opens it in the Chrome already on
  * this machine and prints frame times, mounted layers and memory.
  *
- *   bun run bench                  both runs, headless Chrome, 100,000 nodes
+ *   bun run bench                  all three runs, headless, 100,000 nodes
  *   bun run bench -- --headed      a real window (best on a desktop session)
- *   bun run bench -- --mode uncapped --nodes 50000 --strict --no-build
+ *   bun run bench -- --mode vsync --nodes 50000 --strict --no-build
  *
- * It runs the page twice by default (--mode both):
+ * It runs the page three times by default (--mode all; --mode both is the
+ * first two):
  *
  * - vsync: frames are paced by the display, as a person sees them. Reports
  *   the refresh interval, the share of 60 Hz frames dropped and the main
@@ -16,12 +17,17 @@
  * - uncapped: a stress run. Chrome starts with vsync and its frame-rate
  *   limit off and each frame moves the camera one 60 Hz step, so the time
  *   between frames is what a frame costs. Judged by p95 against 16.7 ms.
- *   Stalls that follow hundreds of frames a second are the browser's drawing
- *   queue filling up, which no display asks for, so they are reported apart.
+ *   A stall that follows hundreds of frames a second may be the browser's
+ *   drawing queue filling up, which no display asks for.
+ * - capped: the same stress run with the page's own frames held to at most
+ *   --cap a second (300 by default). A main-thread stall of the uncapped run
+ *   is only put down to the drawing queue when the same phase has no such
+ *   stall here; a stall here is never excused.
  *
  * --strict exits with an error when a phase misses 60 fps, the agent cursor
  * check fails, offscreen DOM isn't released, or the main thread stalls for
- * over 100 ms (other than a stress stall). Set CHROME_PATH to pick a browser.
+ * over 100 ms, unless it is an uncapped stall that the capped run shows to be
+ * the drawing queue. Set CHROME_PATH to pick a browser.
  */
 import { spawn } from "node:child_process";
 import {
@@ -50,7 +56,8 @@ const skipBuild = flag("no-build");
 const nodes = Number(option("nodes", "100000"));
 const timeoutMs = Number(option("timeout", "600000"));
 const port = Number(option("port", "5199"));
-const modeArg = option("mode", "both");
+const modeArg = option("mode", "all");
+const frameCap = Math.max(1, Number(option("cap", "300")) || 300);
 const resultsDir = fileURLToPath(new URL("../bench-results/", import.meta.url));
 
 /** A stall this long on the main thread fails --strict. */
@@ -60,9 +67,13 @@ const STRESS_FPS = 240;
 const UNCAPPED_FLAGS = ["--disable-gpu-vsync", "--disable-frame-rate-limit"];
 
 function modesOf(value) {
+  if (value === "all") return ["vsync", "uncapped", "capped"];
   if (value === "both") return ["vsync", "uncapped"];
-  if (value === "uncapped" || value === "vsync") return [value];
-  throw new Error(`--mode must be uncapped, vsync or both, not "${value}".`);
+  if (value === "uncapped" || value === "vsync" || value === "capped")
+    return [value];
+  throw new Error(
+    `--mode must be vsync, uncapped, capped, both or all, not "${value}".`,
+  );
 }
 
 function findChrome() {
@@ -112,11 +123,49 @@ const verdict = (p) => (p.meets60 === null ? "-" : p.meets60 ? "yes" : "NO");
 
 /** The run whose numbers decide the result: the display-paced one. */
 function primaryOf(runs) {
-  return runs.vsync ?? runs.uncapped;
+  return runs.vsync ?? runs.uncapped ?? runs.capped;
 }
 
-const isStressStall = (mode, h) =>
-  mode === "uncapped" && h.fpsBefore > STRESS_FPS;
+const isStall = (h) => h.mainThread && h.intervalMs > STALL_MS;
+
+/**
+ * Each main-thread stall of the uncapped run, checked against the capped
+ * run. It is excused as a full drawing queue only when it followed hundreds
+ * of frames a second and the same phase, with frames held to the cap, has
+ * no main-thread stall at all.
+ */
+function stressStalls(runs) {
+  const out = [];
+  if (!runs.uncapped) return out;
+  for (const p of runs.uncapped.phases) {
+    for (const h of p.hitches) {
+      if (!isStall(h)) continue;
+      const capped = runs.capped?.phases.find((c) => c.name === p.name);
+      const again = capped?.hitches.find(isStall) ?? null;
+      const verdict = stallVerdict(h, capped, again);
+      out.push({ phase: p.name, hitch: h, capped, again, verdict });
+    }
+  }
+  return out;
+}
+
+function stallVerdict(hitch, capped, again) {
+  if (hitch.fpsBefore <= STRESS_FPS) return "real";
+  if (!capped) return "unchecked";
+  return again ? "real" : "queue";
+}
+
+function stressLine(entry, prefix = "  ") {
+  const { phase, hitch, capped, again, verdict } = entry;
+  const head = `${prefix}${phase}: ${hitch.intervalMs.toFixed(1)} ms frame, main thread ${fixed(hitch.mainMs)} ms, ${count(hitch.fpsBefore)} fps before`;
+  if (verdict === "queue")
+    return `${head}. Gone when capped (worst capped frame ${fixed(capped.max)} ms, main max ${fixed(capped.mainMax)} ms at ${capped.fps} fps), so the drawing queue`;
+  if (verdict === "unchecked")
+    return `${head}. Not checked: no capped run, so it counts as a real stall`;
+  if (again)
+    return `${head}. Still there when capped: ${again.intervalMs.toFixed(1)} ms frame, main thread ${fixed(again.mainMs)} ms. A real stall`;
+  return `${head}. Not after a flood of frames, so a real stall`;
+}
 
 function hitchLine(h) {
   return `    at ${count(h.atMs)} ms: ${h.intervalMs.toFixed(1)} ms frame. ${h.cause}`;
@@ -134,15 +183,19 @@ function printHitches(lines, report) {
   }
 }
 
-function printUncapped(lines, report) {
+function printStress(lines, report) {
+  const name =
+    report.mode === "capped"
+      ? `Capped stress run, the page's frames held to ${report.frameCap ?? frameCap} a second`
+      : "Stress run";
   lines.push("");
   if (report.uncapped) {
     lines.push(
-      `Stress run with vsync off (${UNCAPPED_FLAGS.join(" ")}), one 60 Hz camera step per frame; an idle frame takes ${report.idleFrameMs} ms`,
+      `${name} with vsync off (${UNCAPPED_FLAGS.join(" ")}), one 60 Hz camera step per frame; an idle frame takes ${report.idleFrameMs} ms`,
     );
   } else {
     lines.push(
-      `Stress run with vsync off: Chrome still paced frames at ${report.idleFrameMs} ms, so paced phases are judged like the vsync run`,
+      `${name} with vsync off: Chrome still paced frames at ${report.idleFrameMs} ms, so paced phases are judged like the vsync run`,
     );
   }
   lines.push(
@@ -201,7 +254,8 @@ function printReport(runs) {
   lines.push(`60 fps means: ${primary.verdictBasis}`);
 
   if (runs.vsync) printVsync(lines, runs.vsync);
-  if (runs.uncapped) printUncapped(lines, runs.uncapped);
+  if (runs.uncapped) printStress(lines, runs.uncapped);
+  if (runs.capped) printStress(lines, runs.capped);
 
   for (const [mode, report] of Object.entries(runs)) {
     lines.push("");
@@ -209,6 +263,15 @@ function printReport(runs) {
       `Slow frames (over 25 ms) while measuring, ${mode} run, with causes:`,
     );
     printHitches(lines, report);
+  }
+
+  const stalls = stressStalls(runs);
+  if (stalls.length > 0) {
+    lines.push("");
+    lines.push(
+      `Main-thread stalls over ${STALL_MS} ms in the uncapped run, checked against the capped run:`,
+    );
+    for (const entry of stalls) lines.push(stressLine(entry));
   }
 
   lines.push("");
@@ -269,8 +332,11 @@ function problems(runs) {
       }
       for (const h of p.hitches) {
         if (h.intervalMs <= STALL_MS) continue;
+        // The uncapped run's main-thread stalls are judged below, against
+        // the capped run.
+        if (mode === "uncapped" && h.mainThread) continue;
         const line = `${mode} ${p.name}: one ${h.intervalMs} ms frame. ${h.cause}`;
-        if (h.mainThread && !isStressStall(mode, h)) failed.push(line);
+        if (h.mainThread) failed.push(line);
         else warned.push(line);
       }
     }
@@ -286,12 +352,18 @@ function problems(runs) {
       );
     }
   }
+  for (const entry of stressStalls(runs)) {
+    const line = stressLine(entry, "uncapped ");
+    if (entry.verdict === "queue") warned.push(line);
+    else failed.push(line);
+  }
   return { failed, warned };
 }
 
 /** Starts Chrome on the page and waits for its report. */
 async function runOnce(chrome, base, mode, waitForReport) {
-  const url = `${base}?scenario=bench&auto=1&nodes=${nodes}&mode=${mode}`;
+  const cap = mode === "capped" ? `&cap=${frameCap}` : "";
+  const url = `${base}?scenario=bench&auto=1&nodes=${nodes}&mode=${mode}${cap}`;
   const profile = mkdtempSync(join(tmpdir(), "delight-bench-"));
   const chromeArgs = [
     `--user-data-dir=${profile}`,
@@ -307,7 +379,7 @@ async function runOnce(chrome, base, mode, waitForReport) {
     "--ignore-gpu-blocklist",
     "--window-size=1440,900",
     "--window-position=0,0",
-    ...(mode === "uncapped" ? UNCAPPED_FLAGS : []),
+    ...(mode === "vsync" ? [] : UNCAPPED_FLAGS),
     ...(headed
       ? [`--app=${url}`]
       : ["--headless=new", "--hide-scrollbars", "--mute-audio", url]),
@@ -408,7 +480,7 @@ async function main() {
   const { failed, warned } = problems(runs);
   if (warned.length > 0) {
     console.log(
-      `\nLong frames reported but not failed (off the main thread, or stress stalls after hundreds of frames a second):\n- ${warned.join("\n- ")}`,
+      `\nLong frames reported but not failed (off the main thread, or uncapped stalls that the capped run shows to be the drawing queue):\n- ${warned.join("\n- ")}`,
     );
   }
   if (failed.length > 0) {

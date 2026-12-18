@@ -7,6 +7,7 @@ import {
   nextZoomStep,
   panCamera,
   revealRect,
+  viewportPageRect,
   visibleArea,
   zoomAtPoint,
 } from "./camera";
@@ -143,8 +144,8 @@ export interface FrameNote {
   revealed: number;
   /** Idle-time preview capture since the previous frame, in ms. */
   captureMs: number;
-  /** The world layer was redrawn sharp at a new zoom in this frame. */
-  rasterReset: boolean;
+  /** Artboards redrawn sharp at a new zoom in this frame. */
+  redrawn: number;
   /** Remote changes animating in this frame. */
   motions: number;
 }
@@ -160,6 +161,17 @@ const ZOOM_SETTLE_MS = 160;
 const CAMERA_ANIMATION_MS = 280;
 const STATS_SIZE = 1200;
 const NOTES_SIZE = 600;
+/**
+ * Share of the screen redrawn sharp in one frame after a zoom. The largest
+ * stale artboard on screen always goes, even when it alone is bigger.
+ */
+const REDRAW_SCREEN_SHARE = 0.5;
+
+function overlapArea(a: Rect, b: Rect): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
 
 function now(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -245,7 +257,12 @@ export class CanvasEngine {
   private chromeDirty = true;
   private lastCameraChange = -1e9;
   private zoomChangedAt = -1e9;
-  private rasterZoom = 1;
+  /** The zoom each mounted artboard's layer was last drawn sharp at. */
+  private drawnAt = new WeakMap<HTMLElement, number>();
+  /** Some mounted artboard may not be drawn at the current zoom yet. */
+  private redrawDirty = false;
+  /** Artboards whose zoom hint is off for this frame, put back next frame. */
+  private redrawing: HTMLElement[] = [];
   private cameraAnimation: {
     from: Camera;
     to: Camera;
@@ -270,7 +287,7 @@ export class CanvasEngine {
     unmounted: 0,
     revealed: 0,
     captureMs: 0,
-    rasterReset: false,
+    redrawn: 0,
     motions: 0,
   };
 
@@ -479,6 +496,8 @@ export class CanvasEngine {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.cancelCapture();
+    for (const el of this.redrawing) el.style.removeProperty("will-change");
+    this.redrawing = [];
     this.interactions.detach();
     this.agents.detach();
     this.motionFx.clear();
@@ -594,7 +613,10 @@ export class CanvasEngine {
 
   private writeCamera(camera: Camera): void {
     if (camerasEqual(camera, this.cameraValue)) return;
-    if (camera.zoom !== this.cameraValue.zoom) this.zoomChangedAt = now();
+    if (camera.zoom !== this.cameraValue.zoom) {
+      this.zoomChangedAt = now();
+      this.redrawDirty = true;
+    }
     this.cameraValue = camera;
     this.lastCameraChange = now();
     this.cameraDirty = true;
@@ -740,22 +762,67 @@ export class CanvasEngine {
   }
 
   /**
-   * After a zoom settles, drop and restore the layer hint so the browser
-   * redraws text and edges sharp at the new scale. While zooming, the layer
-   * is scaled as a picture, which keeps zoom smooth.
+   * After a zoom settles, redraw text and edges sharp at the new scale.
+   *
+   * Each artboard is its own layer with a transform hint, so while the zoom
+   * moves the browser scales the layers as pictures and zooming stays
+   * smooth. Dropping one layer's hint for a frame makes the browser draw that
+   * layer again at the new scale. The layer and its contents stay in place,
+   * so only the drawing is redone.
+   *
+   * A few artboards go per frame, the biggest on screen first, until about
+   * half a screen of them is redrawn; artboards off screen go together at
+   * the end, as they have nothing on screen to draw. So no single frame waits
+   * for the whole page to be drawn again. Returns whether more frames are
+   * needed.
    */
   private settleRaster(t: number): boolean {
-    const world = this.dom?.world;
-    if (!world) return false;
-    if (this.cameraValue.zoom === this.rasterZoom) return false;
+    if (this.redrawing.length > 0) {
+      for (const el of this.redrawing) el.style.removeProperty("will-change");
+      this.redrawing = [];
+      return true;
+    }
+    if (!this.redrawDirty || !this.dom) return false;
     if (t - this.zoomChangedAt < ZOOM_SETTLE_MS) return true;
-    this.rasterZoom = this.cameraValue.zoom;
-    this.pending.rasterReset = true;
-    world.style.willChange = "auto";
-    requestAnimationFrame(() => {
-      if (this.dom?.world === world) world.style.willChange = "transform";
-    });
-    return false;
+    const zoom = this.cameraValue.zoom;
+    const view = viewportPageRect(this.cameraValue, this.viewportSize);
+    const onScreen: { el: HTMLElement; area: number }[] = [];
+    const offScreen: HTMLElement[] = [];
+    for (const [id, el] of this.artboardEls) {
+      if (this.drawnAt.get(el) === zoom) continue;
+      const frame = this.displayFrame(id);
+      const area = frame ? overlapArea(frame, view) * zoom * zoom : 0;
+      if (area > 0) onScreen.push({ el, area });
+      else offScreen.push(el);
+    }
+    let batch: HTMLElement[];
+    if (onScreen.length > 0) {
+      onScreen.sort((a, b) => b.area - a.area);
+      const budget =
+        this.viewportSize.width *
+        this.viewportSize.height *
+        REDRAW_SCREEN_SHARE;
+      batch = [];
+      let area = 0;
+      for (const item of onScreen) {
+        if (batch.length > 0 && area + item.area > budget) continue;
+        batch.push(item.el);
+        area += item.area;
+      }
+    } else if (offScreen.length > 0) {
+      batch = offScreen;
+    } else {
+      this.redrawDirty = false;
+      return false;
+    }
+    for (const el of batch) {
+      // Opacity keeps the layer while its transform hint is off.
+      el.style.setProperty("will-change", "opacity");
+      this.drawnAt.set(el, zoom);
+    }
+    this.redrawing = batch;
+    this.pending.redrawn += batch.length;
+    return true;
   }
 
   // ------------------------------------------------------------------ mode
@@ -1466,6 +1533,8 @@ export class CanvasEngine {
   /** @internal Called by the artboard component's ref. */
   registerArtboard(id: NodeId, el: HTMLElement): () => void {
     this.artboardEls.set(id, el);
+    // Its layer is first drawn at the zoom of the frame it mounts in.
+    this.drawnAt.set(el, this.cameraValue.zoom);
     // A fresh mount waits hidden until its content is in, then fades in.
     this.readyAt.delete(id);
     el.dataset.pending = "";
@@ -1958,7 +2027,7 @@ export class CanvasEngine {
       note.unmounted = p.unmounted;
       note.revealed = p.revealed;
       note.captureMs = p.captureMs;
-      note.rasterReset = p.rasterReset;
+      note.redrawn = p.redrawn;
       note.motions = p.motions;
     }
     this.noteIndex = (this.noteIndex + 1) % NOTES_SIZE;
@@ -1966,7 +2035,7 @@ export class CanvasEngine {
     p.unmounted = 0;
     p.revealed = 0;
     p.captureMs = 0;
-    p.rasterReset = false;
+    p.redrawn = 0;
     p.motions = 0;
   }
 

@@ -73,6 +73,12 @@ export const CANVAS_CSS = `
   user-select: text;
   -webkit-user-select: text;
   transition: opacity 160ms ease-out;
+  /* Each artboard is its own layer, so the sharp redraw after a zoom goes
+     one artboard at a time. The flat 3D transform keeps the layer's place
+     in the layer tree while the engine turns the transform hint off for a
+     frame. */
+  transform: translateZ(0);
+  will-change: transform, opacity;
 }
 .dl-canvas[data-mode="edit"] .dl-artboard {
   user-select: none;

@@ -19,7 +19,8 @@ import {
   useCanvasStats,
   useCanvasZoomPercent,
 } from "../src/index";
-import { type BenchReport, runBenchmark } from "./scenario";
+import { capFrameRate } from "./frame-cap";
+import { type BenchMode, type BenchReport, runBenchmark } from "./scenario";
 
 /**
  * Benchmark and demo page.
@@ -29,6 +30,7 @@ import { type BenchReport, runBenchmark } from "./scenario";
  *   ?scenario=agents           two fake agents build artboards
  *   &nodes=N &seed=N           page size and seed (bench: 100000 nodes)
  *   &mode=uncapped             tell the benchmark Chrome runs without vsync
+ *   &mode=capped&cap=300       the same, with the page's frames held to 300/s
  *   &motion=reduced            force reduced motion
  *   &theme=dark                the dark editor theme
  */
@@ -36,7 +38,13 @@ import { type BenchReport, runBenchmark } from "./scenario";
 const params = new URLSearchParams(location.search);
 const scenario = params.get("scenario") === "agents" ? "agents" : "bench";
 const auto = params.get("auto") === "1";
-const benchMode = params.get("mode") === "uncapped" ? "uncapped" : "vsync";
+const modeParam = params.get("mode");
+const benchMode: BenchMode =
+  modeParam === "uncapped" || modeParam === "capped" ? modeParam : "vsync";
+const frameCap =
+  benchMode === "capped" ? Math.max(1, Number(params.get("cap")) || 300) : null;
+// Before the engine exists, so every frame request on the page goes through it.
+if (frameCap !== null) capFrameRate(frameCap);
 const nodes = Number(
   params.get("nodes") ?? (scenario === "agents" ? 400 : 100_000),
 );
@@ -265,6 +273,7 @@ function App() {
         engine,
         page,
         mode: benchMode,
+        frameCap,
         timings: { generateMs, storeMs, mountedAt },
         onPhase: setPhase,
         onAgents: setAgents,

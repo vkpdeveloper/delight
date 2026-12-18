@@ -107,6 +107,11 @@ other, reorder, and nudge.
   measured frame times. One huge artboard can't block the canvas.
 - **No React on pan and zoom.** The camera is one CSS transform on the world;
   outlines, labels and handles are drawn on a canvas above it.
+- **Sharp after zoom, a few artboards at a time.** Each artboard is its own
+  layer, scaled as a picture while the zoom moves. Once it settles, the
+  engine has the browser redraw the layers at the new scale, the biggest on
+  screen first and about half a screen per frame, so no frame redraws the
+  whole page.
 - **Paint at frame boundaries.** Store writes apply at once but listeners hear
   about them once per frame, so a burst of patches costs one paint.
 
@@ -117,12 +122,12 @@ Run these on the Mac Mini, from the repository root:
 ```sh
 bun install
 bunx turbo run lint typecheck test build --filter=@delight/canvas
-bun run --cwd packages/canvas bench            # 100,000-node benchmark, uncapped and vsync runs
+bun run --cwd packages/canvas bench            # 100,000-node benchmark: vsync, uncapped and capped runs
 bun run --cwd packages/canvas bench -- --headed  # same, in a visible window (real GPU)
 bun run --cwd packages/canvas bench:dev        # dev server on http://localhost:5199
 ```
 
-The benchmark builds the page and opens it in Chrome twice. The first run
+The benchmark builds the page and opens it in Chrome three times. The first run
 is paced by the display, as a person sees it, and decides the result: it
 reports the refresh interval, the share of 60 Hz frames dropped and the main
 thread's own time per frame (from the frame's start until style, layout and
@@ -132,10 +137,16 @@ starts with vsync and its frame-rate limit off
 (`--disable-gpu-vsync --disable-frame-rate-limit`) and each frame moves the
 camera one 60 Hz step, so the time between frames is what a frame costs; a
 phase passes when its p95 is within 16.7 ms. Chrome can then ask for
-hundreds of frames a second, which fills its drawing queue until the page
-waits for it; such stalls are printed with the frame rate before them and
-don't fail the run, since no display asks for frames that fast. A phase
-where Chrome still paced frames is judged like the first run.
+thousands of frames a second, which can fill its drawing queue until the
+page waits for it, and no display asks for frames that fast. The third run
+tells those stalls apart from real ones: it is the same stress run with the
+page's own frames held to at most 300 a second (`--cap`). A main-thread
+stall over 100 ms in the uncapped run is only put down to the drawing queue
+when it followed hundreds of frames a second and the same phase has no such
+stall in the capped run; any other stall, and any stall in the capped run,
+fails. Animations the compositor runs by itself (the arrival fades) are not
+held to the cap. A phase where Chrome still paced frames is judged like the
+first run.
 
 Each run pans the overview, sweeps zoom from the page to 100%, pans across
 screens at 50%, pinch-zooms, pans the dense and the long artboard, and runs
@@ -143,7 +154,8 @@ two agents building at once. Before measuring, a warm-up visits each kind of
 content once, so first-use costs (fonts and GPU shaders in a fresh profile)
 land there; the warm-up is printed on its own. Every frame over 25 ms is
 listed with its cause: what the engine did in that frame (artboards mounted
-or released, nodes revealed, preview capture, the sharp redraw after a zoom)
+or released, nodes revealed, preview capture, artboards redrawn sharp after
+a zoom)
 and, from the browser's long-frame reports, whether script or style and
 layout took the time, or whether the main thread was free and the GPU or
 compositor held the frame.
@@ -153,12 +165,13 @@ and one Claude, each with a two-word name in a label under its arrow, the
 label in the cursor's color, and the two colors different. The node count in
 the header is taken at load, before the agents add their artboards.
 
-Reports for both runs go to `packages/canvas/bench-results/latest.json`.
-Flags: `--mode uncapped|vsync|both` (default both), `--nodes 100000`,
-`--strict` (exit 1 when a phase misses 60 fps, the cursor check fails,
-offscreen DOM isn't released, or the main thread stalls for more than
-100 ms other than a stress stall), `--timeout ms`, `--no-build`, `--headed`. Set
-`CHROME_PATH` if Chrome isn't in `/Applications`.
+Reports for all runs go to `packages/canvas/bench-results/latest.json`.
+Flags: `--mode vsync|uncapped|capped|both|all` (default all; both is vsync
+and uncapped), `--cap 300`, `--nodes 100000`, `--strict` (exit 1 when a
+phase misses 60 fps, the cursor check fails, offscreen DOM isn't released,
+or the main thread stalls for more than 100 ms, unless the capped run shows
+an uncapped stall to be the drawing queue), `--timeout ms`, `--no-build`,
+`--headed`. Set `CHROME_PATH` if Chrome isn't in `/Applications`.
 
 On the dev server, `?scenario=agents` opens the fake-agent demo,
 `?scenario=bench` the benchmark page, and `&auto=1` runs the benchmark there.
