@@ -65,6 +65,40 @@ describe("ComponentEditor", () => {
     }
   });
 
+  it("counts artboards it can't name without listing their ids", async () => {
+    const write = vi.fn(async (request: LibraryWriteRequest) =>
+      fixtureResult(request, {
+        ...buttonReport,
+        affectedArtboards: ["ab_checkoutlight", "ab_notloaded01"],
+      }),
+    );
+    render(
+      <ComponentEditor
+        library={fixtureLibrary()}
+        componentId={BUTTON}
+        write={write}
+        artboards={fixtureArtboards}
+      />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), {
+      target: { value: "Starts an action." },
+    });
+    fireEvent.click(previewButton());
+    const affected = await screen.findByRole("region", {
+      name: "Affected instances",
+    });
+    expect(affected.textContent).toContain("on 2 artboards.");
+    const listed = within(affected).getByRole("list", {
+      name: "Affected artboards",
+    });
+    expect(
+      within(listed)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Checkout / Light"]);
+    expect(affected.textContent).not.toContain("ab_notloaded01");
+  });
+
   it("previews affected instances, then publishes once", async () => {
     const { write, onPublished } = setup();
     expect(previewButton().disabled).toBe(true);
