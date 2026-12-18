@@ -16,6 +16,11 @@ export {
   parseFeedPage,
 } from "./http-source";
 export {
+  LiveAttributionOverlay,
+  type LiveAttributionOverlayProps,
+  LiveAttributionSlot,
+} from "./live";
+export {
   actorLine,
   actorMatches,
   actorsIn,

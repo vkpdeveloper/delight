@@ -16,6 +16,7 @@ import {
 } from "@delight/protocol";
 import { useCallback, useMemo, useState } from "react";
 import { AssetsPanel } from "@/features/assets";
+import { LiveAttributionSlot } from "@/features/attribution/live";
 import { Inspector, type InspectorEdit } from "@/features/inspector";
 import { LayersPanel } from "@/features/layers";
 import { type InsertTarget, LibraryPanel } from "@/features/library";
@@ -379,5 +380,6 @@ export const LIVE_SLOTS: ShellSlots = {
   library: LibrarySlot,
   assets: AssetsSlot,
   inspector: InspectorSlot,
+  activity: LiveAttributionSlot,
   presence: PresenceSlot,
 };
