@@ -11,7 +11,11 @@ import { standInData } from "@/data/stand-in";
 import type { CanvasSlotProps } from "@/shell/canvas-contract";
 import { EditorProvider } from "@/shell/context";
 import { EditorShell } from "@/shell/editor-shell";
-import type { PanelSlotProps, ShellSlots } from "@/shell/slots";
+import type {
+  HistorySlotProps,
+  PanelSlotProps,
+  ShellSlots,
+} from "@/shell/slots";
 import { setReducedMotion, setViewport } from "@/test/media";
 
 function renderShell(slots?: ShellSlots) {
@@ -289,5 +293,89 @@ describe("EditorShell slots", () => {
     setViewport(390);
     renderShell(FIXTURE_SLOTS);
     expect(screen.getByText("Fixture layers in sheet")).toBeInTheDocument();
+  });
+});
+
+describe("EditorShell in a 480px agent pane", () => {
+  beforeEach(() => {
+    setReducedMotion(true);
+    setViewport(480);
+  });
+
+  it("uses drawers, not the phone sheet", () => {
+    const { container } = renderShell();
+    expect(container.querySelector("[data-layout]")).toHaveAttribute(
+      "data-layout",
+      "pane",
+    );
+    expect(
+      screen.queryByRole("region", { name: "Panels" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("copies a reference to the selection from the keyboard", async () => {
+    const user = userEvent.setup();
+    render(
+      <EditorProvider
+        data={standInData}
+        initialState={{ selection: ["profile-save"] }}
+      >
+        <EditorShell />
+      </EditorProvider>,
+    );
+    press("KeyC", { altKey: true, shiftKey: true });
+    expect(
+      await screen.findByText("Copied a reference to Save in Profile"),
+    ).toBeInTheDocument();
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain("/p/prj-atom?");
+    expect(copied).toContain("artboard=ab-profile");
+    expect(copied).toContain("node=profile-save");
+    await user.keyboard("{Escape}");
+  });
+
+  it("disables copying a reference with nothing selected", () => {
+    renderShell();
+    const buttons = screen.getAllByRole("button", {
+      name: "Copy selection reference",
+    });
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) expect(button).toBeDisabled();
+  });
+});
+
+function FixtureHistory({ open, onOpenChange, layout }: HistorySlotProps) {
+  return open ? (
+    <div>
+      <p>Fixture history in {layout}</p>
+      <button type="button" onClick={() => onOpenChange(false)}>
+        Close fixture history
+      </button>
+    </div>
+  ) : null;
+}
+
+describe("EditorShell history slot", () => {
+  beforeEach(() => {
+    setReducedMotion(true);
+  });
+
+  it("opens the feature in the history slot instead of the stand-in", async () => {
+    const user = userEvent.setup();
+    renderShell({ history: FixtureHistory });
+    expect(screen.queryByText(/^Fixture history/)).not.toBeInTheDocument();
+    await user.click(
+      screen.getAllByRole("button", {
+        name: "Version history",
+      })[0] as HTMLElement,
+    );
+    expect(screen.getByText("Fixture history in full")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Version history" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Close fixture history" }),
+    );
+    expect(screen.queryByText(/^Fixture history/)).not.toBeInTheDocument();
   });
 });

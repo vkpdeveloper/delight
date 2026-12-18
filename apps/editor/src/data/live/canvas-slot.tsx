@@ -24,8 +24,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { AgentsAtWork } from "@/features/agent-activity";
+import { LiveAttributionOverlay } from "@/features/attribution/live";
+import type { Box, CanvasTransform } from "@/features/presence";
 import { PreviewStage } from "@/features/preview";
 import type {
   CanvasController,
@@ -279,6 +282,22 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
 
   useEffect(() => () => latest.current.onReady(null), []);
 
+  // The attribution highlight: canvas-space boxes and the camera transform.
+  const camera = useSyncExternalStore(
+    engine ? engine.subscribeCamera : noopSubscribe,
+    engine ? engine.getCamera : defaultCamera,
+    engine ? engine.getCamera : defaultCamera,
+  );
+  const transform = useMemo<CanvasTransform>(
+    () => ({ x: camera.x, y: camera.y, scale: camera.zoom }),
+    [camera],
+  );
+  const resolveNodeBox = useCallback(
+    (_artboardId: string, nodeId: string): Box | undefined =>
+      engine?.measure(nodeId) ?? engine?.locate(nodeId) ?? undefined,
+    [engine],
+  );
+
   // Creation tools: a click places a new artboard or layer.
   const onPointerDownCapture = (event: PointerEvent<HTMLDivElement>) => {
     const current = latest.current;
@@ -343,16 +362,29 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
         style={{ position: "absolute", inset: 0 }}
       >
         {engine ? (
-          <AgentsAtWork
-            canvas={engine}
-            presence={session.presence}
-            pageId={props.pageId}
-            selfActorId={session.selfActorId}
-            followActorId={props.followActorId}
-            agentMotion={props.agentMotion}
-            onUserNavigate={() => latest.current.onUserNavigate()}
-            onActivateActor={followFromCanvas}
-          />
+          <>
+            <AgentsAtWork
+              canvas={engine}
+              presence={session.presence}
+              pageId={props.pageId}
+              selfActorId={session.selfActorId}
+              followActorId={props.followActorId}
+              agentMotion={props.agentMotion}
+              onUserNavigate={() => latest.current.onUserNavigate()}
+              onActivateActor={followFromCanvas}
+            />
+            <div
+              data-presence-ui=""
+              style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+            >
+              <LiveAttributionOverlay
+                pageId={props.pageId}
+                resolveNodeBox={resolveNodeBox}
+                transform={transform}
+                reducedMotion={props.agentMotion ? undefined : true}
+              />
+            </div>
+          </>
         ) : null}
       </DelightCanvas>
       {preview ? (
@@ -374,6 +406,16 @@ function followFromCanvas(actorId: string): void {
     new CustomEvent("delight:follow", { detail: { actorId } }),
   );
 }
+
+function noopSubscribe(): () => void {
+  return () => {};
+}
+
+function defaultCamera() {
+  return DEFAULT_CAMERA;
+}
+
+const DEFAULT_CAMERA = { x: 0, y: 0, zoom: 1 };
 
 /** Preview: the artboard in focus, drawn as working UI. */
 function LivePreview({

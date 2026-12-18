@@ -25,6 +25,7 @@ import {
 } from "@/shell/preferences";
 import {
   isEditableTarget,
+  isInsideClosingWidget,
   isInsideWidget,
   matchesShortcut,
 } from "@/shell/shortcuts";
@@ -97,8 +98,11 @@ function useGlobalShortcuts({ store, actions, commands }: EditorContextValue) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
-      const typing = isEditableTarget(event.target);
-      const inWidget = isInsideWidget(event.target);
+      // A closing dialog may still hold focus for a moment; it no longer
+      // takes the editor's keys.
+      const leaving = isInsideClosingWidget(event.target);
+      const typing = !leaving && isEditableTarget(event.target);
+      const inWidget = !leaving && isInsideWidget(event.target);
 
       if (event.code === "Escape") {
         if (typing || inWidget) return;
