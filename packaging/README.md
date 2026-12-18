@@ -35,6 +35,11 @@ host with 2 GiB of memory or less unless `DELIGHT_HEADLESS_RENDERING=1`.
 
 ## The container
 
+The image builds with BuildKit (Docker Buildx): the Dockerfile uses cache
+mounts, and `packaging/Dockerfile.dockerignore` keeps the build context
+small. Docker Desktop has it already. With another engine, install the
+buildx plugin first, or run the build where Buildx is available.
+
 ```sh
 docker build -f packaging/Dockerfile -t delight:test .
 # On this machine only: publish on loopback and accept plain HTTP on purpose.

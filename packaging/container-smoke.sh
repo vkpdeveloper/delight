@@ -10,6 +10,10 @@
 #   IMAGE    the image to run (default delight:test)
 #   PORT     the host port, bound to 127.0.0.1 only (default 7412)
 #   DOCKER   the container command (default docker; podman works too)
+#   WORK_ROOT  where the data folder mounted into the container is made
+#              (default target/ in this repository; the container engine must
+#              share it, which Colima and Docker Desktop do for your home
+#              folder but not for macOS's TMPDIR)
 #   KEEP=1   keep the container and its folder afterwards
 
 set -euo pipefail
@@ -20,7 +24,9 @@ PORT=${PORT:-7412}
 DOCKER=${DOCKER:-docker}
 URL="http://127.0.0.1:$PORT"
 NAME="delight-smoke-$$"
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/delight-container.XXXXXX")
+WORK_ROOT=${WORK_ROOT:-$ROOT/target}
+mkdir -p "$WORK_ROOT"
+WORK=$(mktemp -d "$WORK_ROOT/delight-container.XXXXXX")
 
 say() { printf '\n== %s\n' "$*"; }
 fail() {
