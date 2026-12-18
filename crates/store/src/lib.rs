@@ -213,6 +213,43 @@ impl Store {
         })
     }
 
+    /// Opens an existing `.delight` file to read it, without writing to it.
+    ///
+    /// Nothing is migrated, checkpointed or configured, so another process
+    /// (or the runtime in this one) can keep writing the file while it is
+    /// read. A file from an older version needs migrating first and is
+    /// refused (`migration_required`), as are files from a newer version
+    /// (`newer_format`) and files that aren't `.delight` files
+    /// (`unsupported_format`).
+    pub fn open_read_only(path: impl AsRef<Path>, busy_timeout: Duration) -> Result<Self> {
+        let path = path.as_ref();
+        if !path.exists() {
+            return Err(StoreError::new(
+                ErrorCode::NotFound,
+                format!("{} does not exist", display_name(path)),
+            ));
+        }
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(busy_timeout)?;
+        let version = inspect(&conn)?;
+        if version < SCHEMA_VERSION {
+            return Err(StoreError::new(
+                ErrorCode::MigrationRequired,
+                format!(
+                    "{} uses schema version {version}; open it once to update it",
+                    display_name(path)
+                ),
+            ));
+        }
+        Ok(Self {
+            conn,
+            path: path.to_path_buf(),
+        })
+    }
+
     /// Where the file is. Never stored in the file.
     pub fn path(&self) -> &Path {
         &self.path

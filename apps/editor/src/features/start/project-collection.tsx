@@ -1,0 +1,431 @@
+// The projects on the home page, as a grid of cards or a list of rows. Each
+// shows its cover, name and who changed it last; the whole card opens the
+// project and its menu holds the rest. Arrow keys move between cards, Home
+// and End jump to the ends, and Shift+F10 opens a card's menu.
+
+import {
+  ArrowUpRight,
+  ClockFading,
+  Copy,
+  Download,
+  Ellipsis,
+  FolderOpen,
+  LocateFixed,
+  Pencil,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { Icon } from "@/components/ui/icon";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "@/components/ui/menu";
+import { ActorAvatar, actorClientKind, ClientMark } from "@/features/presence";
+import { cn } from "@/lib/utils";
+import { arrive, glide, useReducedMotion } from "@/motion";
+import type { HomeLayout } from "./home-preferences";
+import {
+  artboardCount,
+  canOpen,
+  columnsOf,
+  editLine,
+  isMoveKey,
+  moveIndex,
+  relativeTime,
+  type StartRow,
+  statusMessage,
+} from "./model";
+import { ProjectCover } from "./project-cover";
+
+export interface CardActions {
+  open(row: StartRow): void;
+  rename(row: StartRow): void;
+  duplicate(row: StartRow): void;
+  exportCopy(row: StartRow): void;
+  close(row: StartRow): void;
+  locate(row: StartRow): void;
+  forget(row: StartRow): void;
+  copyPath(row: StartRow): void;
+}
+
+export interface ProjectCollectionProps {
+  rows: StartRow[];
+  layout: HomeLayout;
+  now: Date;
+  busy: boolean;
+  /** Names the list for screen readers, such as "Recent projects". */
+  label: string;
+  actions: CardActions;
+}
+
+export function ProjectCollection({
+  rows,
+  layout,
+  now,
+  busy,
+  label,
+  actions,
+}: ProjectCollectionProps) {
+  const reduced = useReducedMotion();
+  const preset = arrive({ reduced });
+  const listRef = useRef<HTMLUListElement>(null);
+  const openers = useRef(new Map<string, HTMLButtonElement>());
+  const [active, setActive] = useState<string | null>(null);
+  const activeKey = rows.some((row) => row.key === active)
+    ? active
+    : (rows[0]?.key ?? null);
+
+  const register = useCallback(
+    (key: string) => (element: HTMLButtonElement | null) => {
+      if (element === null) openers.current.delete(key);
+      else openers.current.set(key, element);
+    },
+    [],
+  );
+
+  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (!isMoveKey(event.key) || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement;
+    const key = target
+      .closest("[data-row-key]")
+      ?.getAttribute("data-row-key");
+    if (key == null || !target.hasAttribute("data-opener")) return;
+    const index = rows.findIndex((row) => row.key === key);
+    if (index < 0) return;
+    const items = Array.from(
+      listRef.current?.querySelectorAll<HTMLElement>("[data-row-key]") ?? [],
+    );
+    const columns =
+      layout === "list" ? 1 : columnsOf(items.map((item) => item.offsetTop));
+    const next = rows[moveIndex(index, event.key, rows.length, columns)];
+    event.preventDefault();
+    if (next === undefined || next.key === key) return;
+    setActive(next.key);
+    openers.current.get(next.key)?.focus();
+  };
+
+  return (
+    <ul
+      ref={listRef}
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      data-layout={layout}
+      className={cn(
+        layout === "grid"
+          ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4"
+          : "flex flex-col gap-0.5",
+      )}
+    >
+      <AnimatePresence initial={false}>
+        {rows.map((row) => (
+          <motion.li
+            key={row.key}
+            layout={reduced ? false : "position"}
+            initial={preset.initial}
+            animate={preset.animate}
+            exit={preset.exit}
+            transition={glide({ reduced })}
+            data-row-key={row.key}
+            data-file={row.fileName}
+            data-status={row.status}
+            className={cn(
+              "group relative",
+              layout === "grid"
+                ? "flex flex-col rounded-xl bg-island ring-1 ring-border transition-[box-shadow,translate] duration-150 ease-delight hover:-translate-y-0.5 hover:shadow-island motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                : "flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-accent",
+            )}
+          >
+            <ProjectItem
+              row={row}
+              layout={layout}
+              now={now}
+              busy={busy}
+              tabbable={row.key === activeKey}
+              opener={register(row.key)}
+              onFocus={() => setActive(row.key)}
+              actions={actions}
+            />
+          </motion.li>
+        ))}
+      </AnimatePresence>
+    </ul>
+  );
+}
+
+function ProjectItem({
+  row,
+  layout,
+  now,
+  busy,
+  tabbable,
+  opener,
+  onFocus,
+  actions,
+}: {
+  row: StartRow;
+  layout: HomeLayout;
+  now: Date;
+  busy: boolean;
+  tabbable: boolean;
+  opener: (element: HTMLButtonElement | null) => void;
+  onFocus: () => void;
+  actions: CardActions;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const metaId = useId();
+  const whyId = useId();
+  const usable = canOpen(row.status);
+  const why = statusMessage(row);
+  const line = editLine(row, now);
+  const kind = line.actor ? actorClientKind(line.actor) : undefined;
+
+  const openMenu = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (
+      event.key === "ContextMenu" ||
+      (event.shiftKey && event.key === "F10")
+    ) {
+      event.preventDefault();
+      setMenuOpen(true);
+    }
+  };
+  const contextMenu = (event: MouseEvent) => {
+    event.preventDefault();
+    setMenuOpen(true);
+  };
+
+  const meta = (
+    <p
+      id={metaId}
+      className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs"
+    >
+      {line.actor ? (
+        <>
+          <ActorAvatar actor={line.actor} />
+          <span className="min-w-0 truncate">
+            <span className="text-foreground">{line.actor.displayName}</span>
+            {kind !== undefined ? (
+              <>
+                {" "}
+                <ClientMark
+                  kind={kind}
+                  showLabel={false}
+                  className="align-[-2px]"
+                />
+              </>
+            ) : null}{" "}
+            {line.text}
+          </span>
+        </>
+      ) : (
+        <span className="min-w-0 truncate">{line.text}</span>
+      )}
+      {row.open ? <span className="sr-only">, open now</span> : null}
+    </p>
+  );
+
+  const openButton = (
+    <button
+      ref={opener}
+      type="button"
+      data-opener=""
+      tabIndex={tabbable ? 0 : -1}
+      onFocus={onFocus}
+      onClick={() => {
+        if (!busy) actions.open(row);
+      }}
+      onKeyDown={openMenu}
+      aria-disabled={usable ? undefined : true}
+      aria-describedby={why !== undefined ? `${metaId} ${whyId}` : metaId}
+      className={cn(
+        "block max-w-full truncate rounded-sm text-left outline-none",
+        // The button's hit area and focus ring cover the whole card.
+        "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-iris focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-canvas",
+        layout === "grid" ? "after:rounded-xl" : "after:rounded-lg",
+      )}
+    >
+      {row.name}
+    </button>
+  );
+
+  const menu = (
+    <ProjectMenu
+      row={row}
+      open={menuOpen}
+      onOpenChange={setMenuOpen}
+      busy={busy}
+      tabbable={tabbable}
+      onFocus={onFocus}
+      actions={actions}
+    />
+  );
+
+  if (layout === "list") {
+    return (
+      <>
+        <div
+          className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-canvas ring-1 ring-border"
+          onContextMenu={contextMenu}
+        >
+          <ProjectCover row={row} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h2 className="flex min-w-0 items-center gap-2 font-medium text-sm">
+            {openButton}
+            {row.open ? <OpenBadge /> : null}
+          </h2>
+          {meta}
+          {why !== undefined ? (
+            <p id={whyId} className="text-muted-foreground text-xs">
+              {why}
+            </p>
+          ) : null}
+        </div>
+        <span className="hidden w-24 shrink-0 text-muted-foreground text-xs tabular-nums md:block">
+          {artboardCount(row)}
+        </span>
+        <span className="hidden w-28 shrink-0 text-muted-foreground text-xs lg:block">
+          {row.openedAt !== undefined
+            ? `Opened ${relativeTime(row.openedAt, now)}`
+            : ""}
+        </span>
+        {menu}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div
+        className="relative aspect-[16/10] overflow-hidden rounded-t-xl border-border border-b bg-canvas"
+        onContextMenu={contextMenu}
+      >
+        <ProjectCover row={row} />
+        {row.open ? (
+          <span className="absolute top-2 left-2">
+            <OpenBadge />
+          </span>
+        ) : null}
+      </div>
+      <div className="flex items-start gap-1 py-2.5 pr-2 pl-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="min-w-0 font-medium text-sm">{openButton}</h2>
+          {meta}
+          {why !== undefined ? (
+            <p id={whyId} className="text-muted-foreground text-xs">
+              {why}
+            </p>
+          ) : null}
+        </div>
+        {menu}
+      </div>
+    </>
+  );
+}
+
+/** Marks a project that is open in Delight right now. */
+function OpenBadge() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-island px-2 font-medium text-2xs text-foreground ring-1 ring-border"
+    >
+      <span className="size-1.5 rounded-full bg-iris" />
+      Open
+    </span>
+  );
+}
+
+function ProjectMenu({
+  row,
+  open,
+  onOpenChange,
+  busy,
+  tabbable,
+  onFocus,
+  actions,
+}: {
+  row: StartRow;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  busy: boolean;
+  tabbable: boolean;
+  onFocus: () => void;
+  actions: CardActions;
+}) {
+  const usable = canOpen(row.status) && row.projectId !== undefined;
+  const missing = row.status === "missing";
+  return (
+    <Menu open={open} onOpenChange={(next) => onOpenChange(next)}>
+      <MenuTrigger
+        aria-label={`More actions for ${row.name}`}
+        tabIndex={tabbable ? 0 : -1}
+        onFocus={onFocus}
+        className="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent data-popup-open:text-foreground"
+      >
+        <Icon icon={Ellipsis} />
+      </MenuTrigger>
+      <MenuContent align="end">
+        {usable ? (
+          <>
+            <MenuItem disabled={busy} onClick={() => actions.open(row)}>
+              <Icon icon={ArrowUpRight} />
+              Open
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem disabled={busy} onClick={() => actions.rename(row)}>
+              <Icon icon={Pencil} />
+              Rename…
+            </MenuItem>
+            <MenuItem disabled={busy} onClick={() => actions.duplicate(row)}>
+              <Icon icon={Copy} />
+              Duplicate
+            </MenuItem>
+            <MenuItem disabled={busy} onClick={() => actions.exportCopy(row)}>
+              <Icon icon={Download} />
+              Export copy
+            </MenuItem>
+          </>
+        ) : null}
+        {missing ? (
+          row.recent ? (
+            <MenuItem disabled={busy} onClick={() => actions.locate(row)}>
+              <Icon icon={LocateFixed} />
+              Locate…
+            </MenuItem>
+          ) : null
+        ) : (
+          <MenuItem onClick={() => actions.copyPath(row)}>
+            <Icon icon={FolderOpen} />
+            Copy file path
+          </MenuItem>
+        )}
+        {usable && row.open ? (
+          <MenuItem disabled={busy} onClick={() => actions.close(row)}>
+            <Icon icon={X} />
+            Close
+          </MenuItem>
+        ) : null}
+        {row.recent ? (
+          <>
+            <MenuSeparator />
+            <MenuItem disabled={busy} onClick={() => actions.forget(row)}>
+              <Icon icon={ClockFading} />
+              Remove from recent
+            </MenuItem>
+          </>
+        ) : null}
+      </MenuContent>
+    </Menu>
+  );
+}

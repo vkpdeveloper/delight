@@ -127,16 +127,19 @@ export const AA_TAGS = [
 
 /**
  * The person's own design is not editor chrome: an artboard's content on
- * the canvas, the design drawn inside Preview and the component pictures in
- * the components panel are the project's, so they are left out of the
- * editor's scan. The artboard frames, the canvas itself, the panel's rows
- * and everything around them are scanned.
+ * the canvas, the design drawn inside Preview, the component pictures in
+ * the components panel and a project's cover on the projects home are the
+ * project's, so they are left out of the editor's scan. The artboard frames,
+ * the canvas itself, the panel's rows and everything around them are
+ * scanned.
  */
 export const DESIGN_CONTENT = [
   ".dl-artboard > *",
   ".delight-artboard > *",
   "section[aria-label$=' artboard'] iframe",
   "[data-component-thumbnail]",
+  // A project's cover on the projects home is its design, drawn small.
+  "[data-artboard-thumbnail] iframe",
 ];
 
 export interface Finding {

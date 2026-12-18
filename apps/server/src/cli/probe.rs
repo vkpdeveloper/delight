@@ -4,12 +4,18 @@
 //! name and whether this build can open it. A file from a newer version of
 //! Delight is reported as [`FileStatus::NewerFormat`] here, before anything
 //! tries to open it, so it is never touched. The file is opened read-only and
-//! only its header and project row are read; nothing is migrated.
+//! only its header, project row and what the projects home shows of it (the
+//! cover artboard, counts and the last edit) are read; nothing is migrated.
 
-use delight_protocol::{FORMAT_VERSION, ProjectId};
+use delight_protocol::{Actor, ArtboardId, FORMAT_VERSION, ProjectId};
+use delight_store::Store;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// How long a read waits for a lock the runtime holds on an open project.
+const READ_WAIT: Duration = Duration::from_secs(2);
 
 /// The file extension of a project, without the dot.
 pub const EXTENSION: &str = "delight";
@@ -49,6 +55,47 @@ pub struct FileInfo {
     /// Why it can't be opened, in a sentence, when it can't.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// What the projects home shows of the project, for files this build
+    /// reads as they are.
+    #[serde(flatten)]
+    pub summary: Summary,
+}
+
+/// The projects home's view of one project: its cover artboard, how much it
+/// holds and who changed it last.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summary {
+    /// Changes with every edit to the document or the library, so a preview
+    /// drawn at one revision is known to be out of date at the next.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pages: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artboards: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<Cover>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_edit: Option<LastEdit>,
+}
+
+/// The artboard that stands for a project in the projects home.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cover {
+    pub id: ArtboardId,
+    pub name: String,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// The newest change a person or an agent made.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastEdit {
+    pub actor: Actor,
+    pub at: String,
 }
 
 impl FileInfo {
@@ -62,6 +109,7 @@ impl FileInfo {
             nodes: None,
             bytes,
             message: None,
+            summary: Summary::default(),
         }
     }
 
@@ -116,6 +164,9 @@ pub fn probe(dir: &Path, file_name: &str) -> FileInfo {
             nodes,
             bytes,
             message: None,
+            // A file that opens but can't be summarised still opens: the
+            // home shows it without a preview.
+            summary: summarize(&path).unwrap_or_default(),
         },
         Ok(Header::Older) => FileInfo {
             name: Some(stem(file_name).into()),
@@ -150,6 +201,39 @@ pub fn scan(dir: &Path) -> std::io::Result<Vec<FileInfo>> {
     }
     names.sort();
     Ok(names.iter().map(|name| probe(dir, name)).collect())
+}
+
+/// Reads what the projects home shows of a current-version project.
+fn summarize(path: &Path) -> delight_store::Result<Summary> {
+    let store = Store::open_read_only(path, READ_WAIT)?;
+    let project = store.project()?;
+    let (pages, artboards) = store.page_and_artboard_counts()?;
+    let cover = store.cover_artboard()?.map(|board| Cover {
+        id: board.id,
+        name: board.name,
+        width: board.width,
+        height: board.height,
+    });
+    let last_edit = store.last_edit()?.map(|entry| LastEdit {
+        actor: entry.actor,
+        at: entry.at,
+    });
+    Ok(Summary {
+        revision: Some(revision_key(&project)),
+        pages: Some(pages),
+        artboards: Some(artboards),
+        cover,
+        last_edit,
+    })
+}
+
+/// One key for the project's generation, document revision and library
+/// revision: any edit, undo or restore changes it.
+pub fn revision_key(project: &delight_protocol::Project) -> String {
+    format!(
+        "{}.{}.{}",
+        project.generation, project.document_revision, project.library_revision
+    )
 }
 
 /// The file name without `.delight`.
@@ -291,7 +375,7 @@ fn read_header(path: &Path) -> rusqlite::Result<Header> {
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
-    conn.busy_timeout(std::time::Duration::from_secs(2))?;
+    conn.busy_timeout(READ_WAIT)?;
     let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
     let version = u32::try_from(version).unwrap_or(u32::MAX);
     if version > delight_store::SCHEMA_VERSION {
@@ -389,7 +473,18 @@ mod tests {
         assert!(info.project_id.is_some());
         assert_eq!(info.name.as_deref(), Some("Atom"));
         assert!(info.bytes > 0);
-        assert_eq!(scan(dir.path()).unwrap(), vec![info]);
+        assert_eq!(scan(dir.path()).unwrap(), vec![info.clone()]);
+
+        // What the projects home shows: the top-left artboard of the first
+        // page, the counts, and no last edit, because only the runtime has
+        // written to a seeded file.
+        let summary = &info.summary;
+        assert!(summary.revision.is_some());
+        assert_eq!((summary.pages, summary.artboards), (Some(1), Some(3)));
+        let cover = summary.cover.as_ref().expect("a cover artboard");
+        assert_eq!(cover.name, "Profile");
+        assert_eq!((cover.width, cover.height), (390.0, 844.0));
+        assert!(summary.last_edit.is_none());
     }
 
     #[test]

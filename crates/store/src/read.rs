@@ -448,4 +448,48 @@ impl Store {
             rusqlite::params![actor_id.as_str(), i64::from(limit)],
         )
     }
+
+    /// The newest change a person or an agent made, skipping the runtime's
+    /// own entries such as automatic checkpoints.
+    pub fn last_edit(&self) -> Result<Option<HistoryEntry>> {
+        self.body(
+            "SELECT body FROM history
+             WHERE actor_id NOT IN (SELECT id FROM actors WHERE kind = 'system')
+             ORDER BY sequence DESC LIMIT 1",
+            [],
+        )
+    }
+
+    /// How many pages and artboards the project holds.
+    pub fn page_and_artboard_counts(&self) -> Result<(u64, u64)> {
+        let (pages, artboards): (i64, i64) = self.conn.query_row(
+            "SELECT (SELECT count(*) FROM pages), (SELECT count(*) FROM artboards)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        Ok((from_sql_int(pages), from_sql_int(artboards)))
+    }
+
+    /// The artboard that stands for the project in a list of projects: on
+    /// the first page that has artboards, the one nearest the top left of
+    /// the canvas (top first, then left, then layer order).
+    pub fn cover_artboard(&self) -> Result<Option<Artboard>> {
+        let boards: Vec<Artboard> = self.bodies(
+            "SELECT a.body FROM artboards AS a
+             WHERE a.page_id = (
+               SELECT b.page_id FROM artboards AS b JOIN pages AS p ON p.id = b.page_id
+               ORDER BY p.ord, p.id LIMIT 1
+             )
+             ORDER BY a.ord, a.id",
+            [],
+        )?;
+        Ok(boards.into_iter().reduce(|best, board| {
+            let nearer = board
+                .y
+                .total_cmp(&best.y)
+                .then(board.x.total_cmp(&best.x))
+                .is_lt();
+            if nearer { board } else { best }
+        }))
+    }
 }

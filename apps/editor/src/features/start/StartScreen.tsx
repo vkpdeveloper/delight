@@ -1,48 +1,92 @@
-// The start screen: recent files, the other files in the projects folder,
-// New, Open, Locate for a missing file, and rename, duplicate, export a copy,
-// close and forget. A file saved by a newer version shows why it can't be
-// opened, and nothing is sent that would write to it.
+// The projects home: every project as a card with a live picture of its
+// cover artboard, who changed it last and when, in Recent and All projects
+// views with search, sort and a grid or list layout. New project, opening,
+// renaming, duplicating, exporting a copy, closing, locating a moved file and
+// removing a recent all start here. A file saved by a newer version shows why
+// it can't be opened, and nothing is sent that would write to it.
 
 import type { ProjectSummary } from "@delight/protocol";
-import { AnimatePresence, motion } from "motion/react";
 import {
-  type FormEvent,
+  ArrowDownUp,
+  Check,
+  Clock,
+  Copy,
+  LayoutGrid,
+  LayoutList,
+  Moon,
+  Plus,
+  Search,
+  SearchX,
+  Sun,
+  X,
+} from "lucide-react";
+import {
   type ReactNode,
   useCallback,
   useEffect,
-  useId,
+  useMemo,
+  useRef,
   useState,
 } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { Kbd } from "@/components/ui/kbd";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
-import { arrive, glide, installFrameProbe, useReducedMotion } from "@/motion";
+  Menu,
+  MenuContent,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { createDrawQueue } from "@/features/preview";
+import { cn } from "@/lib/utils";
+import { installFrameProbe } from "@/motion";
+import type { Theme } from "@/shell/editor-store";
+import { DelightMark } from "@/shell/glyphs";
+import { applyTheme, initialTheme, saveTheme } from "@/shell/preferences";
+import { isMac } from "@/shell/shortcuts";
+import { createCoverCache } from "./cover-cache";
+import { LocateDialog, NewProjectDialog, RenameDialog } from "./dialogs";
+import {
+  type HomeLayout,
+  initialLayout,
+  initialSort,
+  saveLayout,
+  saveSort,
+} from "./home-preferences";
 import {
   canOpen,
+  filterRows,
+  type HomeSort,
+  type HomeView,
+  homeRows,
   locateCandidates,
   nextProjectName,
-  relativeTime,
+  SORT_LABELS,
   type StartRow,
-  startRows,
+  sortRows,
   statusMessage,
 } from "./model";
-import {
-  StartError,
-  type StartFile,
-  type StartOverview,
-  type StartScreenProps,
-} from "./types";
+import { type CardActions, ProjectCollection } from "./project-collection";
+import { CoverContext, type CoverContextValue } from "./project-cover";
+import { StartError, type StartOverview, type StartScreenProps } from "./types";
+
+/** How often the list is read again while the page is in view. */
+export const REFRESH_MS = 20_000;
 
 type DialogState =
   | { kind: "new" }
   | { kind: "rename"; row: StartRow }
   | { kind: "locate"; row: StartRow }
   | null;
+
+const VIEW_TITLES: Record<HomeView, string> = {
+  recent: "Recent",
+  all: "All projects",
+};
 
 function followLink(project: ProjectSummary) {
   window.location.assign(project.link);
@@ -60,6 +104,23 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The folder path joined with a file name, with the folder's separator. */
+function filePath(dir: string, fileName: string): string {
+  const separator = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
+  return dir.endsWith(separator)
+    ? `${dir}${fileName}`
+    : `${dir}${separator}${fileName}`;
+}
+
 export function StartScreen({
   api,
   onOpenProject = followLink,
@@ -71,16 +132,37 @@ export function StartScreen({
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [now, setNow] = useState(() => new Date());
+  const [view, setView] = useState<HomeView | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<HomeSort>(initialSort);
+  const [layout, setLayout] = useState<HomeLayout>(initialLayout);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [copied, setCopied] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     installFrameProbe();
   }, []);
 
+  const covers = useMemo<CoverContextValue>(
+    () => ({
+      cache: api.cover ? createCoverCache(api.cover.bind(api)) : null,
+      queue: createDrawQueue(2),
+      contentUrl: api.contentUrl?.bind(api),
+    }),
+    [api],
+  );
+
   const refresh = useCallback(async () => {
     try {
-      setOverview(await api.overview());
+      const next = await api.overview();
+      setOverview(next);
       setNow(new Date());
       setLoadError(null);
+      // Start in Recent once there is something there, else in All.
+      setView((current) =>
+        current ?? (next.recents.length > 0 ? "recent" : "all"),
+      );
     } catch (error) {
       setLoadError(message(error));
     }
@@ -89,6 +171,47 @@ export function StartScreen({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Read the list again when the page comes back into view, and now and
+  // then while it is in view, so edits made elsewhere show on the cards.
+  useEffect(() => {
+    const visible = () => document.visibilityState !== "hidden";
+    const again = () => {
+      if (visible()) void refresh();
+    };
+    const timer = window.setInterval(again, REFRESH_MS);
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [refresh]);
+
+  // ⌘K or Ctrl+K, and / outside a field, go to search.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target !== null &&
+        (target.isContentEditable ||
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
+      const mod = isMac() ? event.metaKey : event.ctrlKey;
+      if (
+        (mod && event.key.toLowerCase() === "k") ||
+        (event.key === "/" && !typing)
+      ) {
+        event.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /** Runs one action at a time, shows its error, then refreshes the list. */
   const run = useCallback(
@@ -107,520 +230,513 @@ export function StartScreen({
     [refresh],
   );
 
-  const open = (row: StartRow) => {
-    if (!canOpen(row.status)) {
-      setNotice(statusMessage(row) ?? "This file can't be opened.");
-      return;
-    }
-    void run(`open:${row.key}`, async () => {
-      onOpenProject(await api.open(row.fileName));
-    });
-  };
-
   const ref = (row: StartRow) => ({
     projectId: row.projectId ?? "",
     fileName: row.fileName,
   });
 
-  const rows = overview ? startRows(overview) : null;
+  const actions: CardActions = {
+    open(row) {
+      if (busy !== null) return;
+      if (!canOpen(row.status)) {
+        setNotice(statusMessage(row) ?? "This file can't be opened.");
+        return;
+      }
+      void run(`open:${row.key}`, async () => {
+        onOpenProject(await api.open(row.fileName));
+      });
+    },
+    rename(row) {
+      setDialog({ kind: "rename", row });
+    },
+    duplicate(row) {
+      void run(`duplicate:${row.key}`, async () => {
+        await api.duplicate(row.fileName);
+      });
+    },
+    exportCopy(row) {
+      void run(`export:${row.key}`, async () => {
+        const copy = await api.exportCopy(ref(row));
+        onDownload(copy.download);
+      });
+    },
+    close(row) {
+      void run(`close:${row.key}`, async () => {
+        await api.close(row.projectId ?? "");
+      });
+    },
+    locate(row) {
+      setDialog({ kind: "locate", row });
+      // Scan the folder again, so a file moved back in since the list
+      // loaded shows up as a choice.
+      void refresh();
+    },
+    forget(row) {
+      void run(`forget:${row.key}`, () => api.forget(row.fileName));
+    },
+    copyPath(row) {
+      if (overview === null) return;
+      const path = filePath(overview.projectsDir, row.fileName);
+      void copyText(path).then((done) =>
+        setNotice(done ? `Copied ${path}` : `The file is at ${path}`),
+      );
+    },
+  };
 
-  return (
-    <main
-      className="flex min-h-dvh flex-col items-center bg-background px-4 py-12 text-foreground"
-      aria-busy={overview === null && loadError === null}
-    >
-      <div className="flex w-full max-w-2xl flex-col gap-6">
-        <header className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-semibold text-xl">Delight</h1>
-            {overview ? (
-              <p className="text-muted-foreground text-sm">
-                Projects in{" "}
-                <span className="font-mono text-xs">
-                  {overview.projectsDir}
-                </span>
-              </p>
-            ) : null}
-          </div>
-          <Button
-            variant="default"
-            size="md"
-            onClick={() => setDialog({ kind: "new" })}
-            disabled={overview === null || busy !== null}
-          >
-            New project
-          </Button>
-        </header>
+  const chooseTheme = (next: Theme) => {
+    setTheme(next);
+    saveTheme(next);
+    applyTheme(next);
+  };
 
-        {loadError !== null ? (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-lg bg-destructive/10 p-3 text-sm"
-          >
-            <span>Delight couldn't list your projects. {loadError}</span>
-            <Button variant="secondary" onClick={() => void refresh()}>
-              Try again
-            </Button>
-          </div>
-        ) : null}
+  const chooseLayout = (next: HomeLayout) => {
+    setLayout(next);
+    saveLayout(next);
+  };
 
-        {notice !== null ? (
-          <div
-            role="status"
-            className="flex items-start justify-between gap-3 rounded-lg bg-secondary p-3 text-sm ring-1 ring-border"
-          >
-            <span>{notice}</span>
-            <Button variant="ghost" size="xs" onClick={() => setNotice(null)}>
-              Dismiss
-            </Button>
-          </div>
-        ) : null}
+  const chooseSort = (next: HomeSort) => {
+    setSort(next);
+    saveSort(next);
+  };
 
-        {rows === null && loadError === null ? (
-          <p className="text-muted-foreground text-sm">Loading projects…</p>
-        ) : null}
+  const copyAddress = async () => {
+    if (overview === null) return;
+    if (await copyText(overview.mcpUrl)) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      setNotice(`Couldn't copy. The address is ${overview.mcpUrl}`);
+    }
+  };
 
-        {rows !== null ? (
-          <>
-            <RowList
-              title="Recent"
-              empty="Files you open show up here."
-              rows={rows.recents}
-              now={now}
-              busy={busy}
-              onOpen={open}
-              actions={(row) => (
-                <>
-                  {row.status === "missing" ? (
-                    <Button
-                      variant="secondary"
-                      size="xs"
-                      onClick={() => {
-                        setDialog({ kind: "locate", row });
-                        // Scan the folder again, so a file moved back in
-                        // since the list loaded shows up as a choice.
-                        void refresh();
-                      }}
-                    >
-                      Locate
-                    </Button>
-                  ) : null}
-                  <ProjectActions
-                    row={row}
-                    busy={busy}
-                    onRename={() => setDialog({ kind: "rename", row })}
-                    onDuplicate={() =>
-                      void run(`duplicate:${row.key}`, async () => {
-                        await api.duplicate(row.fileName);
-                      })
-                    }
-                    onExport={() =>
-                      void run(`export:${row.key}`, async () => {
-                        const copy = await api.exportCopy(ref(row));
-                        onDownload(copy.download);
-                      })
-                    }
-                    onClose={() =>
-                      void run(`close:${row.key}`, async () => {
-                        await api.close(row.projectId ?? "");
-                      })
-                    }
-                  />
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      void run(`forget:${row.key}`, () =>
-                        api.forget(row.fileName),
-                      )
-                    }
-                  >
-                    Remove from recent
-                  </Button>
-                </>
-              )}
-            />
-            <RowList
-              title="In the projects folder"
-              empty="No other project files. Press New project, or copy a .delight file into the folder."
-              rows={rows.others}
-              now={now}
-              busy={busy}
-              onOpen={open}
-              actions={(row) => (
-                <ProjectActions
-                  row={row}
-                  busy={busy}
-                  onRename={() => setDialog({ kind: "rename", row })}
-                  onDuplicate={() =>
-                    void run(`duplicate:${row.key}`, async () => {
-                      await api.duplicate(row.fileName);
-                    })
-                  }
-                  onExport={() =>
-                    void run(`export:${row.key}`, async () => {
-                      const copy = await api.exportCopy(ref(row));
-                      onDownload(copy.download);
-                    })
-                  }
-                  onClose={() =>
-                    void run(`close:${row.key}`, async () => {
-                      await api.close(row.projectId ?? "");
-                    })
-                  }
-                />
-              )}
-            />
-          </>
-        ) : null}
-
-        {overview ? (
-          <footer className="flex flex-col gap-1 border-t pt-4 text-muted-foreground text-xs">
-            <span>
-              Agents connect at{" "}
-              <span className="font-mono">{overview.mcpUrl}</span>
-            </span>
-            <span>Delight {overview.version}</span>
-          </footer>
-        ) : null}
-      </div>
-
-      <NewProjectDialog
-        open={dialog?.kind === "new"}
-        suggested={nextProjectName(overview)}
-        busy={busy !== null}
-        onCancel={() => setDialog(null)}
-        onCreate={(name, starter) => {
-          setDialog(null);
-          void run("new", async () => {
-            onOpenProject(await api.create(name, starter));
-          });
-        }}
-      />
-      <RenameDialog
-        row={dialog?.kind === "rename" ? dialog.row : null}
-        busy={busy !== null}
-        onCancel={() => setDialog(null)}
-        onRename={(row, name) => {
-          setDialog(null);
-          void run(`rename:${row.key}`, async () => {
-            await api.rename(ref(row), name);
-          });
-        }}
-      />
-      <LocateDialog
-        row={dialog?.kind === "locate" ? dialog.row : null}
-        candidates={
-          dialog?.kind === "locate" && overview
-            ? locateCandidates(overview, dialog.row)
-            : []
-        }
-        onCancel={() => setDialog(null)}
-        onLocate={(row, file) => {
-          setDialog(null);
-          void run(`locate:${row.key}`, () =>
-            api.locate(row.fileName, file.fileName),
-          );
-        }}
-      />
-    </main>
+  const lists = useMemo(
+    () => (overview ? homeRows(overview) : null),
+    [overview],
   );
-}
+  const shownView: HomeView = view ?? "recent";
+  const searching = query.trim().length > 0;
+  const shown = useMemo(() => {
+    if (lists === null) return [];
+    if (!searching) return sortRows(lists[shownView], sort);
+    // A search looks through every project, and recents whose file moved.
+    const inFolder = new Set(lists.all.map((row) => row.fileName));
+    const pool = [
+      ...lists.all,
+      ...lists.recent.filter((row) => !inFolder.has(row.fileName)),
+    ];
+    return sortRows(filterRows(pool, query), sort);
+  }, [lists, shownView, searching, query, sort]);
 
-function RowList({
-  title,
-  empty,
-  rows,
-  now,
-  busy,
-  onOpen,
-  actions,
-}: {
-  title: string;
-  empty: string;
-  rows: StartRow[];
-  now: Date;
-  busy: string | null;
-  onOpen: (row: StartRow) => void;
-  actions: (row: StartRow) => ReactNode;
-}) {
-  const reduced = useReducedMotion();
-  const preset = arrive({ reduced });
-  const headingId = useId();
+  const title = searching ? "Search" : VIEW_TITLES[shownView];
+  const mod = isMac() ? "⌘K" : "Ctrl K";
+
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className="font-medium text-muted-foreground text-xs">
-        {title}
-      </h2>
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{empty}</p>
-      ) : (
-        <ul className="flex flex-col gap-1">
-          <AnimatePresence initial={false}>
-            {rows.map((row) => {
-              const why = statusMessage(row);
-              const when =
-                row.openedAt !== undefined
-                  ? relativeTime(row.openedAt, now)
-                  : relativeTime(row.updatedAt, now);
-              return (
-                <motion.li
-                  key={row.key}
-                  layout="position"
-                  initial={preset.initial}
-                  animate={preset.animate}
-                  exit={preset.exit}
-                  transition={glide({ reduced })}
-                  data-file={row.fileName}
-                  data-status={row.status}
-                  className="flex flex-col gap-1 rounded-lg p-2 ring-1 ring-border"
+    <TooltipProvider>
+      <CoverContext.Provider value={covers}>
+        <div className="grid min-h-dvh grid-cols-1 bg-canvas text-foreground md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-[1fr_auto]">
+          {/* The sidebar's surface: the search and views stay at the top of
+              the screen and the agent card at its bottom as the page scrolls. */}
+          <div
+            aria-hidden="true"
+            className="hidden border-border border-r bg-island md:col-start-1 md:row-span-2 md:row-start-1 md:block"
+          />
+          <aside
+            aria-label="Projects home"
+            className="flex flex-col gap-3 border-border border-b bg-island p-3 md:sticky md:top-0 md:col-start-1 md:row-span-2 md:row-start-1 md:self-start md:border-b-0 md:bg-transparent"
+          >
+            <div className="flex h-8 items-center gap-2 px-1">
+              <DelightMark />
+              <span className="font-semibold text-sm">Delight</span>
+            </div>
+            <label className="flex h-8 items-center gap-2 rounded-md bg-field px-2 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring hover:ring-1 hover:ring-border">
+              <Icon icon={Search} className="text-muted-foreground" />
+              <input
+                ref={searchRef}
+                type="search"
+                aria-label="Search projects"
+                placeholder="Search projects"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && query !== "") {
+                    event.preventDefault();
+                    setQuery("");
+                  }
+                }}
+                className="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query !== "" ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setQuery("");
+                    searchRef.current?.focus();
+                  }}
+                  className="-mr-1 inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <div className="flex items-center gap-3">
+                  <Icon icon={X} />
+                </button>
+              ) : (
+                <Kbd aria-hidden="true">{mod}</Kbd>
+              )}
+            </label>
+            <nav aria-label="Project views">
+              <ul className="flex gap-1 md:flex-col">
+                {(["recent", "all"] as const).map((each) => (
+                  <li key={each} className="flex-1 md:flex-none">
                     <button
                       type="button"
-                      onClick={() => onOpen(row)}
-                      disabled={busy !== null}
-                      aria-disabled={!canOpen(row.status)}
-                      className="flex min-w-0 flex-1 flex-col items-start rounded-md px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-60"
+                      aria-current={
+                        !searching && shownView === each ? "page" : undefined
+                      }
+                      onClick={() => {
+                        setView(each);
+                        setQuery("");
+                      }}
+                      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-muted-foreground text-sm outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-iris-soft aria-[current=page]:font-medium aria-[current=page]:text-iris"
                     >
-                      <span className="truncate font-medium text-sm">
-                        {row.name}
-                      </span>
-                      <span className="truncate text-muted-foreground text-xs">
-                        {row.fileName}
-                        {when ? ` · ${when}` : ""}
-                        {row.open ? " · open" : ""}
-                      </span>
+                      <Icon icon={each === "recent" ? Clock : LayoutGrid} />
+                      <span className="flex-1">{VIEW_TITLES[each]}</span>
+                      {lists ? (
+                        <span className="text-xs tabular-nums">
+                          {lists[each].length}
+                        </span>
+                      ) : null}
                     </button>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {actions(row)}
-                    </div>
-                  </div>
-                  {why !== undefined ? (
-                    <p className="px-1 text-muted-foreground text-xs">{why}</p>
-                  ) : null}
-                </motion.li>
-              );
-            })}
-          </AnimatePresence>
-        </ul>
-      )}
-    </section>
-  );
-}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </aside>
 
-function ProjectActions({
-  row,
-  busy,
-  onRename,
-  onDuplicate,
-  onExport,
-  onClose,
-}: {
-  row: StartRow;
-  busy: string | null;
-  onRename: () => void;
-  onDuplicate: () => void;
-  onExport: () => void;
-  onClose: () => void;
-}) {
-  if (!canOpen(row.status) || row.projectId === undefined) return null;
-  const disabled = busy !== null;
-  return (
-    <>
-      <Button variant="ghost" size="xs" disabled={disabled} onClick={onRename}>
-        Rename
-      </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        disabled={disabled}
-        onClick={onDuplicate}
-      >
-        Duplicate
-      </Button>
-      <Button variant="ghost" size="xs" disabled={disabled} onClick={onExport}>
-        Export copy
-      </Button>
-      {row.open ? (
-        <Button variant="ghost" size="xs" disabled={disabled} onClick={onClose}>
-          Close
-        </Button>
-      ) : null}
-    </>
-  );
-}
-
-function NewProjectDialog({
-  open,
-  suggested,
-  busy,
-  onCancel,
-  onCreate,
-}: {
-  open: boolean;
-  suggested: string;
-  busy: boolean;
-  onCancel: () => void;
-  onCreate: (name: string, starter: boolean) => void;
-}) {
-  const [name, setName] = useState(suggested);
-  const [starter, setStarter] = useState(true);
-  useEffect(() => {
-    if (open) {
-      setName(suggested);
-      setStarter(true);
-    }
-  }, [open, suggested]);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed.length > 0) onCreate(trimmed, starter);
-  };
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? null : onCancel())}>
-      <DialogContent className="max-w-sm">
-        <form onSubmit={submit} className="flex flex-col gap-3 p-5">
-          <DialogTitle>New project</DialogTitle>
-          <DialogDescription>
-            A new .delight file in the projects folder.
-          </DialogDescription>
-          <Field
-            label="Project name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={starter}
-              onChange={(event) => setStarter(event.target.checked)}
-            />
-            Start with the component library and tokens
-          </label>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="default"
-              disabled={busy || name.trim().length === 0}
-            >
-              Create
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function RenameDialog({
-  row,
-  busy,
-  onCancel,
-  onRename,
-}: {
-  row: StartRow | null;
-  busy: boolean;
-  onCancel: () => void;
-  onRename: (row: StartRow, name: string) => void;
-}) {
-  const [name, setName] = useState("");
-  useEffect(() => {
-    if (row) setName(row.name);
-  }, [row]);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (row && trimmed.length > 0) onRename(row, trimmed);
-  };
-  return (
-    <Dialog
-      open={row !== null}
-      onOpenChange={(next) => (next ? null : onCancel())}
-    >
-      <DialogContent className="max-w-sm">
-        <form onSubmit={submit} className="flex flex-col gap-3 p-5">
-          <DialogTitle>Rename project</DialogTitle>
-          <DialogDescription>
-            The file keeps its name; the project's name changes for everyone.
-          </DialogDescription>
-          <Field
-            label="Project name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="default"
-              disabled={busy || name.trim().length === 0}
-            >
-              Rename
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function LocateDialog({
-  row,
-  candidates,
-  onCancel,
-  onLocate,
-}: {
-  row: StartRow | null;
-  candidates: StartFile[];
-  onCancel: () => void;
-  onLocate: (row: StartRow, file: StartFile) => void;
-}) {
-  return (
-    <Dialog
-      open={row !== null}
-      onOpenChange={(next) => (next ? null : onCancel())}
-    >
-      <DialogContent className="max-w-md">
-        <div className="flex flex-col gap-3 p-5">
-          <DialogTitle>Locate “{row?.name ?? ""}”</DialogTitle>
-          <DialogDescription>
-            {row?.fileName} is no longer in the projects folder. Choose the file
-            that holds this project now.
-          </DialogDescription>
-          {candidates.length === 0 ? (
-            <p className="text-sm">
-              No file in the projects folder holds this project. Move the file
-              back into the folder, then try again.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {candidates.map((file) => (
-                <li key={file.fileName}>
-                  <Button
-                    variant="secondary"
-                    className="w-full justify-start"
-                    onClick={() => row && onLocate(row, file)}
+          <main
+            className="flex min-w-0 flex-col gap-5 px-4 py-5 md:col-start-2 md:row-span-2 md:row-start-1 md:px-8 md:py-7"
+            aria-busy={overview === null && loadError === null}
+          >
+            <header className="flex flex-wrap items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                <h1 className="truncate font-semibold text-xl">{title}</h1>
+                {lists ? (
+                  <span className="text-muted-foreground text-sm tabular-nums">
+                    {shown.length === 1
+                      ? "1 project"
+                      : `${shown.length} projects`}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-1">
+                <Menu>
+                  <MenuTrigger
+                    aria-label={`Sort by ${SORT_LABELS[sort].toLowerCase()}`}
+                    className={cn(
+                      buttonVariants({ variant: "ghost", size: "md" }),
+                      "text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    {file.fileName}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex justify-end">
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
+                    <Icon icon={ArrowDownUp} />
+                    <span className="hidden sm:inline">
+                      {SORT_LABELS[sort]}
+                    </span>
+                  </MenuTrigger>
+                  <MenuContent align="end">
+                    <MenuRadioGroup
+                      value={sort}
+                      onValueChange={(value: HomeSort) => chooseSort(value)}
+                    >
+                      <MenuLabel>Sort by</MenuLabel>
+                      {(Object.keys(SORT_LABELS) as HomeSort[]).map((each) => (
+                        <MenuRadioItem key={each} value={each}>
+                          {SORT_LABELS[each]}
+                        </MenuRadioItem>
+                      ))}
+                    </MenuRadioGroup>
+                  </MenuContent>
+                </Menu>
+                <div
+                  role="group"
+                  aria-label="Layout"
+                  className="flex items-center gap-0.5 rounded-md bg-segment p-0.5"
+                >
+                  <IconButton
+                    label="Grid"
+                    icon={LayoutGrid}
+                    aria-pressed={layout === "grid"}
+                    onClick={() => chooseLayout("grid")}
+                    className="size-7 aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-raised"
+                  />
+                  <IconButton
+                    label="List"
+                    icon={LayoutList}
+                    aria-pressed={layout === "list"}
+                    onClick={() => chooseLayout("list")}
+                    className="size-7 aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-raised"
+                  />
+                </div>
+              </div>
+              <Button
+                variant="default"
+                size="lg"
+                onClick={() => setDialog({ kind: "new" })}
+                disabled={overview === null || busy !== null}
+              >
+                <Icon icon={Plus} />
+                New project
+              </Button>
+            </header>
+
+            {loadError !== null ? (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-lg bg-destructive/10 p-3 text-sm"
+              >
+                <span>Delight couldn't list your projects. {loadError}</span>
+                <Button variant="secondary" onClick={() => void refresh()}>
+                  Try again
+                </Button>
+              </div>
+            ) : null}
+
+            {notice !== null ? (
+              <div
+                role="status"
+                className="flex items-start justify-between gap-3 rounded-lg bg-island p-3 text-sm ring-1 ring-border"
+              >
+                <span className="min-w-0 break-words">{notice}</span>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setNotice(null)}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            ) : null}
+
+            {lists === null && loadError === null ? <Loading /> : null}
+
+            {lists !== null ? (
+              shown.length > 0 ? (
+                <ProjectCollection
+                  rows={shown}
+                  layout={layout}
+                  now={now}
+                  busy={busy !== null}
+                  label={
+                    searching
+                      ? "Search results"
+                      : shownView === "recent"
+                        ? "Recent projects"
+                        : "All projects"
+                  }
+                  actions={actions}
+                />
+              ) : searching ? (
+                <Empty
+                  icon={<Icon icon={SearchX} className="size-6" />}
+                  title={`No projects match “${query.trim()}”`}
+                  body="Try another name, or the name of who edited it last."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setQuery("")}
+                    >
+                      Clear search
+                    </Button>
+                  }
+                />
+              ) : lists.all.length === 0 && lists.recent.length === 0 ? (
+                <Empty
+                  icon={<DelightMark className="size-8" />}
+                  title="Make your first project"
+                  body={`Projects are .delight files in ${overview?.projectsDir ?? "the projects folder"}. Start one here, or copy a .delight file into that folder.`}
+                  action={
+                    <Button
+                      variant="default"
+                      size="lg"
+                      onClick={() => setDialog({ kind: "new" })}
+                      disabled={busy !== null}
+                    >
+                      <Icon icon={Plus} />
+                      New project
+                    </Button>
+                  }
+                />
+              ) : shownView === "recent" ? (
+                <Empty
+                  icon={<Icon icon={Clock} className="size-6" />}
+                  title="Nothing opened yet"
+                  body="Projects you open show up here, newest first."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => setView("all")}
+                    >
+                      See all projects
+                    </Button>
+                  }
+                />
+              ) : (
+                <Empty
+                  icon={<Icon icon={LayoutGrid} className="size-6" />}
+                  title="No project files in the folder"
+                  body="Press New project, or copy a .delight file into the projects folder."
+                />
+              )
+            ) : null}
+          </main>
+
+          {overview ? (
+            <footer className="flex flex-col gap-3 border-border border-t bg-island p-3 text-xs md:sticky md:bottom-0 md:col-start-1 md:row-start-2 md:self-end md:border-t-0 md:border-r">
+              <div className="flex flex-col gap-3">
+                <section
+                  aria-labelledby="connect-agent"
+                  className="flex flex-col gap-1.5 rounded-lg bg-canvas p-2.5 ring-1 ring-border"
+                >
+                  <h2
+                    id="connect-agent"
+                    className="font-medium text-foreground text-xs"
+                  >
+                    Connect an agent
+                  </h2>
+                  <p className="text-muted-foreground">
+                    Add this MCP address to Claude Code, Codex or Cursor.
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <code className="min-w-0 flex-1 truncate rounded-sm bg-field px-1.5 py-1 font-mono text-2xs">
+                      {overview.mcpUrl}
+                    </code>
+                    <IconButton
+                      label={copied ? "Copied" : "Copy agent address"}
+                      icon={copied ? Check : Copy}
+                      onClick={() => void copyAddress()}
+                      className={cn(copied && "text-iris hover:text-iris")}
+                    />
+                  </div>
+                  <span role="status" className="sr-only">
+                    {copied ? "Agent address copied" : ""}
+                  </span>
+                </section>
+                <p className="break-all text-muted-foreground">
+                  Projects folder{" "}
+                  <span className="font-mono text-2xs">
+                    {overview.projectsDir}
+                  </span>
+                </p>
+                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                  <span>Delight {overview.version}</span>
+                  <IconButton
+                    label={
+                      theme === "dark"
+                        ? "Use the light theme"
+                        : "Use the dark theme"
+                    }
+                    icon={theme === "dark" ? Sun : Moon}
+                    tooltipSide="top"
+                    onClick={() =>
+                      chooseTheme(theme === "dark" ? "light" : "dark")
+                    }
+                  />
+                </div>
+              </div>
+            </footer>
+          ) : null}
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <NewProjectDialog
+          open={dialog?.kind === "new"}
+          suggested={nextProjectName(overview)}
+          busy={busy !== null}
+          onCancel={() => setDialog(null)}
+          onCreate={(name, starter) => {
+            setDialog(null);
+            void run("new", async () => {
+              onOpenProject(await api.create(name, starter));
+            });
+          }}
+        />
+        <RenameDialog
+          row={dialog?.kind === "rename" ? dialog.row : null}
+          busy={busy !== null}
+          onCancel={() => setDialog(null)}
+          onRename={(row, name) => {
+            setDialog(null);
+            void run(`rename:${row.key}`, async () => {
+              await api.rename(ref(row), name);
+            });
+          }}
+        />
+        <LocateDialog
+          row={dialog?.kind === "locate" ? dialog.row : null}
+          candidates={
+            dialog?.kind === "locate" && overview
+              ? locateCandidates(overview, dialog.row)
+              : []
+          }
+          onCancel={() => setDialog(null)}
+          onLocate={(row, file) => {
+            setDialog(null);
+            void run(`locate:${row.key}`, () =>
+              api.locate(row.fileName, file.fileName),
+            );
+          }}
+        />
+      </CoverContext.Provider>
+    </TooltipProvider>
+  );
+}
+
+function Loading() {
+  return (
+    <div>
+      <p className="sr-only">Loading projects…</p>
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4"
+      >
+        {[0, 1, 2, 3].map((each) => (
+          <div
+            key={each}
+            className="flex flex-col overflow-hidden rounded-xl bg-island ring-1 ring-border"
+          >
+            <div className="aspect-[16/10] bg-canvas motion-safe:animate-pulse" />
+            <div className="flex flex-col gap-2 p-3">
+              <div className="h-3 w-2/3 rounded-sm bg-muted" />
+              <div className="h-2.5 w-1/3 rounded-sm bg-muted" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Empty({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col items-center gap-3 rounded-xl px-6 py-16 text-center"
+    >
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-island text-muted-foreground ring-1 ring-border">
+        {icon}
+      </div>
+      <h2 className="max-w-md font-semibold text-2xl text-balance">{title}</h2>
+      <p className="max-w-md text-muted-foreground text-sm text-balance">
+        {body}
+      </p>
+      {action}
+    </section>
   );
 }

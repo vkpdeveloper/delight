@@ -40,10 +40,23 @@ impl Server {
     }
 
     async fn request(&self, method: &str, path: &str, body: Option<Value>) -> (u16, Vec<u8>) {
+        let (status, _, body) = self.send(method, path, body, "").await;
+        (status, body)
+    }
+
+    /// Sends a request with extra header lines (each ending in `\r\n`) and
+    /// returns the status, the response head and the body.
+    async fn send(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+        extra: &str,
+    ) -> (u16, String, Vec<u8>) {
         let mut stream = TcpStream::connect(self.addr).await.unwrap();
         let body = body.map(|b| b.to_string()).unwrap_or_default();
         let head = format!(
-            "{method} {path} HTTP/1.1\r\nHost: {}\r\nAccept: application/json\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            "{method} {path} HTTP/1.1\r\nHost: {}\r\nAccept: application/json\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra}Connection: close\r\n\r\n",
             self.addr,
             body.len()
         );
@@ -68,7 +81,7 @@ impl Server {
         {
             body = dechunk(&body);
         }
-        (status, body)
+        (status, head, body)
     }
 
     async fn json(&self, method: &str, path: &str, body: Option<Value>) -> (u16, Value) {
@@ -289,5 +302,86 @@ async fn locates_a_moved_file() {
     server
         .ok("/api/start/open", json!({ "fileName": moved }))
         .await;
+    server.stop().await;
+}
+
+/// The value of a response header, by lowercase name.
+fn header_value(head: &str, name: &str) -> Option<String> {
+    head.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        (key.trim().eq_ignore_ascii_case(name)).then(|| value.trim().to_owned())
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn serves_each_project_cover_for_the_projects_home() {
+    let projects = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let seeded = delight_runtime::seed::seed_atom(projects.path()).unwrap();
+    let file = seeded.file_name().unwrap().to_string_lossy().to_string();
+    let server = Server::start(projects.path(), data.path()).await;
+
+    // The overview names each project's cover and revision.
+    let (_, overview) = server.json("GET", "/api/start", None).await;
+    let entry = overview["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["fileName"] == file)
+        .unwrap()
+        .clone();
+    assert_eq!(entry["cover"]["name"], "Profile", "{entry}");
+    assert_eq!(entry["artboards"], 3);
+    let revision = entry["revision"].as_str().unwrap().to_owned();
+
+    // The cover reads while the project is closed, and again while it is
+    // open, without disturbing the runtime.
+    for open in [false, true] {
+        if open {
+            server
+                .ok("/api/start/open", json!({ "fileName": file }))
+                .await;
+        }
+        let (status, head, body) = server
+            .send("GET", &format!("/api/start/cover/{file}"), None, "")
+            .await;
+        assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
+        let cover: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(cover["artboard"]["name"], "Profile");
+        assert!(!cover["nodes"].as_array().unwrap().is_empty());
+        assert!(cover["library"]["components"].as_array().unwrap().len() > 1);
+        let etag = header_value(&head, "etag").unwrap();
+        assert_eq!(etag, format!("\"{}\"", cover["revision"].as_str().unwrap()));
+        if !open {
+            assert_eq!(cover["revision"], revision.as_str());
+        }
+
+        // Asking again at the same revision reads nothing.
+        let (status, _, body) = server
+            .send(
+                "GET",
+                &format!("/api/start/cover/{file}"),
+                None,
+                &format!("If-None-Match: {etag}\r\n"),
+            )
+            .await;
+        assert_eq!(status, 304);
+        assert!(body.is_empty());
+    }
+
+    // Names that aren't plain project files, and unknown content, are refused.
+    let (status, _) = server
+        .json("GET", "/api/start/cover/..%2Fsecret.delight", None)
+        .await;
+    assert!(status == 400 || status == 404, "{status}");
+    let (status, _) = server
+        .json("GET", "/api/start/cover/gone.delight", None)
+        .await;
+    assert_eq!(status, 404);
+    let missing = "0".repeat(64);
+    let (status, _) = server
+        .json("GET", &format!("/api/start/content/{file}/{missing}"), None)
+        .await;
+    assert_eq!(status, 404);
     server.stop().await;
 }

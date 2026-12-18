@@ -1,14 +1,15 @@
-// The start screen on the built binary: it lists the projects folder, explains
-// a file from a newer version without changing it, opens a project in the
-// editor, remembers it, duplicates it and creates a new one. Frame times
-// while the New project dialog opens and closes come from W1-11's probe.
+// The projects home on the built binary: it lists the projects folder,
+// explains a file from a newer version without changing it, opens a project
+// in the editor, remembers it, duplicates it and creates a new one. Frame
+// times while the New project dialog opens and closes come from W1-11's
+// probe.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { DelightServer } from "../support/server";
 
-test("the start screen lists, opens, duplicates and creates projects", async ({
+test("the projects home lists, opens, duplicates and creates projects", async ({
   page,
 }, info) => {
   const server = await DelightServer.start();
@@ -25,19 +26,22 @@ test("the start screen lists, opens, duplicates and creates projects", async ({
     writeFileSync(newer, bytes);
 
     await page.goto(`${server.baseUrl}/`);
+    // Nothing has been opened yet, so the home starts on every project.
     await expect(
-      page.getByRole("heading", { name: "Delight", exact: true }),
+      page.getByRole("heading", { level: 1, name: "All projects" }),
     ).toBeVisible();
-    const folder = page.getByRole("region", { name: "In the projects folder" });
-    const atom = folder.locator(`[data-file="${seeded}"]`);
+    const all = page.getByRole("list", { name: "All projects" });
+    const atom = all.locator(`[data-file="${seeded}"]`);
     await expect(atom).toBeVisible();
 
-    const future = folder.locator('[data-file="from-the-future.delight"]');
+    const future = all.locator('[data-file="from-the-future.delight"]');
     await expect(future).toContainText("newer version of Delight");
-    // The row's Open button is marked aria-disabled but still explains why
-    // when pressed, so press it without waiting for it to be enabled.
-    await future.getByRole("button").first().click({ force: true });
-    await expect(page.getByRole("status")).toContainText("newer version");
+    // The card's name is marked aria-disabled but still explains why when
+    // pressed, so press it without waiting for it to be enabled.
+    await future.locator("[data-opener]").click({ force: true });
+    await expect(
+      page.getByRole("status").filter({ hasText: "newer version" }),
+    ).toBeVisible();
     expect(readFileSync(newer).equals(bytes), "the newer file changed").toBe(
       true,
     );
@@ -62,23 +66,24 @@ test("the start screen lists, opens, duplicates and creates projects", async ({
     expect(frames, "the start screen installs the frame probe").toBeTruthy();
 
     // Open the seeded project: the editor shows its artboards.
-    await atom.getByRole("button").first().click();
+    await atom.locator("[data-opener]").click();
     await page.waitForURL(/\/p\/prj_/);
     await expect(page.locator("[data-artboard-id]").first()).toBeVisible();
 
-    // Back at the start screen it is a recent, open file.
+    // Back home it is a recent project, open right now.
     await page.goto(`${server.baseUrl}/start`);
-    const recent = page
-      .getByRole("region", { name: "Recent" })
-      .locator(`[data-file="${seeded}"]`);
-    await expect(recent).toContainText("open");
+    const recents = page.getByRole("list", { name: "Recent projects" });
+    const recent = recents.locator(`[data-file="${seeded}"]`);
+    await expect(recent).toContainText("Open");
 
-    // Duplicate it: a second file with its own project appears.
+    // Duplicate it from the card's menu: a second file with its own project.
     const before = readdirSync(server.projectsDir).filter((file) =>
       file.endsWith(".delight"),
     ).length;
-    await recent.getByRole("button", { name: "Duplicate" }).click();
-    // Wait for the copy itself: "Export copy" buttons also say "copy".
+    await recent
+      .getByRole("button", { name: /^More actions for / })
+      .click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
     await expect
       .poll(
         () =>
@@ -87,12 +92,7 @@ test("the start screen lists, opens, duplicates and creates projects", async ({
           ).length,
       )
       .toBe(before + 1);
-    await expect(
-      page
-        .getByRole("region", { name: "Recent" })
-        .getByText(/ copy$/)
-        .first(),
-    ).toBeVisible();
+    await expect(recents.getByText(/ copy$/).first()).toBeVisible();
 
     // A new project opens in the editor and is remembered.
     await page.getByRole("button", { name: "New project" }).click();
@@ -100,12 +100,7 @@ test("the start screen lists, opens, duplicates and creates projects", async ({
     await page.getByRole("button", { name: "Create" }).click();
     await page.waitForURL(/\/p\/prj_/);
     await page.goto(`${server.baseUrl}/start`);
-    await expect(
-      page
-        .getByRole("region", { name: "Recent" })
-        .getByText("Spec project")
-        .first(),
-    ).toBeVisible();
+    await expect(recents.getByText("Spec project").first()).toBeVisible();
   } finally {
     await server.stop();
   }

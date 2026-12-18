@@ -1,11 +1,32 @@
 // What the start screen reads from and sends to the server's start API
 // (`/api/start`, served by `apps/server/src/cli/start.rs`).
 
-import type { ProjectSummary, ProtocolError } from "@delight/protocol";
+import type {
+  Actor,
+  Artboard,
+  Library,
+  Node,
+  ProjectSummary,
+  ProtocolError,
+} from "@delight/protocol";
 
 /** Whether this build can open a file, as the server's probe saw it. */
 export type FileStatus =
   "ready" | "newerFormat" | "unsupported" | "unreadable" | "missing";
+
+/** The artboard that stands for a project on the projects home. */
+export interface CoverSummary {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+}
+
+/** The newest change a person or an agent made to a project. */
+export interface LastEdit {
+  actor: Actor;
+  at: string;
+}
 
 /** A `.delight` file in the projects folder. */
 export interface StartFile {
@@ -20,6 +41,26 @@ export interface StartFile {
   message?: string;
   /** Open in the runtime right now. */
   open: boolean;
+  /**
+   * Changes with every edit, undo or restore, so a preview drawn at one
+   * revision is known to be out of date at the next.
+   */
+  revision?: string;
+  pages?: number;
+  artboards?: number;
+  /** Missing when the project has no artboards yet. */
+  cover?: CoverSummary;
+  /** Missing when only Delight itself has written to the file. */
+  lastEdit?: LastEdit;
+}
+
+/** What a project's preview draws: its cover artboard, nodes and library. */
+export interface CoverData {
+  projectId: string;
+  revision: string;
+  artboard: Artboard;
+  nodes: Node[];
+  library: Library;
 }
 
 /** A file this person opened before, newest first. */
@@ -66,6 +107,13 @@ export interface StartApi {
   close(projectId: string): Promise<ProjectSummary>;
   locate(fileName: string, to: string): Promise<void>;
   forget(fileName: string): Promise<void>;
+  /**
+   * The cover artboard of a project file, read without opening it. Without
+   * it, the projects home shows each project without a preview.
+   */
+  cover?(fileName: string): Promise<CoverData>;
+  /** The address of an image on a project, by content hash. */
+  contentUrl?(fileName: string, sha256: string): string;
 }
 
 /** An error from the start API, carrying the server's `ProtocolError`. */

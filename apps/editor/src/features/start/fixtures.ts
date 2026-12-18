@@ -1,7 +1,28 @@
-import type { ProjectSummary } from "@delight/protocol";
-import type { StartApi, StartOverview } from "./types";
+import type { Actor, ProjectSummary } from "@delight/protocol";
+import type { CoverData, StartApi, StartOverview } from "./types";
 
 export const NOW = new Date("2026-12-18T12:00:00Z");
+
+export const amberFalcon: Actor = {
+  id: "act_amberfalcon01",
+  kind: "agent",
+  displayName: "Amber Falcon",
+  color: "#f76b15",
+  agent: {
+    sessionId: "ses_amberfalcon01",
+    client: { name: "codex-mcp-client", version: "0.80.0" },
+    clientKind: "codex",
+    model: "gpt-6.3-astra",
+    reasoningEffort: "high",
+  },
+};
+
+export const mayaChen: Actor = {
+  id: "act_mayachen0001",
+  kind: "person",
+  displayName: "Maya Chen",
+  color: "#0090ff",
+};
 
 export function overviewFixture(): StartOverview {
   return {
@@ -40,6 +61,16 @@ export function overviewFixture(): StartOverview {
         nodes: 120,
         bytes: 90_112,
         open: true,
+        revision: "1.42.3",
+        pages: 1,
+        artboards: 3,
+        cover: {
+          id: "ab_billing01",
+          name: "Billing",
+          width: 1440,
+          height: 900,
+        },
+        lastEdit: { actor: amberFalcon, at: "2026-12-18T11:50:00Z" },
       },
       {
         fileName: "moved-here.delight",
@@ -50,6 +81,10 @@ export function overviewFixture(): StartOverview {
         nodes: 40,
         bytes: 40_960,
         open: false,
+        revision: "1.7.1",
+        pages: 1,
+        artboards: 0,
+        lastEdit: { actor: mayaChen, at: "2026-12-17T08:30:00Z" },
       },
       {
         fileName: "future.delight",
@@ -81,8 +116,14 @@ export function summary(id: string, name: string, fileName: string) {
   } as unknown as ProjectSummary;
 }
 
-/** A start API whose every method records its calls. */
-export function fakeApi(overview: StartOverview = overviewFixture()) {
+/**
+ * A start API whose every method records its calls. With `covers`, it also
+ * reads covers (see `coverFixture` in `cover-fixtures.ts`).
+ */
+export function fakeApi(
+  overview: StartOverview = overviewFixture(),
+  covers?: { cover: (fileName: string) => CoverData },
+) {
   const calls: { method: string; args: unknown[] }[] = [];
   const record =
     <T>(method: string, answer: (...args: never[]) => T) =>
@@ -114,5 +155,10 @@ export function fakeApi(overview: StartOverview = overviewFixture()) {
     locate: record("locate", () => undefined),
     forget: record("forget", () => undefined),
   };
+  if (covers !== undefined) {
+    api.cover = record("cover", (fileName: string) => covers.cover(fileName));
+    api.contentUrl = (fileName, sha256) =>
+      `/api/start/content/${encodeURIComponent(fileName)}/${sha256}`;
+  }
   return { api, calls };
 }

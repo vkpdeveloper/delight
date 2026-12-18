@@ -5,6 +5,8 @@
 //!   compatibility message for a file from a newer version before anything
 //!   writes to it.
 //! - [`probe`]: reads a `.delight` file's header and project row read-only.
+//! - [`cover`]: reads a project's cover artboard and its images read-only,
+//!   for the previews on the projects home.
 //! - [`recents`]: each person's recent files, in the data folder.
 //! - [`duplicate`]: copies a project into a new file with its own ID.
 //! - [`resources`]: cache caps across projects, idle project eviction and
@@ -15,6 +17,7 @@
 //! options for the projects folder and the addresses printed at start are in
 //! [`crate::config`] and `main.rs`.
 
+pub mod cover;
 pub mod duplicate;
 pub mod health;
 pub mod probe;
