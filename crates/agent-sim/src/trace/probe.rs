@@ -6,8 +6,16 @@
 use super::conn::Server;
 use serde::Serialize;
 use serde_json::Value;
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 use tokio::sync::watch;
+
+/// When each client's burst write finished (landed or gave up), by burst
+/// mark (1 for the first minute mark, 2 for the second, ...).
+pub type BurstLog = Arc<Mutex<BTreeMap<u64, usize>>>;
 
 const POLL: Duration = Duration::from_millis(200);
 const DRAIN_LIMIT: Duration = Duration::from_secs(30);
@@ -20,8 +28,12 @@ pub struct Burst {
     pub measured: bool,
     /// Deepest write queue seen after the burst.
     pub max_depth: u64,
-    /// Time from the burst until the queue was empty, or none if it never
-    /// emptied within 30 s.
+    /// Clients due to write on this mark, and how many had finished their
+    /// burst write when the probe stopped watching.
+    pub expected_writes: usize,
+    pub finished_writes: usize,
+    /// Time from the burst mark until every client's burst write had
+    /// finished and the queue was empty, or none if that took over 30 s.
     pub drained_ms: Option<f64>,
 }
 
@@ -57,13 +69,17 @@ fn open_projects(metrics: &Value) -> Option<u64> {
     }
 }
 
-/// Polls until `stop` turns true.
+/// Polls until `stop` turns true. `expected` gives, by burst mark, how many
+/// clients write on it; `log` is where they report finishing.
+#[allow(clippy::too_many_arguments)]
 pub async fn run(
     server: Server,
     t0: Instant,
     burst_every: f64,
     measure_from: f64,
     end: f64,
+    expected: BTreeMap<u64, usize>,
+    log: BurstLog,
     mut stop: watch::Receiver<bool>,
 ) -> ProbeReport {
     let mut report = ProbeReport::default();
@@ -83,21 +99,34 @@ pub async fn run(
         }
         if due == next_burst {
             next_burst += burst_every;
+            let mark = (due / burst_every).round() as u64;
+            let want = expected.get(&mark).copied().unwrap_or(0);
+            if want == 0 {
+                continue;
+            }
             let at = t0 + Duration::from_secs_f64(due);
             let mut burst = Burst {
                 at_secs: due,
                 measured: due >= measure_from,
                 max_depth: 0,
+                expected_writes: want,
+                finished_writes: 0,
                 drained_ms: None,
             };
-            // Let the burst's writes reach the queue first.
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            // The burst has drained once every client due on this mark has
+            // had its burst write answered and the queue is empty. An empty
+            // queue alone isn't enough: a client still waiting on an
+            // earlier write sends its burst write late.
             while at.elapsed() < DRAIN_LIMIT {
                 match server.get_json("/api/metrics").await {
                     Ok(metrics) => {
                         let depth = queued(&metrics).unwrap_or(0);
                         burst.max_depth = burst.max_depth.max(depth);
-                        if depth == 0 {
+                        burst.finished_writes = log
+                            .lock()
+                            .map(|log| log.get(&mark).copied().unwrap_or(0))
+                            .unwrap_or(0);
+                        if depth == 0 && burst.finished_writes >= want {
                             burst.drained_ms = Some(at.elapsed().as_secs_f64() * 1000.0);
                             break;
                         }

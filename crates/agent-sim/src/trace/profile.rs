@@ -123,12 +123,51 @@ impl Profile {
         if self.phases.is_empty() {
             return fail("The profile has no phases.");
         }
+        for phase in &self.phases {
+            if !phase.share.is_finite() || phase.share <= 0.0 {
+                return fail(format!(
+                    "Phase `{}` has share {}; each share must be above 0.",
+                    phase.name, phase.share
+                ));
+            }
+        }
+        // The summary reports phases by name, so names must be unique.
+        let mut names = std::collections::BTreeSet::new();
+        for phase in &self.phases {
+            if !names.insert(phase.name.as_str()) {
+                return fail(format!("Two phases are named `{}`.", phase.name));
+            }
+        }
+        let cadence = [
+            ("write_every_secs", self.trace.write_every_secs),
+            ("context_every_secs", self.trace.context_every_secs),
+            ("checkpoint_every_secs", self.trace.checkpoint_every_secs),
+            ("burst_every_secs", self.trace.burst_every_secs),
+        ];
+        for (name, value) in cadence {
+            if !value.is_finite() || value <= 0.0 {
+                return fail(format!("`{name}` is {value}; it must be above 0."));
+            }
+        }
+        for (name, value) in [
+            ("full_warmup_minutes", self.full_warmup_minutes),
+            ("full_minutes", self.full_minutes),
+        ] {
+            RunLength::check_minutes(name, value)?;
+        }
         let shares: f64 = self.phases.iter().map(|p| p.share).sum();
         if (shares - 1.0).abs() > 1e-6 {
             return fail(format!("The phase shares add up to {shares}, not 1."));
         }
         if self.artboards_per_project == 0 || self.nodes_per_project == 0 {
             return fail("A profile needs at least one artboard and one node per project.");
+        }
+        if self.nodes_per_project < self.artboards_per_project {
+            return fail(format!(
+                "Each artboard starts with a root layer, so {} artboards need at least {} \
+                 layers per project, not {}.",
+                self.artboards_per_project, self.artboards_per_project, self.nodes_per_project
+            ));
         }
         for phase in &self.phases {
             if phase.projects == 0
@@ -183,7 +222,30 @@ pub struct Window {
     pub end: Duration,
 }
 
+/// A run may last at most this many minutes, warmup included.
+const MAX_MINUTES: f64 = 7.0 * 24.0 * 60.0;
+
 impl RunLength {
+    fn check_minutes(name: &str, value: f64) -> Result<()> {
+        if !value.is_finite() || !(0.0..=MAX_MINUTES).contains(&value) {
+            return fail(format!(
+                "{name} is {value}; it must be between 0 and {MAX_MINUTES} minutes."
+            ));
+        }
+        Ok(())
+    }
+
+    /// Checks the lengths before anything touches the server: both finite,
+    /// at most a week, a warmup of 0 or more and a measured time above 0.
+    pub fn validate(&self) -> Result<()> {
+        Self::check_minutes("The warmup", self.warmup_minutes)?;
+        Self::check_minutes("The run length", self.minutes)?;
+        if self.minutes <= 0.0 {
+            return fail("The run length must be above 0 minutes.");
+        }
+        Ok(())
+    }
+
     pub fn warmup(&self) -> Duration {
         Duration::from_secs_f64(self.warmup_minutes.max(0.0) * 60.0)
     }

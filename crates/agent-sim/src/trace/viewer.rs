@@ -9,7 +9,10 @@ use crate::{Result, SimError};
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::time::{Duration, Instant};
+use std::{
+    sync::{Arc, OnceLock},
+    time::{Duration, Instant},
+};
 use tokio::sync::watch;
 use tokio_tungstenite::{
     connect_async_with_config,
@@ -110,13 +113,15 @@ pub async fn connect(server: &Server, project: &str, artboard: &str) -> Result<S
     )))
 }
 
-/// Watches until `stop` turns true.
+/// Watches until `stop` turns true. It starts reading as soon as the
+/// socket is subscribed, so the server never sees it idle while the
+/// clients start; `measure_from` is set once the trace's start is known.
 pub async fn watch(
     mut socket: Socket,
     project: String,
     artboard: String,
     sent: SentLog,
-    measure_from: Instant,
+    measure_from: Arc<OnceLock<Instant>>,
     mut stop: watch::Receiver<bool>,
 ) -> ViewerReport {
     let mut report = ViewerReport {
@@ -153,7 +158,8 @@ pub async fn watch(
                 };
                 let started = sent.lock().ok().and_then(|mut log| log.remove(operation));
                 if let Some(started) = started
-                    && started >= measure_from
+                    && let Some(from) = measure_from.get()
+                    && started >= *from
                 {
                     report
                         .end_to_end_ms

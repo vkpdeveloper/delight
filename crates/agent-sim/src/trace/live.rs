@@ -123,20 +123,27 @@ pub async fn load(server: &Server, acks: &[Ack]) -> Result<StoredState> {
                 }
             }
         }
-        let listed = ok(
-            &mut client,
-            "checkpoint",
-            json!({ "action": "list", "projectId": project }),
-        )
-        .await?;
-        if let Some(stored) = state.checkpoints.as_mut() {
-            stored.extend(
-                listed["checkpoints"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|c| c["id"].as_str().map(str::to_string)),
-            );
+        // Checkpoints come 50 to a page, newest first; read every page.
+        let mut cursor: Option<String> = None;
+        loop {
+            let mut args = json!({ "action": "list", "projectId": project });
+            if let Some(cursor) = &cursor {
+                args["cursor"] = json!(cursor);
+            }
+            let listed = ok(&mut client, "checkpoint", args).await?;
+            if let Some(stored) = state.checkpoints.as_mut() {
+                stored.extend(
+                    listed["checkpoints"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|c| c["id"].as_str().map(str::to_string)),
+                );
+            }
+            cursor = listed["nextCursor"].as_str().map(str::to_string);
+            if cursor.is_none() {
+                break;
+            }
         }
     }
     Ok(state)

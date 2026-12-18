@@ -12,6 +12,7 @@ use super::{
     conn::{self, Answer, Server},
     ledger::{Ack, LedgerWriter, NodeChange, NodeTouch},
     mix::{self, Holdings, OpKind},
+    probe::BurstLog,
     profile::Cadence,
     rng::Rng,
     stats::{Counters, Samples},
@@ -63,6 +64,26 @@ pub struct Shared {
     pub tag: String,
     /// Seconds from the start of the trace when measuring begins.
     pub measure_from: f64,
+    /// Where each client reports finishing its burst write.
+    pub bursts: BurstLog,
+}
+
+/// The burst marks a client writes on (1 for the mark at one burst period,
+/// 2 for the next, ...): every mark from its phase's start, or from the
+/// first period when the phase starts the trace, until its phase ends.
+pub fn burst_marks(start: f64, end: f64, period: f64) -> Vec<u64> {
+    let mut mark = ((start / period).ceil() as u64).max(1);
+    let mut marks = Vec::new();
+    while (mark as f64) * period < end {
+        marks.push(mark);
+        mark += 1;
+    }
+    marks
+}
+
+/// MCP sessions that sat idle too long are gone; the server answers 404.
+fn session_expired(message: &str) -> bool {
+    message.contains("failed with 404")
 }
 
 /// One client's published results.
@@ -84,6 +105,8 @@ pub struct ClientReport {
     pub checkpoint_failures: u64,
     /// Ticks skipped because the client was still busy with the last one.
     pub late_ticks: u64,
+    /// New MCP sessions opened because the server dropped the old one.
+    pub reconnects: u64,
     /// Layers the client held under its frame at the end.
     pub live_nodes: usize,
     #[serde(skip)]
@@ -184,6 +207,7 @@ impl Writer {
             checkpoints: 0,
             checkpoint_failures: 0,
             late_ticks: 0,
+            reconnects: 0,
             live_nodes: 0,
             samples: Samples::default(),
         };
@@ -248,6 +272,24 @@ impl Writer {
 
     fn measured(&self) -> bool {
         self.t0.is_some() && self.now() >= self.shared.measure_from
+    }
+
+    /// Opens a new MCP session and declares the agent again, for when the
+    /// server dropped the old one. The client's frame stays as it is.
+    async fn reconnect(&mut self) -> Result<()> {
+        let identity = conn::identity(self.plan.index);
+        let mut client = self.shared.server.client(identity).await?;
+        let context = client.declare(&self.plan.project).await?;
+        if let Some(actor) = context["actor"]["id"].as_str() {
+            self.actor_id = actor.to_string();
+            self.report.actor_id = actor.to_string();
+        }
+        if let Some(generation) = context["project"]["generation"].as_u64() {
+            self.generation = generation;
+        }
+        self.client = client;
+        self.report.reconnects += 1;
+        Ok(())
     }
 
     fn next_id(&mut self) -> String {
@@ -324,7 +366,8 @@ impl Writer {
     /// Picks the next write from the mix and builds it, updating the model
     /// as if it lands; `write_once` puts the model back if it never does.
     fn next_write(&mut self) -> Pending {
-        let (_, kind) = mix::choose(&mut self.rng, self.holdings());
+        let holdings = self.holdings();
+        let (_, kind) = mix::choose(&mut self.rng, holdings);
         let artboard = self.plan.artboard.clone();
         let pick = |rng: &mut Rng, len: usize| rng.below(len as u64) as usize;
         match kind {
@@ -569,11 +612,15 @@ impl Writer {
                 })
                 .unwrap_or_default();
             let started = Instant::now();
-            self.shared
-                .sent
-                .lock()
-                .map_err(|_| SimError("The send log is poisoned.".into()))?
-                .insert(operation_id.clone(), started);
+            if tries == 1 {
+                // The viewer times the patch from the first send; a retry
+                // must not reset that or bring back an entry it has used.
+                self.shared
+                    .sent
+                    .lock()
+                    .map_err(|_| SimError("The send log is poisoned.".into()))?
+                    .insert(operation_id.clone(), first);
+            }
             let answer = conn::call(&mut self.client, "write", args, WRITE_TIMEOUT).await;
             let ack_ms = started.elapsed().as_secs_f64() * 1000.0;
             match answer {
@@ -698,20 +745,37 @@ impl Writer {
                     if measured {
                         self.report.counters.retried += 1;
                     }
+                    let expired = session_expired(&message);
                     self.report.counters.last_failure = Some(message);
-                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    if expired {
+                        self.reconnect().await?;
+                    } else {
+                        tokio::time::sleep(Duration::from_millis(500)).await;
+                    }
                     replaying = sent.len().checked_sub(1);
                 }
             }
         }
     }
 
-    async fn write_once(&mut self, burst: bool) -> Result<()> {
+    /// Sends the next write of the mix; `burst` is the burst mark it
+    /// answers, if any, reported to the queue probe once it is done.
+    async fn write_once(&mut self, burst: Option<u64>) -> Result<()> {
         let before = self.subtrees.clone();
         let pending = self.next_write();
-        if !self.send(pending, burst).await? {
+        let landed = self.send(pending, burst.is_some()).await?;
+        if !landed {
             // The write never landed: the frame is as it was.
             self.subtrees = before;
+        }
+        if let Some(mark) = burst {
+            *self
+                .shared
+                .bursts
+                .lock()
+                .map_err(|_| SimError("The burst log is poisoned.".into()))?
+                .entry(mark)
+                .or_default() += 1;
         }
         Ok(())
     }
@@ -726,6 +790,11 @@ impl Writer {
             READ_TIMEOUT,
         )
         .await;
+        if let Answer::Failed(message) = &answer
+            && session_expired(message)
+        {
+            let _ = self.reconnect().await;
+        }
         if measured && matches!(answer, Answer::Ok(_)) {
             self.report.context_reads += 1;
             self.report
@@ -791,6 +860,10 @@ impl Writer {
                 self.report.counters.last_failure =
                     Some(format!("checkpoint: {}", conn::describe(&error)));
             }
+            Answer::Failed(message) if session_expired(&message) => {
+                self.report.checkpoint_failures += 1;
+                self.reconnect().await?;
+            }
             Answer::TimedOut | Answer::Failed(_) => self.report.checkpoint_failures += 1,
         }
         Ok(())
@@ -812,10 +885,12 @@ impl Writer {
         let mut next_write = first(cadence.write_every_secs, self.plan.start);
         let mut next_context = first(cadence.context_every_secs, self.plan.start);
         let mut next_checkpoint = first(cadence.checkpoint_every_secs, self.plan.start);
-        let mut next_burst = {
-            let period = cadence.burst_every_secs;
-            ((self.plan.start / period).floor() + 1.0) * period
-        };
+        let marks = burst_marks(self.plan.start, self.plan.end, cadence.burst_every_secs);
+        let mut marks = marks.into_iter();
+        let burst_at =
+            |mark: Option<u64>| mark.map_or(f64::INFINITY, |m| m as f64 * cadence.burst_every_secs);
+        let mut next_mark = marks.next();
+        let mut next_burst = burst_at(next_mark);
         loop {
             let due = next_write
                 .min(next_context)
@@ -826,11 +901,13 @@ impl Writer {
             }
             tokio::time::sleep_until((t0 + Duration::from_secs_f64(due)).into()).await;
             if due == next_burst {
-                next_burst += cadence.burst_every_secs;
-                self.write_once(true).await?;
+                let mark = next_mark;
+                next_mark = marks.next();
+                next_burst = burst_at(next_mark);
+                self.write_once(mark).await?;
             } else if due == next_write {
                 next_write += cadence.write_every_secs;
-                self.write_once(false).await?;
+                self.write_once(None).await?;
             } else if due == next_context {
                 next_context += cadence.context_every_secs;
                 self.read_context().await;

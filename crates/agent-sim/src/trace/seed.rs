@@ -352,12 +352,17 @@ async fn seed_project(
     let generation = placed["generation"].as_u64().unwrap_or(generation);
 
     let button = conn::button_component()?;
-    let per_artboard = profile.nodes_per_project / profile.artboards_per_project.max(1);
     let mut nodes = 0usize;
     let mut instances = 0usize;
     let mut seed_writes = 0usize;
     for (a, artboard) in artboards.iter().enumerate() {
-        let layers = artboard_layers(index, a, tag, per_artboard, &button);
+        let layers = artboard_layers(
+            index,
+            a,
+            tag,
+            layers_on(profile.nodes_per_project, artboards.len(), a),
+            &button,
+        );
         nodes += layers.len();
         instances += layers.iter().filter(|l| l["kind"] == "instance").count();
         let mut revisions = (
@@ -396,9 +401,24 @@ async fn seed_project(
     })
 }
 
+/// Layers on artboard `a` of `artboards`, spreading `total` so the project
+/// holds exactly `total` (the first artboards take the remainder).
+pub fn layers_on(total: usize, artboards: usize, a: usize) -> usize {
+    let artboards = artboards.max(1);
+    total / artboards + usize::from(a < total % artboards)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trace_seed_spreads_every_layer_across_the_artboards() {
+        let spread: Vec<usize> = (0..2).map(|a| layers_on(101, 2, a)).collect();
+        assert_eq!(spread, [51, 50]);
+        let total: usize = (0..20).map(|a| layers_on(100_000, 20, a)).sum();
+        assert_eq!(total, 100_000);
+    }
 
     #[test]
     fn trace_seed_layers_fill_the_count_in_whole_groups() {

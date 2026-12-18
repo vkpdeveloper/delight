@@ -7,19 +7,19 @@ use super::{
     dataset::write_json,
     ledger::LedgerWriter,
     mix::OpKind,
-    probe::{self, ProbeReport},
+    probe::{self, BurstLog, ProbeReport},
     profile::{Profile, RunLength},
     seed,
     stats::{Counters, Percentiles, Samples},
     viewer::{self, ViewerReport},
-    writer::{ClientReport, Plan, SentLog, Shared, WRITE_TIMEOUT, Writer},
+    writer::{ClientReport, Plan, SentLog, Shared, WRITE_TIMEOUT, Writer, burst_marks},
 };
 use crate::{Result, SimError};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::watch;
@@ -61,6 +61,10 @@ pub struct TraceReport {
     pub url: String,
     pub tag: String,
     pub started_unix: u64,
+    /// The measured window by the wall clock (epoch ms), for picking the
+    /// process samples that belong to it.
+    pub measure_start_unix_ms: u64,
+    pub measure_end_unix_ms: u64,
     pub seconds: f64,
     pub seed_seconds: f64,
     pub clients: usize,
@@ -84,6 +88,24 @@ fn by_kind(samples: &Samples) -> BTreeMap<String, Percentiles> {
         .iter()
         .map(|(kind, values)| (kind.clone(), Percentiles::of(values)))
         .collect()
+}
+
+fn unix_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default()
+}
+
+/// How many clients write on each burst mark.
+pub fn burst_counts(plans: &[Plan], period: f64) -> BTreeMap<u64, usize> {
+    let mut counts = BTreeMap::new();
+    for plan in plans {
+        for mark in burst_marks(plan.start, plan.end, period) {
+            *counts.entry(mark).or_default() += 1;
+        }
+    }
+    counts
 }
 
 pub fn tag() -> String {
@@ -168,6 +190,7 @@ pub async fn run(
     let plans = plans(profile, &length, &projects, &artboards);
     let ledger = Arc::new(LedgerWriter::create(&out.join("acks.jsonl"))?);
     let sent: SentLog = Arc::default();
+    let bursts: BurstLog = Arc::default();
     let shared = Shared {
         server: server.clone(),
         ledger: ledger.clone(),
@@ -177,6 +200,7 @@ pub async fn run(
         seed: profile.seed,
         tag: tag.clone(),
         measure_from: length.warmup().as_secs_f64(),
+        bursts: bursts.clone(),
     };
 
     // Viewers first, so every write of the trace reaches them.
@@ -184,13 +208,21 @@ pub async fn run(
         .iter()
         .map(|plan| (plan.project.clone(), plan.artboard.clone()))
         .collect();
-    let mut sockets = Vec::new();
+    // Each viewer reads its socket from the moment it is subscribed, so
+    // the server never drops it as idle while the clients start.
+    let measure_from: Arc<OnceLock<Instant>> = Arc::default();
+    let (stop, stopped) = watch::channel(false);
+    let mut viewers = Vec::new();
     for (project, artboard) in &watched {
-        sockets.push((
+        let socket = viewer::connect(server, project, artboard).await?;
+        viewers.push(tokio::spawn(viewer::watch(
+            socket,
             project.clone(),
             artboard.clone(),
-            viewer::connect(server, project, artboard).await?,
-        ));
+            sent.clone(),
+            measure_from.clone(),
+            stopped.clone(),
+        )));
     }
 
     eprintln!("Starting {} clients ...", plans.len());
@@ -211,26 +243,19 @@ pub async fn run(
     }
 
     let t0 = Instant::now() + Duration::from_secs(2);
-    let measure_from = t0 + length.warmup();
+    let t0_unix_ms = unix_ms() + 2_000;
+    let _ = measure_from.set(t0 + length.warmup());
     let end = length.total().as_secs_f64();
-    let (stop, stopped) = watch::channel(false);
-    let mut viewers = Vec::new();
-    for (project, artboard, socket) in sockets {
-        viewers.push(tokio::spawn(viewer::watch(
-            socket,
-            project,
-            artboard,
-            sent.clone(),
-            measure_from,
-            stopped.clone(),
-        )));
-    }
+    let measure_start_unix_ms = t0_unix_ms + length.warmup().as_millis() as u64;
+    let measure_end_unix_ms = t0_unix_ms + length.total().as_millis() as u64;
     let probe = tokio::spawn(probe::run(
         server.clone(),
         t0,
         profile.trace.burst_every_secs,
         length.warmup().as_secs_f64(),
         end,
+        burst_counts(&plans, profile.trace.burst_every_secs),
+        bursts.clone(),
         stopped.clone(),
     ));
     eprintln!(
@@ -315,6 +340,8 @@ pub async fn run(
         url: server.url.clone(),
         tag,
         started_unix,
+        measure_start_unix_ms,
+        measure_end_unix_ms,
         seconds: end,
         seed_seconds: dataset.seconds,
         clients: client_reports.len(),
@@ -384,5 +411,39 @@ mod tests {
         assert!(!boards.contains("ab_0_0"));
         let indexes: BTreeSet<_> = plans.iter().map(|p| p.index).collect();
         assert_eq!(indexes.len(), 12);
+    }
+
+    #[test]
+    fn trace_bursts_start_on_a_phase_that_begins_at_a_mark() {
+        // A phase that starts the trace writes first at the first mark.
+        assert_eq!(burst_marks(0.0, 200.0, 60.0), vec![1, 2, 3]);
+        // A phase that starts on a mark writes on that mark; the phase
+        // before it stops just short of it.
+        assert_eq!(burst_marks(0.0, 180.0, 60.0), vec![1, 2]);
+        assert_eq!(burst_marks(180.0, 300.0, 60.0), vec![3, 4]);
+        // Between marks, the next mark.
+        assert_eq!(burst_marks(210.0, 360.0, 60.0), vec![4, 5]);
+        let plans = vec![
+            Plan {
+                index: 0,
+                clients: 2,
+                phase: "a".into(),
+                project: "p".into(),
+                artboard: "b".into(),
+                start: 0.0,
+                end: 180.0,
+            },
+            Plan {
+                index: 1,
+                clients: 2,
+                phase: "b".into(),
+                project: "p".into(),
+                artboard: "b".into(),
+                start: 180.0,
+                end: 300.0,
+            },
+        ];
+        let counts = burst_counts(&plans, 60.0);
+        assert_eq!(counts, BTreeMap::from([(1, 1), (2, 1), (3, 1), (4, 1)]));
     }
 }

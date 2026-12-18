@@ -14,8 +14,9 @@ use std::{path::PathBuf, process::ExitCode};
 pub const USAGE: &str = "Usage:
   delight-agent-sim trace run --profile FILE --out DIR [--warmup MIN] [--minutes MIN]
                               [--url URL] [--token TOKEN] [--cookie COOKIE]
+                              [--insecure-remote]
   delight-agent-sim trace verify --out DIR --label LABEL (--store PROJECTS_DIR | --url URL)
-                              [--token TOKEN] [--cookie COOKIE]
+                              [--token TOKEN] [--cookie COOKIE] [--insecure-remote]
   delight-agent-sim trace summary --profile FILE --out DIR
 
 run      seeds the profile's projects, runs the section 6 trace and writes
@@ -25,6 +26,9 @@ verify   compares every acknowledged write and checkpoint in DIR/acks.jsonl
          server (--url), and writes integrity-LABEL.json. Exits 1 if any
          acknowledged write was lost or silently overwritten.
 summary  writes DIR/summary.md and DIR/summary.json.
+
+The token and cookie travel over plain HTTP, so a --url that isn't this
+machine is refused unless --insecure-remote says the network is trusted.
 ";
 
 #[derive(Default)]
@@ -38,6 +42,7 @@ struct Args {
     cookie: Option<String>,
     label: Option<String>,
     store: Option<PathBuf>,
+    insecure_remote: bool,
 }
 
 fn parse(rest: &[String]) -> std::result::Result<Args, String> {
@@ -63,6 +68,7 @@ fn parse(rest: &[String]) -> std::result::Result<Args, String> {
             "--cookie" => args.cookie = Some(value()?),
             "--label" => args.label = Some(value()?),
             "--store" => args.store = Some(value()?.into()),
+            "--insecure-remote" => args.insecure_remote = true,
             other => return Err(format!("Unknown argument `{other}`.")),
         }
     }
@@ -76,6 +82,12 @@ async fn server(args: &Args) -> Result<Server> {
         .or_else(|| std::env::var("DELIGHT_URL").ok())
         .unwrap_or_else(|| "http://127.0.0.1:7410".into());
     let addr = http::parse_url(&url)?;
+    if !addr.ip().is_loopback() && !args.insecure_remote {
+        return Err(SimError(format!(
+            "{url} isn't on this machine, and the harness sends its token and cookie \
+             over plain HTTP. Pass --insecure-remote only on a network you trust."
+        )));
+    }
     let token = mcp::token(
         addr,
         args.token
@@ -109,6 +121,7 @@ async fn run(args: Args) -> Result<bool> {
         warmup_minutes: args.warmup.unwrap_or(profile.full_warmup_minutes),
         minutes: args.minutes.unwrap_or(profile.full_minutes),
     };
+    length.validate()?;
     let server = server(&args).await?;
     driver::run(&server, &profile, length, &out).await?;
     Ok(true)

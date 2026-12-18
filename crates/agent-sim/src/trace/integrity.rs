@@ -283,6 +283,18 @@ pub fn check(label: &str, acks: &[Ack], stored: &StoredState) -> IntegrityReport
                 ),
             ),
             (true, Some(node)) => {
+                // Revisions count per artboard, so a layer stored on another
+                // artboard proves nothing about this one.
+                if node.artboard != want.artboard {
+                    findings.lost(
+                        &want.operation_id,
+                        format!(
+                            "{id} should be on {} after {} but is stored on {}",
+                            want.artboard, want.operation_id, node.artboard
+                        ),
+                    );
+                    continue;
+                }
                 if node.last_edited_revision < want.revision {
                     findings.lost(
                         &want.operation_id,
@@ -293,10 +305,9 @@ pub fn check(label: &str, acks: &[Ack], stored: &StoredState) -> IntegrityReport
                     );
                     continue;
                 }
-                let other_writer = node
-                    .last_edited_by
-                    .as_ref()
-                    .is_some_and(|by| *by != want.actor_id);
+                // A missing last writer fails too: the stamp is part of
+                // what the acknowledged write set.
+                let other_writer = node.last_edited_by.as_deref() != Some(want.actor_id.as_str());
                 if node.last_edited_revision > want.revision || other_writer {
                     findings.conflict(format!(
                         "{id} was last changed at revision {} by {} after {} ({}) set it at {}",
@@ -550,6 +561,23 @@ mod tests {
         node.last_edited_revision = 7;
         let report = check("after run", &acks, &stored);
         assert_eq!(report.silent_conflicts, 1, "{:?}", report.problems);
+    }
+
+    #[test]
+    fn trace_integrity_needs_the_writer_and_the_artboard() {
+        // A layer that lost its last writer fails.
+        let acks = ledger();
+        let mut stored = consistent_state(&acks);
+        stored.nodes.get_mut("n_a1").unwrap().last_edited_by = None;
+        let report = check("after run", &acks, &stored);
+        assert!(!report.passed, "{:?}", report.problems);
+
+        // A layer stored on another artboard fails, even with the same
+        // revision and properties.
+        let mut stored = consistent_state(&acks);
+        stored.nodes.get_mut("n_a1").unwrap().artboard = "ab_2".into();
+        let report = check("after run", &acks, &stored);
+        assert_eq!(report.lost_writes, 1, "{:?}", report.problems);
     }
 
     #[test]

@@ -21,11 +21,14 @@
 #   --target URL       use a running server (http://host:port)
 #   --token TOKEN      pairing token for --target (default: DELIGHT_TOKEN,
 #                      or a new pairing when the target is on this computer)
+#   --insecure-remote  allow a --target on another computer; the token and
+#                      cookie then cross the network over plain HTTP
 #   --port PORT        host port for the server this script starts (default 7430)
 #   --image IMAGE      container image (default delight:test)
 #   --no-container     run the release binary even if a container runtime answers
 #   --no-image-build   use the image as it is instead of building it first
-#   --out DIR          run folder (default perf-results/<date>-<profile>-<time>)
+#   --out DIR          run folder (default perf-results/<date>-<profile>-<time>);
+#                      it must be new or empty
 #
 # Exit status: 0 when every integrity check passed, 1 when one failed,
 # 2 for bad arguments, 3 when the harness itself failed.
@@ -53,6 +56,7 @@ IMAGE=delight:test
 USE_CONTAINER=auto
 BUILD_IMAGE=1
 OUT=""
+INSECURE_REMOTE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --warmup) WARMUP=${2:?--warmup needs minutes}; shift 2 ;;
@@ -64,6 +68,7 @@ while [[ $# -gt 0 ]]; do
     --no-container) USE_CONTAINER=no; shift ;;
     --no-image-build) BUILD_IMAGE=0; shift ;;
     --out) OUT=${2:?--out needs a folder}; shift 2 ;;
+    --insecure-remote) INSECURE_REMOTE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -77,6 +82,12 @@ command -v curl >/dev/null || die "curl is needed"
 STAMP_DATE=$(date -u +%Y-%m-%d)
 STAMP_TIME=$(date -u +%H%M%S)
 RUN_DIR=${OUT:-"$ROOT/perf-results/$STAMP_DATE-$PROFILE_NAME-$STAMP_TIME"}
+# A run folder holds one run: reports left by an earlier run would end up in
+# this run's summary.
+if [[ -d "$RUN_DIR" ]] && [[ -n "$(ls -A "$RUN_DIR")" ]]; then
+  echo "$RUN_DIR already holds files; pick a new or empty --out folder." >&2
+  exit 2
+fi
 mkdir -p "$RUN_DIR"
 RUN_DIR=$(cd "$RUN_DIR" && pwd)
 INFO="$RUN_DIR/run-info.txt"
@@ -282,8 +293,12 @@ if [[ "$MODE" != target ]]; then
       | awk -F'[:;] *' 'tolower($1) == "set-cookie" && $2 ~ /^delight_session=./ {print $2; exit}' | tr -d '\r')
     [[ -n "$COOKIE" ]] || die "signing in to the container failed"
   else
-    # This computer's own address needs no sign-in, and the trace pairs itself.
+    # This computer's own address needs no sign-in, and the trace pairs
+    # itself. A token or cookie exported for another server would be
+    # refused by this fresh one, so the trace must not pick them up.
     TOKEN=""
+    COOKIE=""
+    unset DELIGHT_TOKEN DELIGHT_COOKIE
   fi
   : >"$RUN_DIR/samples.csv"
   sampler &
@@ -291,6 +306,7 @@ if [[ "$MODE" != target ]]; then
   info swap_used_before "$(swap_used_bytes)"
 fi
 [[ -n "$TOKEN" ]] && ARGS+=(--token "$TOKEN")
+[[ "$INSECURE_REMOTE" == 1 ]] && ARGS+=(--insecure-remote)
 [[ -n "$COOKIE" ]] && ARGS+=(--cookie "$COOKIE")
 
 LENGTH=()
@@ -299,7 +315,7 @@ LENGTH=()
 
 say "Run the trace: $PROFILE_NAME ${WARMUP:+warmup $WARMUP min }${MINUTES:+for $MINUTES min}"
 info trace_start_ms "$(now_ms)"
-"$SIM" trace run --profile "$PROFILE" --out "$RUN_DIR" "${LENGTH[@]}" "${ARGS[@]}" \
+"$SIM" trace run --profile "$PROFILE" --out "$RUN_DIR" ${LENGTH[@]+"${LENGTH[@]}"} "${ARGS[@]}" \
   || die "the trace failed (see above)"
 info trace_end_ms "$(now_ms)"
 

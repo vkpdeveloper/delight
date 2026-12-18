@@ -107,6 +107,10 @@ pub struct Usage {
     /// Mean RSS over the first and the last fifth of the range.
     pub early_rss: f64,
     pub late_rss: f64,
+    /// CPU over the intervals wholly inside the range: a sample's CPU
+    /// covers the time since the sample before it, so the first sample in
+    /// the range is left out when that interval starts before the range.
+    pub cpu_samples: usize,
     pub mean_cpu: f64,
     pub max_cpu: f64,
 }
@@ -119,6 +123,11 @@ pub fn usage(samples: &[Sample], from_ms: u64, to_ms: u64) -> Usage {
     if inside.is_empty() {
         return Usage::default();
     }
+    let cpu: Vec<f64> = samples
+        .windows(2)
+        .filter(|pair| pair[0].epoch_ms >= from_ms && pair[1].epoch_ms <= to_ms)
+        .map(|pair| pair[1].cpu_pct)
+        .collect();
     let fifth = (inside.len() / 5).max(1);
     let mean = |part: &[&Sample]| {
         part.iter().map(|s| s.rss_bytes as f64).sum::<f64>() / part.len().max(1) as f64
@@ -132,8 +141,9 @@ pub fn usage(samples: &[Sample], from_ms: u64, to_ms: u64) -> Usage {
         last_rss: inside.last().map_or(0.0, |s| s.rss_bytes as f64),
         early_rss: mean(&inside[..fifth]),
         late_rss: mean(&inside[inside.len() - fifth..]),
-        mean_cpu: inside.iter().map(|s| s.cpu_pct).sum::<f64>() / inside.len() as f64,
-        max_cpu: inside.iter().map(|s| s.cpu_pct).fold(0.0, f64::max),
+        cpu_samples: cpu.len(),
+        mean_cpu: cpu.iter().sum::<f64>() / cpu.len().max(1) as f64,
+        max_cpu: cpu.iter().copied().fold(0.0, f64::max),
     }
 }
 
@@ -213,12 +223,21 @@ pub fn render(
         .get("trace_end_ms")
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(u64::MAX);
-    // The trace starts after seeding; the measured window starts after the
-    // warmup, counted back from the trace's end.
-    let measured_from = trace_end
-        .saturating_sub((minutes * 60_000.0) as u64)
-        .max(trace_start);
-    let measured = usage(samples, measured_from, trace_end);
+    // The driver records the measured window itself; older traces fall back
+    // to counting the measured minutes back from the trace's end.
+    let (measured_from, measured_to) = match (
+        trace["measureStartUnixMs"].as_u64(),
+        trace["measureEndUnixMs"].as_u64(),
+    ) {
+        (Some(from), Some(to)) => (from, to),
+        _ => (
+            trace_end
+                .saturating_sub((minutes * 60_000.0) as u64)
+                .max(trace_start),
+            trace_end,
+        ),
+    };
+    let measured = usage(samples, measured_from, measured_to);
     let quiet = usage(
         samples,
         run_info
@@ -361,15 +380,15 @@ pub fn render(
     });
     rows.push(Row {
         target: format!("Quiet server does no periodic scans (CPU at or under {QUIET_CPU_PCT}%)"),
-        result: if quiet.samples == 0 {
+        result: if quiet.cpu_samples == 0 {
             "no quiet-window samples".into()
         } else {
             format!(
                 "mean {:.2}%, max {:.2}% over {} samples after the trace",
-                quiet.mean_cpu, quiet.max_cpu, quiet.samples
+                quiet.mean_cpu, quiet.max_cpu, quiet.cpu_samples
             )
         },
-        verdict: if quiet.samples == 0 {
+        verdict: if quiet.cpu_samples == 0 {
             Verdict::NotMeasured
         } else {
             Verdict::of(quiet.mean_cpu <= QUIET_CPU_PCT)
@@ -741,7 +760,8 @@ mod tests {
              oom_killed=false\nswap_grew=false\nchip=Apple M4\n",
         );
         let samples = parse_samples(
-            "100000,104857600,50\n200000,104857600,60\n300000,104857600,40\n410000,104857600,0.5\n",
+            "100000,104857600,50\n200000,104857600,60\n300000,104857600,40\n405000,104857600,30\n\
+             410000,104857600,0.5\n",
         );
         let integrity = vec![
             json!({ "label": "after-run", "passed": true, "lostWrites": 0, "silentConflicts": 0 }),
