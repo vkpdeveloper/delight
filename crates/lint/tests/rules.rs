@@ -500,7 +500,7 @@ fn definitions_are_checked_as_their_authors_wrote_them() {
     let broken_id = broken.id.clone();
     library.components.push(broken);
     let ctx = context(&library);
-    let issues = ctx.lint_definitions(Some(&[broken_id.clone()]));
+    let issues = ctx.lint_definitions(Some(std::slice::from_ref(&broken_id)));
     assert_eq!(
         rules(&issues),
         BTreeSet::from([
