@@ -723,3 +723,47 @@ fn generation_is_zero_after_seeding() {
     assert_eq!(projects[0].project.name, "Atom");
     assert_eq!(projects[0].file_name, atom::FILE);
 }
+
+#[test]
+fn agents_declaring_at_once_get_unique_names() {
+    // Many agents declare at the same moment, the way agent-sim starts its
+    // writers. A person tells them apart by name, so no two may share one.
+    const AGENTS: usize = 48;
+    let env = env();
+    let clients = [
+        "codex-mcp-client",
+        "claude-code",
+        "cursor-vscode",
+        "gemini-cli-mcp-client",
+    ];
+    let start = std::sync::Barrier::new(AGENTS);
+    let tools = &env.tools;
+    let actors: Vec<_> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..AGENTS)
+            .map(|index| {
+                let start = &start;
+                scope.spawn(move || {
+                    let mut agent = session(clients[index % clients.len()], "1.0.0");
+                    start.wait();
+                    context(tools, &mut agent, "model", "low", None)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+
+    let mut names: Vec<&str> = actors.iter().map(|a| a.display_name.as_str()).collect();
+    for name in &names {
+        assert_eq!(name.split(' ').count(), 2, "two-word name: {name}");
+    }
+    names.sort_unstable();
+    let before = names.len();
+    names.dedup();
+    assert_eq!(names.len(), before, "every agent has its own name");
+
+    // The first twelve colors are all different too.
+    let mut colors: Vec<&str> = actors.iter().map(|a| a.color.as_str()).collect();
+    colors.sort_unstable();
+    colors.dedup();
+    assert_eq!(colors.len(), 12, "the twelve agent colors are all in use");
+}
