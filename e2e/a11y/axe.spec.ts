@@ -17,7 +17,6 @@ import {
   labelNotInName,
   openEditor,
   settle,
-  smallTargets,
   THEME_NAMES,
   THEMES,
   untitledFrames,
@@ -54,14 +53,13 @@ function screenTests(screens: readonly Screen[]): void {
       });
     }
 
-    test(`${screen.name}: targets, names and frames`, async ({ page }) => {
+    // Target size (WCAG 2.5.8) is axe's target-size rule, part of the scan
+    // above: it measures spacing against what's actually under the pointer,
+    // so a canvas lying behind the panels doesn't count as a neighbour.
+    test(`${screen.name}: names and frames`, async ({ page }) => {
       await openEditor(page, server, { path: screen.path?.() });
       await screen.open?.(page);
       await settle(page);
-      expect(
-        await smallTargets(page),
-        "targets under 24×24 px that crowd another target (WCAG 2.5.8)",
-      ).toEqual([]);
       expect(
         await labelNotInName(page),
         "visible words missing from the accessible name (WCAG 2.5.3)",

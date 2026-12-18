@@ -9,6 +9,7 @@ import { ensureTwoPages, screensRow, VIEWPORTS } from "./screens";
 import {
   describeStop,
   focusCanvas,
+  focused,
   focusIsVisible,
   modKey,
   openEditor,
@@ -60,14 +61,14 @@ async function expectFocusContained(
     await page.keyboard.press("Tab");
     expect(
       await hasFocus(container),
-      `${what}: Tab ${i + 1} stayed inside`,
+      `${what}: Tab ${i + 1} stayed inside; focus went to ${describeStop(await focused(page))}`,
     ).toBe(true);
   }
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press("Shift+Tab");
     expect(
       await hasFocus(container),
-      `${what}: Shift+Tab ${i + 1} stayed inside`,
+      `${what}: Shift+Tab ${i + 1} stayed inside; focus went to ${describeStop(await focused(page))}`,
     ).toBe(true);
   }
 }
@@ -400,13 +401,17 @@ test.describe("agent pane", () => {
           `${name} drawer: Tab ${i + 1} not in a closed drawer`,
         ).toBe(false);
       }
-      await focusCanvas(page);
+      // Esc closes it and hands focus back to the canvas.
+      await page.keyboard.press("Escape");
+      await expect(drawer).toHaveAttribute("inert", "");
+      await expectFocusOn(canvas, `${name} drawer: focus back on the canvas`);
+      // Opening it again takes focus again.
       await page.keyboard.press(keys);
       await expect(drawer).not.toHaveAttribute("inert", "");
       await expectFocusOn(drawer, `${name} drawer takes focus again`);
       await page.keyboard.press("Escape");
       await expect(drawer).toHaveAttribute("inert", "");
-      await expectFocusOn(canvas, `${name} drawer: focus back on the canvas`);
+      await expectFocusOn(canvas, `${name} drawer: focus back again`);
     }
   });
 
