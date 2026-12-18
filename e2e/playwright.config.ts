@@ -7,8 +7,9 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * Needs a release build that embeds the editor (`bunx turbo run build`,
  * then `cargo build --release -p delight-server`) and `DELIGHT_DIR` from
- * the seed step. Set `DELIGHT_BIN` to use another binary and
- * `PLAYWRIGHT_CHANNEL` to use a browser other than the installed Chrome.
+ * the seed step. Uses Playwright's Chromium (`bunx playwright install
+ * chromium` once); set `PLAYWRIGHT_CHANNEL=chrome` to use the installed
+ * Chrome instead, and `DELIGHT_BIN` to use another server binary.
  */
 export default defineConfig({
   testDir: ".",
@@ -29,7 +30,7 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
-        channel: process.env.PLAYWRIGHT_CHANNEL ?? "chrome",
+        channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
       },
     },
   ],
