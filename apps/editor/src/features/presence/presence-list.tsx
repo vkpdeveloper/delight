@@ -1,10 +1,12 @@
 // The presence row for the top bar: every actor here, people as circles and
 // agents as rounded squares with a working dot, details on hover or focus.
-// Pressing an agent follows it.
+// Pressing an agent follows it; its name says who and which client, as in
+// "Follow Amber Falcon, Codex", so two agents read apart.
 
 import type { ActorId } from "@delight/protocol";
 import { cn } from "@/lib/utils";
 import { ActorBadge } from "./actor-badge";
+import { actorAccessibleName } from "./actor-text";
 import type { PresenceStore } from "./types";
 import { usePresenceEntries } from "./use-presence";
 
@@ -46,7 +48,7 @@ export function PresenceList({
             <ActorBadge
               actionLabel={
                 canFollow
-                  ? `${following ? "Stop following" : "Follow"} ${actor.displayName}`
+                  ? `${following ? "Stop following" : "Follow"} ${actorAccessibleName(actor)}`
                   : undefined
               }
               actor={actor}
