@@ -58,6 +58,23 @@ pub struct Ack {
     /// The acknowledgement was the stored result of an earlier attempt.
     #[serde(default)]
     pub replayed: bool,
+    /// The order the writer expects its frame's direct children in after
+    /// this write.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<ChildOrder>,
+}
+
+/// A frame's direct children in the order the writer expects them, first
+/// to last.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChildOrder {
+    pub parent: String,
+    pub artboard: String,
+    /// `None` once the writer can no longer tell: a write it gave up on may
+    /// have landed. The order isn't checked from then on.
+    #[serde(default)]
+    pub children: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,6 +172,11 @@ mod tests {
             removed: Vec::new(),
             checkpoint_id: None,
             replayed: false,
+            order: Some(ChildOrder {
+                parent: "n_frame".into(),
+                artboard: "ab_1".into(),
+                children: Some(vec!["n_1".into()]),
+            }),
         };
         let writer = LedgerWriter::create(&path).unwrap();
         writer.append(&ack).unwrap();

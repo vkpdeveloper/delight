@@ -754,12 +754,21 @@ pub fn render(
         let _ = writeln!(
             md,
             "- **{}** ({}): {} acknowledged writes and {} checkpoints; {} layers compared; \
-             receipts {}; {} lost writes, {} lost checkpoints, {} silent conflicts: **{}**",
+             child order compared in {} frames{}; receipts {}; {} lost writes, \
+             {} lost checkpoints, {} silent conflicts: **{}**",
             report["label"].as_str().unwrap_or_default(),
             report["source"].as_str().unwrap_or_default(),
             report["acknowledgedWrites"],
             report["acknowledgedCheckpoints"],
             report["nodesChecked"],
+            report["ordersChecked"].as_u64().unwrap_or(0),
+            match report["ordersUnknown"].as_u64().unwrap_or(0) {
+                0 => String::new(),
+                n => format!(
+                    " ({n} not compared: a write there was given up after a timeout and may \
+                     have landed)"
+                ),
+            },
             if report["receiptsChecked"].as_bool().unwrap_or(false) {
                 "compared"
             } else {

@@ -10,7 +10,7 @@
 
 use super::{
     conn::{self, Answer, Server},
-    ledger::{Ack, LedgerWriter, NodeChange, NodeTouch},
+    ledger::{Ack, ChildOrder, LedgerWriter, NodeChange, NodeTouch},
     mix::{self, Holdings, OpKind},
     probe::BurstLog,
     profile::Cadence,
@@ -153,6 +153,9 @@ pub struct Writer {
     revision: u64,
     frame: String,
     subtrees: Vec<Subtree>,
+    /// Whether `subtrees` is surely the frame's order in the store. A write
+    /// that timed out and was then given up may have landed after all.
+    order_known: bool,
     counter: u64,
     rng: Rng,
     report: ClientReport,
@@ -222,6 +225,7 @@ impl Writer {
             revision,
             frame,
             subtrees: Vec::new(),
+            order_known: true,
             counter: 0,
             rng,
             report,
@@ -298,6 +302,17 @@ impl Writer {
             "n_{}w{:03}k{:07}",
             self.shared.tag, self.plan.index, self.counter
         )
+    }
+
+    /// The frame's children as the writer expects them after a write.
+    fn child_order(&self) -> ChildOrder {
+        ChildOrder {
+            parent: self.frame.clone(),
+            artboard: self.plan.artboard.clone(),
+            children: self
+                .order_known
+                .then(|| self.subtrees.iter().map(|s| s.root.clone()).collect()),
+        }
     }
 
     fn holdings(&self) -> Holdings {
@@ -581,6 +596,8 @@ impl Writer {
         let mut sent: Vec<Value> = Vec::new();
         let mut tries = 0usize;
         let mut replaying: Option<usize> = None;
+        // A try timed out or broke off, so it may have landed unseen.
+        let mut unsure = false;
         let fail = |report: &mut ClientReport, reason: String| {
             if measured {
                 report.counters.failed += 1;
@@ -594,6 +611,7 @@ impl Writer {
                     &mut self.report,
                     format!("{} gave up after {MAX_TRIES} tries", pending.kind),
                 );
+                self.order_known &= !unsure;
                 return Ok(false);
             }
             let args = match replaying {
@@ -661,6 +679,7 @@ impl Writer {
                         removed: std::mem::take(&mut pending.removed),
                         checkpoint_id: None,
                         replayed: result["replayed"].as_bool().unwrap_or(false),
+                        order: Some(self.child_order()),
                     })?;
                     if measured {
                         self.report.counters.accepted += 1;
@@ -700,6 +719,7 @@ impl Writer {
                             &mut self.report,
                             format!("{}: {}", pending.kind, conn::describe(&error)),
                         );
+                        self.order_known &= !unsure;
                         return Ok(false);
                     }
                 }
@@ -730,9 +750,11 @@ impl Writer {
                         &mut self.report,
                         format!("{}: {}", pending.kind, conn::describe(&error)),
                     );
+                    self.order_known &= !unsure;
                     return Ok(false);
                 }
                 Answer::TimedOut => {
+                    unsure = true;
                     if measured {
                         self.report.counters.timed_out += 1;
                         self.report.counters.retried += 1;
@@ -742,6 +764,7 @@ impl Writer {
                     replaying = sent.len().checked_sub(1);
                 }
                 Answer::Failed(message) => {
+                    unsure = true;
                     if measured {
                         self.report.counters.retried += 1;
                     }
@@ -847,6 +870,7 @@ impl Writer {
                     removed: Vec::new(),
                     checkpoint_id: Some(id.to_string()),
                     replayed: false,
+                    order: None,
                 })?;
                 if measured {
                     self.report.checkpoints += 1;

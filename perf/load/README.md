@@ -43,8 +43,10 @@ target as "met in the short check" or "missed in the short check". The
 5. Samples the server's RSS and CPU every 5 s, then 30 s with no clients.
 6. Stops the server and checks every acknowledged write and checkpoint in
    the ledger (`acks.jsonl`) against the project files: each receipt, each
-   layer's properties, its last writer and revision, and each checkpoint.
-   Then it restarts the server, checks again through MCP, stops it and checks
+   layer's properties, its last writer and revision, the order of each
+   client's sections in its frame, and each checkpoint. A client that gave
+   up on a write after a timeout can't tell whether it landed, so its
+   frame's order is reported as not compared from then on. Then it restarts the server, checks again through MCP, stops it and checks
    the files once more.
 7. Writes `summary.md` and `summary.json`.
 
