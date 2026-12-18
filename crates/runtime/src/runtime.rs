@@ -231,8 +231,13 @@ impl Runtime {
     }
 
     /// Closes projects nobody has used for `idle`, then the least recently
-    /// used ones while more than `max_open` are open. A project with writes
-    /// queued or anyone present (an editor or an agent cursor) stays open.
+    /// used ones while more than `max_open` are open. A project stays open
+    /// while anyone is present (an editor or an agent cursor), while writes
+    /// are queued, and while any caller still holds its handle: a call that
+    /// took the handle holds it until its write has run and committed, so an
+    /// eviction never lands between taking the handle and submitting, and
+    /// never closes a project whose writer is busy (which would let a reopen
+    /// read the file before that write commits).
     /// Unlike the `close` action, an evicted project reopens on its next use.
     /// Returns the projects it closed.
     pub fn evict_idle(&self, idle: Duration, max_open: usize) -> Vec<ProjectId> {
@@ -251,7 +256,12 @@ impl Runtime {
             used.retain(|id, _| open.contains_key(id));
             let mut candidates: Vec<(Instant, ProjectId)> = open
                 .iter()
-                .filter(|(id, project)| project.queued() == 0 && !present.contains(*id))
+                .filter(|(id, project)| {
+                    // Only the map holds it: no call is using this project.
+                    Arc::strong_count(project) == 1
+                        && project.queued() == 0
+                        && !present.contains(*id)
+                })
                 .map(|(id, _)| (used.get(id).copied().unwrap_or(now), id.clone()))
                 .collect();
             candidates.sort();

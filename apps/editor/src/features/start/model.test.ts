@@ -23,6 +23,17 @@ describe("start rows", () => {
     expect(others[0]?.name).toBe("future");
   });
 
+  it("still lists a folder file that now holds another project", () => {
+    const overview = overviewFixture();
+    overview.files = overview.files.map((file) =>
+      file.fileName === "atom.delight"
+        ? { ...file, projectId: "prj_someoneelse" }
+        : file,
+    );
+    const { others } = startRows(overview);
+    expect(others.map((row) => row.fileName)).toContain("atom.delight");
+  });
+
   it("finds the file that holds a missing recent's project", () => {
     const overview = overviewFixture();
     const missing = startRows(overview).recents[1];

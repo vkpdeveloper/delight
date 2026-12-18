@@ -62,13 +62,15 @@ FILE=$(basename "${files[0]}")
 echo "Copied $FILE to $WORK/fresh"
 
 say "Check that the empty environment has no Node or Bun"
-if env -i HOME="$HOME" /bin/sh -c 'command -v node || command -v bun || command -v npm' >/dev/null 2>&1; then
+# PATH is set empty on purpose: with no PATH at all, a shell falls back to a
+# default search path and could find a Node that the binary never uses.
+if env -i HOME="$HOME" PATH= /bin/sh -c 'command -v node || command -v bun || command -v npm' >/dev/null 2>&1; then
   fail "node or bun is still reachable with an empty environment"
 fi
 echo "No node, npm or bun reachable."
 
 start_server() {
-  env -i HOME="$HOME" "$BIN" serve \
+  env -i HOME="$HOME" PATH= "$BIN" serve \
     --projects "$WORK/fresh" --data-dir "$WORK/state" --addr "127.0.0.1:$PORT" \
     >>"$WORK/server.log" 2>&1 &
   SERVER_PID=$!
@@ -87,7 +89,7 @@ stop_server() {
 }
 
 nodes_now() {
-  env -i HOME="$HOME" "$BIN" projects --projects "$WORK/fresh" --json >"$WORK/projects.json"
+  env -i HOME="$HOME" PATH= "$BIN" projects --projects "$WORK/fresh" --json >"$WORK/projects.json"
   json_field "$WORK/projects.json" "[f.get('nodes', -1) for f in d if f['fileName'] == '$FILE'][0]"
 }
 

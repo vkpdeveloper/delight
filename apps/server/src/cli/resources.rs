@@ -2,8 +2,10 @@
 //!
 //! - **Cache caps across projects.** `--cache-mib` is a budget for every open
 //!   project together. Each open project's SQLite page cache gets an equal
-//!   share of it for `--max-open-projects` projects, between 1 and 16 MiB, so
-//!   the total stays inside the budget however many projects are open.
+//!   share of it for `--max-open-projects` projects, between 256 KiB and
+//!   16 MiB. When the budget can't give every allowed project the 256 KiB
+//!   floor, fewer projects stay open at once, so the total always stays inside
+//!   the budget.
 //! - **Idle project eviction.** A project nobody has used for
 //!   `--idle-timeout` seconds is closed, and the least recently used ones go
 //!   first when more than `--max-open-projects` are open. A project with
@@ -23,15 +25,23 @@ use tokio::task::JoinHandle;
 pub const SMALL_HOST_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 /// The fewest and most KiB of page cache one open project gets.
-pub const MIN_CACHE_KIB: u32 = 1024;
+pub const MIN_CACHE_KIB: u32 = 256;
 pub const MAX_CACHE_KIB: u32 = 16 * 1024;
 
 /// How often idle projects are looked for.
 pub const UPKEEP_EVERY: Duration = Duration::from_secs(15);
 
+/// How many projects stay open at once: `--max-open-projects`, or fewer when
+/// the cache budget can't give each of them [`MIN_CACHE_KIB`]. Always at least
+/// one.
+pub fn max_open_projects(limits: &Limits) -> usize {
+    let fit = limits.cache_budget_bytes / (MIN_CACHE_KIB as usize * 1024);
+    limits.max_open_projects.min(fit).max(1)
+}
+
 /// Each open project's page cache, in KiB.
 pub fn cache_kib_per_project(limits: &Limits) -> u32 {
-    let per = limits.cache_budget_bytes / limits.max_open_projects.max(1) / 1024;
+    let per = limits.cache_budget_bytes / max_open_projects(limits) / 1024;
     u32::try_from(per)
         .unwrap_or(MAX_CACHE_KIB)
         .clamp(MIN_CACHE_KIB, MAX_CACHE_KIB)
@@ -50,7 +60,7 @@ pub fn runtime_config(config: &Config) -> RuntimeConfig {
 pub fn spawn_upkeep(runtime: Runtime, limits: &Limits) -> Option<JoinHandle<()>> {
     let handle = tokio::runtime::Handle::try_current().ok()?;
     let idle = limits.idle_timeout;
-    let max_open = limits.max_open_projects;
+    let max_open = max_open_projects(limits);
     Some(handle.spawn(async move {
         let mut every = tokio::time::interval(UPKEEP_EVERY);
         every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -145,9 +155,9 @@ pub fn describe(config: &Config) -> String {
         .map(|bytes| format!("{} MiB host", bytes / (1024 * 1024)))
         .unwrap_or_else(|| "host memory unknown".into());
     format!(
-        "up to {} open, {} MiB cache each, idle close after {}s, {render} ({host})",
-        limits.max_open_projects,
-        cache_kib_per_project(limits) / 1024,
+        "up to {} open, {} KiB cache each, idle close after {}s, {render} ({host})",
+        max_open_projects(limits),
+        cache_kib_per_project(limits),
         limits.idle_timeout.as_secs(),
     )
 }
@@ -168,10 +178,25 @@ mod tests {
         assert_eq!(cache_kib_per_project(&limits), MAX_CACHE_KIB);
         limits.max_open_projects = 10_000;
         assert_eq!(cache_kib_per_project(&limits), MIN_CACHE_KIB);
-        // The whole budget is never passed while caches are above the floor.
-        limits.max_open_projects = 64;
-        let total = u64::from(cache_kib_per_project(&limits)) * 1024 * 64;
-        assert!(total <= limits.cache_budget_bytes as u64);
+        assert_eq!(max_open_projects(&limits), 1024);
+        // The whole budget is never passed, whatever the budget and cap.
+        for budget_mib in [1, 4, 64, 256, 1024] {
+            for cap in [1, 8, 32, 64, 10_000] {
+                limits.cache_budget_bytes = budget_mib * 1024 * 1024;
+                limits.max_open_projects = cap;
+                let total =
+                    cache_kib_per_project(&limits) as usize * 1024 * max_open_projects(&limits);
+                assert!(
+                    total <= limits.cache_budget_bytes,
+                    "{budget_mib} MiB with up to {cap} open uses {total} bytes"
+                );
+            }
+        }
+        // A 1 MiB budget keeps four projects open with the 256 KiB floor.
+        limits.cache_budget_bytes = 1024 * 1024;
+        limits.max_open_projects = 32;
+        assert_eq!(max_open_projects(&limits), 4);
+        assert_eq!(cache_kib_per_project(&limits), MIN_CACHE_KIB);
     }
 
     #[test]

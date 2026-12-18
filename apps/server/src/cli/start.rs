@@ -48,6 +48,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+/// The longest project name, in characters, as the project tool allows.
+const MAX_NAME_CHARS: usize = 120;
+
 /// The MCP session the start screen's project calls run in.
 const START_SESSION: &str = "ses_startscreen";
 
@@ -136,8 +139,9 @@ fn check_openable(info: &FileInfo) -> Result<()> {
     }
 }
 
+/// Checks a file name sent by the start screen. The name is used exactly as
+/// sent, never trimmed, so it names the same file the folder scan listed.
 fn file_name_arg(name: &str) -> Result<String> {
-    let name = name.trim();
     if probe::is_project_file(name) {
         Ok(name.to_owned())
     } else {
@@ -196,12 +200,13 @@ fn open_projects(state: &AppState) -> Vec<String> {
 }
 
 /// What the start screen shows, for one person.
-pub fn overview_for(state: &AppState, viewer: &str) -> Overview {
+pub fn overview_for(state: &AppState, viewer: &str) -> Result<Overview> {
     let dir = &state.config.projects_dir;
     let open = open_projects(state);
     let is_open =
         |id: Option<&ProjectId>| id.is_some_and(|id| open.iter().any(|o| o == id.as_str()));
-    let files: Vec<FileInfo> = probe::scan(dir);
+    let files: Vec<FileInfo> =
+        probe::scan(dir).map_err(|err| Error::io(err, "the projects folder"))?;
     let recents = recents(state)
         .list(viewer)
         .into_iter()
@@ -242,7 +247,7 @@ pub fn overview_for(state: &AppState, viewer: &str) -> Overview {
             file,
         })
         .collect();
-    Overview {
+    Ok(Overview {
         version: env!("CARGO_PKG_VERSION"),
         projects_dir: dir.display().to_string(),
         editor_url: state.config.editor_url(),
@@ -250,7 +255,7 @@ pub fn overview_for(state: &AppState, viewer: &str) -> Overview {
         remote: state.config.remote,
         recents,
         files,
-    }
+    })
 }
 
 async fn overview(
@@ -258,7 +263,7 @@ async fn overview(
     Extension(viewer): Extension<Viewer>,
 ) -> Result<Json<Overview>> {
     allow(&viewer, Permission::Read, "start overview")?;
-    let out = blocking(move || overview_for(&state, &viewer.id)).await?;
+    let out = blocking(move || overview_for(&state, &viewer.id)).await??;
     Ok(Json(out))
 }
 
@@ -392,6 +397,8 @@ async fn duplicate_project(
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| {
                 let base = source.name.as_deref().unwrap_or(probe::stem(&file_name));
+                // Leave room for " copy" within the 120-character name limit.
+                let base: String = base.trim().chars().take(MAX_NAME_CHARS - 5).collect();
                 format!("{base} copy")
             });
         duplicate::duplicate(&dir, &file_name, &name)

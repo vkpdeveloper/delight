@@ -130,18 +130,26 @@ pub fn probe(dir: &Path, file_name: &str) -> FileInfo {
     }
 }
 
-/// Every `.delight` file in `dir`, sorted by file name.
-pub fn scan(dir: &Path) -> Vec<FileInfo> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
+/// Every `.delight` file in `dir`, sorted by file name. A folder that doesn't
+/// exist yet holds no files; any other error reading the folder or one of its
+/// entries is returned, so an unreadable folder never looks empty.
+pub fn scan(dir: &Path) -> std::io::Result<Vec<FileInfo>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(err),
     };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
-        .filter(|name| is_project_file(name))
-        .collect();
+    let mut names = Vec::new();
+    for entry in entries {
+        let file_name = entry?.file_name();
+        if let Some(name) = file_name.to_str()
+            && is_project_file(name)
+        {
+            names.push(name.to_owned());
+        }
+    }
     names.sort();
-    names.iter().map(|name| probe(dir, name)).collect()
+    Ok(names.iter().map(|name| probe(dir, name)).collect())
 }
 
 /// The file name without `.delight`.
@@ -186,13 +194,63 @@ fn raw_header(path: &Path) -> Option<(u32, i32)> {
     Some((u32::from_be_bytes(word(60)), i32::from_be_bytes(word(68))))
 }
 
+/// The newest committed copy of the database's first page in its `-wal`
+/// file, read as plain bytes. A newer build that stopped without folding its
+/// write-ahead log back into the file leaves its new `user_version` only
+/// there, so the probe looks here too before SQLite opens anything.
+///
+/// Frames count only while their salts match the log's header (older frames
+/// belong to an earlier round of the log), and a first page counts only once
+/// a commit frame follows it.
+fn wal_first_page(path: &Path) -> Option<[u8; 100]> {
+    use std::io::Read;
+    let mut wal_path = path.as_os_str().to_owned();
+    wal_path.push("-wal");
+    let mut file = std::io::BufReader::new(std::fs::File::open(wal_path).ok()?);
+    let mut header = [0u8; 32];
+    file.read_exact(&mut header).ok()?;
+    let word = |bytes: &[u8], at: usize| {
+        u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    };
+    if !matches!(word(&header, 0), 0x377f_0682 | 0x377f_0683) {
+        return None;
+    }
+    let page_size = usize::try_from(word(&header, 8)).ok()?;
+    if !(512..=65536).contains(&page_size) || !page_size.is_power_of_two() {
+        return None;
+    }
+    let salts = (word(&header, 16), word(&header, 20));
+    let mut frame = [0u8; 24];
+    let mut page = vec![0u8; page_size];
+    let (mut pending, mut committed) = (None, None);
+    while file.read_exact(&mut frame).is_ok() && file.read_exact(&mut page).is_ok() {
+        if (word(&frame, 8), word(&frame, 12)) != salts {
+            break;
+        }
+        if word(&frame, 0) == 1 {
+            let mut first = [0u8; 100];
+            first.copy_from_slice(&page[..100]);
+            pending = Some(first);
+        }
+        if word(&frame, 4) != 0 && pending.is_some() {
+            committed = pending;
+        }
+    }
+    committed
+}
+
 fn read_header(path: &Path) -> rusqlite::Result<Header> {
-    match raw_header(path) {
-        None => return Ok(Header::NotDelight),
-        Some((version, _)) if version > delight_store::SCHEMA_VERSION => {
+    let wal_version = wal_first_page(path)
+        .filter(|page| &page[..16] == b"SQLite format 3\0")
+        .map(|page| u32::from_be_bytes([page[60], page[61], page[62], page[63]]));
+    match (raw_header(path), wal_version) {
+        (None, _) => return Ok(Header::NotDelight),
+        (Some((version, _)), wal)
+            if version.max(wal.unwrap_or(0)) > delight_store::SCHEMA_VERSION =>
+        {
             return Ok(Header::Newer);
         }
-        Some(_) => {}
+        _ => {}
     }
     let conn = Connection::open_with_flags(
         path,
@@ -296,7 +354,7 @@ mod tests {
         assert!(info.project_id.is_some());
         assert_eq!(info.name.as_deref(), Some("Atom"));
         assert!(info.bytes > 0);
-        assert_eq!(scan(dir.path()), vec![info]);
+        assert_eq!(scan(dir.path()).unwrap(), vec![info]);
     }
 
     #[test]
@@ -333,5 +391,52 @@ mod tests {
             probe(dir.path(), "gone.delight").status,
             FileStatus::Missing
         );
+    }
+
+    #[test]
+    fn flags_a_newer_version_that_is_only_in_the_write_ahead_log() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = delight_runtime::seed::seed_atom(dir.path()).unwrap();
+        let source = dir.path().join("source.delight");
+        std::fs::copy(&path, &source).unwrap();
+        let copy = dir.path().join("walonly.delight");
+        {
+            // Copy the file and its log while the change is still only in
+            // the log, as a newer build that stopped without folding it in
+            // would leave them.
+            let conn = Connection::open(&source).unwrap();
+            let mode: String = conn
+                .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0))
+                .unwrap();
+            assert_eq!(mode, "wal");
+            conn.pragma_update(None, "wal_autocheckpoint", 0).unwrap();
+            conn.pragma_update(None, "user_version", delight_store::SCHEMA_VERSION + 1)
+                .unwrap();
+            std::fs::copy(&source, &copy).unwrap();
+            std::fs::copy(
+                dir.path().join("source.delight-wal"),
+                dir.path().join("walonly.delight-wal"),
+            )
+            .unwrap();
+        }
+        let main_before = std::fs::read(&copy).unwrap();
+        let wal_before = std::fs::read(dir.path().join("walonly.delight-wal")).unwrap();
+        assert!(
+            u32::from_be_bytes([
+                main_before[60],
+                main_before[61],
+                main_before[62],
+                main_before[63]
+            ]) <= delight_store::SCHEMA_VERSION,
+            "the main file should still hold the old version"
+        );
+        let info = probe(dir.path(), "walonly.delight");
+        assert_eq!(info.status, FileStatus::NewerFormat, "{info:?}");
+        assert_eq!(std::fs::read(&copy).unwrap(), main_before);
+        assert_eq!(
+            std::fs::read(dir.path().join("walonly.delight-wal")).unwrap(),
+            wal_before
+        );
+        assert!(!dir.path().join("walonly.delight-shm").exists());
     }
 }

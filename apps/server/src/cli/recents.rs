@@ -40,11 +40,20 @@ impl Recents {
         }
     }
 
-    fn read(&self) -> File {
-        std::fs::read(&self.path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+    /// The whole file. A missing file is an empty list; any other read or
+    /// parse error is returned, so a change never writes over a file that
+    /// couldn't be read and loses everyone's history.
+    fn read(&self) -> std::io::Result<File> {
+        match std::fs::read(&self.path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|err| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("the recent files list can't be read: {err}"),
+                )
+            }),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(File::default()),
+            Err(err) => Err(err),
+        }
     }
 
     fn update<T>(&self, change: impl FnOnce(&mut File) -> T) -> std::io::Result<T> {
@@ -53,17 +62,24 @@ impl Recents {
             std::fs::create_dir_all(parent)?;
         }
         let _file_lock = FileLock::acquire(&self.path)?;
-        let mut file = self.read();
+        let mut file = self.read()?;
         let out = change(&mut file);
         let bytes = serde_json::to_vec_pretty(&file).map_err(std::io::Error::other)?;
         write_private(&self.path, &bytes)?;
         Ok(out)
     }
 
-    /// One person's list, newest first.
+    /// One person's list, newest first. An unreadable list shows as empty
+    /// (and is logged); it is left as it is for someone to look at.
     pub fn list(&self, viewer: &str) -> Vec<Recent> {
         let _guard = lock(&self.guard);
-        self.read().people.remove(viewer).unwrap_or_default()
+        match self.read() {
+            Ok(mut file) => file.people.remove(viewer).unwrap_or_default(),
+            Err(err) => {
+                tracing::warn!(%err, path = %self.path.display(), "couldn't read the recent files list");
+                Vec::new()
+            }
+        }
     }
 
     /// Puts a file at the top of the person's list. A file that holds the
@@ -170,6 +186,21 @@ mod tests {
         assert!(recents.forget("vw_a", "atom.delight").unwrap());
         assert!(!recents.forget("vw_a", "atom.delight").unwrap());
         assert_eq!(recents.list("vw_a").len(), 1);
+    }
+
+    #[test]
+    fn never_writes_over_a_list_it_could_not_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("recent-projects.json");
+        std::fs::write(&path, b"{ not json").unwrap();
+        let recents = Recents::new(path.clone());
+        assert!(
+            recents
+                .touch("vw_a", "atom.delight", &id(1), "Atom")
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"{ not json");
+        assert!(recents.list("vw_a").is_empty());
     }
 
     #[test]

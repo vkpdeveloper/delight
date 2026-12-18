@@ -40,6 +40,9 @@ RUN groupadd --system --gid 10001 delight \
  && chown -R delight:delight /data
 COPY --from=server /out/delight /usr/local/bin/delight
 
+# Remote access needs HTTPS: run with DELIGHT_PUBLIC_URL=https://... behind a
+# proxy, or DELIGHT_INSECURE_HTTP=1 when the port is published on loopback
+# only. Without either the server explains this and stops.
 ENV DELIGHT_PROJECTS=/data/projects \
     DELIGHT_DATA_DIR=/data/state \
     DELIGHT_ADDR=0.0.0.0:7410 \

@@ -63,8 +63,15 @@ describe("StartScreen", () => {
     render(<StartScreen api={api} onOpenProject={() => {}} />);
     await screen.findByText("/home/kuru/Delight");
     const moved = row("moved.delight", "Recent");
+    const loads = calls.filter((c) => c.method === "overview").length;
     await userEvent.click(
       within(moved).getByRole("button", { name: "Locate" }),
+    );
+    // Opening Locate scans the folder again for a file moved back in.
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "overview").length).toBe(
+        loads + 1,
+      ),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "moved-here.delight" }),

@@ -66,8 +66,12 @@ nodes_now() {
 }
 
 say "Start $IMAGE with --memory=1g --cpus=1"
+# The port is published on loopback only, so plain HTTP is accepted on
+# purpose here (DELIGHT_INSECURE_HTTP=1). A real deployment sets
+# DELIGHT_PUBLIC_URL to its https:// address instead.
 "$DOCKER" run -d --name "$NAME" --memory=1g --cpus=1 \
   --user "$(id -u):$(id -g)" \
+  -e DELIGHT_INSECURE_HTTP=1 \
   -p "127.0.0.1:$PORT:7410" \
   -v "$WORK/data:/data" \
   "$IMAGE" >/dev/null

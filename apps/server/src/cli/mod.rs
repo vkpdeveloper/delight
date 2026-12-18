@@ -47,12 +47,19 @@ pub fn run(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Option<Exit
     }
 }
 
+/// Reads the shared options (`--addr`, `--projects` and the `DELIGHT_*`
+/// variables) for a client command. These commands never listen, so the
+/// listener checks `serve` runs (remote access needs HTTPS) don't apply: the
+/// options are parsed the way `delight agents` parses them, which skips those
+/// checks. A container that runs `serve --insecure-http` still gets a working
+/// health check.
 fn config_from(
     rest: &[String],
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<config::Config, String> {
-    match config::parse(rest.iter().cloned(), env)? {
-        Command::Serve(config) => Ok(config),
+    let args = std::iter::once("agents".to_string()).chain(rest.iter().cloned());
+    match config::parse(args, env)? {
+        Command::ListAgents(config) => Ok(config),
         _ => Err("This command takes options only, such as --addr or --projects.".into()),
     }
 }
@@ -87,7 +94,16 @@ fn projects_command(rest: &[String], env: &dyn Fn(&str) -> Option<String>) -> Ex
             return ExitCode::from(2);
         }
     };
-    let files = probe::scan(&config.projects_dir);
+    let files = match probe::scan(&config.projects_dir) {
+        Ok(files) => files,
+        Err(err) => {
+            eprintln!(
+                "Couldn't read the projects folder {}: {err}",
+                config.projects_dir.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
     if json {
         match serde_json::to_string_pretty(&files) {
             Ok(text) => println!("{text}"),
@@ -145,6 +161,28 @@ mod tests {
         let addr = listener.local_addr().unwrap().to_string();
         drop(listener);
         let code = run(&args(&["health", "--addr", &addr]), &no_env).unwrap();
+        assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
+    }
+
+    #[test]
+    fn health_skips_the_listener_checks_serve_runs() {
+        // The container sets DELIGHT_REMOTE=1 with no HTTPS URL; `serve` needs
+        // --insecure-http then, but the health check must still connect.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        drop(listener);
+        let remote = |key: &str| (key == "DELIGHT_REMOTE").then(|| "1".to_string());
+        let code = run(&args(&["health", "--addr", &addr]), &remote).unwrap();
+        assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
+    }
+
+    #[test]
+    fn projects_fails_when_the_folder_cant_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("not-a-folder");
+        std::fs::write(&file, b"x").unwrap();
+        let path = file.to_str().unwrap().to_owned();
+        let code = run(&args(&["projects", "--projects", &path]), &no_env).unwrap();
         assert_eq!(format!("{code:?}"), format!("{:?}", ExitCode::FAILURE));
     }
 

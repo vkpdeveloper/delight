@@ -80,16 +80,22 @@ export function stem(fileName: string): string {
 /**
  * Recent files first, newest first as the server sends them, then the other
  * files in the projects folder by name. A folder file that is also recent
- * shows once, as the recent.
+ * shows once, as the recent. When the file now holds another project, the
+ * recent shows as missing and the folder file still shows, so the project
+ * that is there now can be opened.
  */
 export function startRows(overview: StartOverview): {
   recents: StartRow[];
   others: StartRow[];
 } {
   const recents = overview.recents.map(fromRecent);
-  const seen = new Set(recents.map((row) => row.fileName));
+  const seen = new Map(recents.map((row) => [row.fileName, row.projectId]));
+  const sameAsRecent = (file: StartFile) =>
+    seen.has(file.fileName) &&
+    (file.projectId === undefined ||
+      file.projectId === seen.get(file.fileName));
   const others = overview.files
-    .filter((file) => !seen.has(file.fileName))
+    .filter((file) => !sameAsRecent(file))
     .map(fromFile)
     .sort((a, b) => a.name.localeCompare(b.name));
   return { recents, others };

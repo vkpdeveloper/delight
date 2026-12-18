@@ -34,7 +34,9 @@ test("the start screen lists, opens, duplicates and creates projects", async ({
 
     const future = folder.locator('[data-file="from-the-future.delight"]');
     await expect(future).toContainText("newer version of Delight");
-    await future.getByRole("button").first().click();
+    // The row's Open button is marked aria-disabled but still explains why
+    // when pressed, so press it without waiting for it to be enabled.
+    await future.getByRole("button").first().click({ force: true });
     await expect(page.getByRole("status")).toContainText("newer version");
     expect(readFileSync(newer).equals(bytes), "the newer file changed").toBe(
       true,

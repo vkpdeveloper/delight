@@ -67,21 +67,28 @@ pub fn duplicate(dir: &Path, file_name: &str, name: &str) -> Result<Duplicated> 
         }
     }
     let source = dir.join(file_name);
-    let dest_name = unique_file_name(dir, name);
-    let hidden = dir.join(format!(".{dest_name}.copy-{}", random_hex(4)));
+    let first_name = unique_file_name(dir, name);
+    let hidden = dir.join(format!(".{first_name}.copy-{}", random_hex(4)));
     let result = copy_with_new_identity(&source, &hidden, name).and_then(|project_id| {
-        let dest = dir.join(&dest_name);
-        if dest.exists() {
-            return Err(Error::new(
-                ErrorCode::Conflict,
-                format!("`{dest_name}` appeared while copying. Try again."),
-            ));
+        // Another copy can take the chosen name while this one is written, so
+        // publishing never replaces a file: it picks the next free name instead.
+        let mut dest_name = first_name.clone();
+        for _ in 0..8 {
+            match publish(&hidden, &dir.join(&dest_name)) {
+                Ok(()) => return Ok((project_id, dest_name)),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                    dest_name = unique_file_name(dir, name);
+                }
+                Err(err) => return Err(Error::io(err, "the copy")),
+            }
         }
-        std::fs::rename(&hidden, &dest).map_err(|err| Error::io(err, "the copy"))?;
-        Ok(project_id)
+        Err(Error::new(
+            ErrorCode::Conflict,
+            format!("Other files kept taking the name `{dest_name}`. Try again."),
+        ))
     });
     match result {
-        Ok(project_id) => Ok(Duplicated {
+        Ok((project_id, dest_name)) => Ok(Duplicated {
             file_name: dest_name,
             project_id,
             name: name.to_owned(),
@@ -89,6 +96,26 @@ pub fn duplicate(dir: &Path, file_name: &str, name: &str) -> Result<Duplicated> 
         Err(err) => {
             remove_with_sidecars(&hidden);
             Err(err)
+        }
+    }
+}
+
+/// Moves the finished copy to `dest` without ever replacing a file there.
+/// A hard link fails when `dest` exists, so two copies racing for one name
+/// can't overwrite each other. On a filesystem without hard links it falls
+/// back to a check and a rename.
+fn publish(hidden: &Path, dest: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(hidden, dest) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(hidden);
+            Ok(())
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(err),
+        Err(_) => {
+            if dest.exists() {
+                return Err(std::io::ErrorKind::AlreadyExists.into());
+            }
+            std::fs::rename(hidden, dest)
         }
     }
 }
@@ -167,6 +194,22 @@ mod tests {
             unique_file_name(dir.path(), "Atom copy"),
             "atom-copy-2.delight"
         );
+    }
+
+    #[test]
+    fn publishing_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let hidden = dir.path().join(".copy");
+        let dest = dir.path().join("taken.delight");
+        std::fs::write(&hidden, b"new").unwrap();
+        std::fs::write(&dest, b"first").unwrap();
+        let err = publish(&hidden, &dest).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&dest).unwrap(), b"first");
+        let free = dir.path().join("free.delight");
+        publish(&hidden, &free).unwrap();
+        assert_eq!(std::fs::read(&free).unwrap(), b"new");
+        assert!(!hidden.exists());
     }
 
     #[test]

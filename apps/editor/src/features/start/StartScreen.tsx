@@ -195,7 +195,12 @@ export function StartScreen({
                     <Button
                       variant="secondary"
                       size="xs"
-                      onClick={() => setDialog({ kind: "locate", row })}
+                      onClick={() => {
+                        setDialog({ kind: "locate", row });
+                        // Scan the folder again, so a file moved back in
+                        // since the list loaded shows up as a choice.
+                        void refresh();
+                      }}
                     >
                       Locate
                     </Button>
