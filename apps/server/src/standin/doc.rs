@@ -58,6 +58,7 @@ pub struct Doc {
 }
 
 /// A node that changed: where it was before, and what it is now.
+#[derive(Debug)]
 pub struct NodeChange {
     pub id: NodeId,
     pub before: Option<ArtboardId>,
@@ -65,7 +66,7 @@ pub struct NodeChange {
 }
 
 /// Records a committed write changed, in their final state.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Changes {
     pub project: bool,
     pub pages: Vec<(PageId, Option<Page>)>,
@@ -79,6 +80,7 @@ impl Changes {
     }
 }
 
+#[derive(Debug)]
 pub struct Committed {
     pub result: WriteResult,
     pub changes: Changes,

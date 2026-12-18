@@ -5,7 +5,8 @@
 #
 #   bash apps/server/scripts/smoke.sh
 #
-# Set DELIGHT_BIN to test another binary, or DELIGHT_SMOKE_PORT to use another port.
+# It builds the release binary first. Set DELIGHT_BIN to test another binary
+# instead, or DELIGHT_SMOKE_PORT to use another port.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -34,9 +35,14 @@ fail() {
   exit 1
 }
 
-if [ ! -x "$BIN" ]; then
+# Without DELIGHT_BIN, build first so the check never runs a stale binary.
+# Cargo only rebuilds what changed, so this is quick when it is current.
+if [ -z "${DELIGHT_BIN:-}" ]; then
   echo "Building the release binary..."
-  (cd "$ROOT" && cargo build --release -p delight-server)
+  (cd "$ROOT" && cargo build --release --locked -p delight-server)
+fi
+if [ ! -x "$BIN" ]; then
+  fail "no binary at $BIN"
 fi
 
 DIRS=(--projects "$WORK/projects" --data-dir "$WORK/data")

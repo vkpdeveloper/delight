@@ -164,7 +164,7 @@ async fn agent(
     samples: Shared,
     sent: Sent,
 ) {
-    let client = if index % 2 == 0 {
+    let client = if index.is_multiple_of(2) {
         "claude-code"
     } else {
         "codex-mcp-client"
