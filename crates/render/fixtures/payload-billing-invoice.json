@@ -1,0 +1,144 @@
+{
+  "jobId": "rnd_fixture0001",
+  "projectId": "prj_atom00000001",
+  "artboard": {
+    "id": "ab_billing0001",
+    "pageId": "pg_screens0001",
+    "name": "Billing",
+    "order": "a2",
+    "x": 960,
+    "y": 0,
+    "width": 390,
+    "height": 844,
+    "revision": 7,
+    "modes": {
+      "col_color00001": "mode_light0001"
+    },
+    "locked": false,
+    "lastEditedBy": "act_amberfalcon01"
+  },
+  "nodes": [
+    {
+      "id": "n_billingmain1",
+      "artboardId": "ab_billing0001",
+      "order": "a0",
+      "kind": "frame",
+      "name": "Main",
+      "visible": true,
+      "locked": false,
+      "props": {
+        "layout": {
+          "kind": "string",
+          "value": "flex"
+        },
+        "direction": {
+          "kind": "string",
+          "value": "column"
+        },
+        "gap": {
+          "kind": "number",
+          "value": 16,
+          "unit": "px"
+        },
+        "paddingTop": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "paddingRight": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "paddingBottom": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        },
+        "paddingLeft": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "lastEditedRevision": 1
+    },
+    {
+      "id": "n_billingtitle",
+      "artboardId": "ab_billing0001",
+      "parentId": "n_billingmain1",
+      "order": "a0",
+      "kind": "text",
+      "name": "Title",
+      "visible": true,
+      "locked": false,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Billing"
+        },
+        "fontSize": {
+          "kind": "number",
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "lastEditedRevision": 1
+    },
+    {
+      "id": "n_invoicenum01",
+      "artboardId": "ab_billing0001",
+      "parentId": "n_billingmain1",
+      "order": "a1",
+      "kind": "text",
+      "name": "Invoice number",
+      "visible": true,
+      "locked": false,
+      "props": {
+        "content": {
+          "kind": "string",
+          "value": "Invoice INV 2026 0412 8873 5519 0034 7781 2290"
+        },
+        "fontSize": {
+          "kind": "number",
+          "value": 16,
+          "unit": "px"
+        },
+        "textWrap": {
+          "kind": "string",
+          "value": "nowrap"
+        }
+      },
+      "lastEditedBy": "act_amberfalcon01",
+      "lastEditedRevision": 7
+    }
+  ],
+  "library": {
+    "revision": 3,
+    "collections": [
+      {
+        "id": "col_color00001",
+        "name": "Color",
+        "modes": [
+          {
+            "id": "mode_light0001",
+            "name": "Light"
+          },
+          {
+            "id": "mode_dark00001",
+            "name": "Dark"
+          }
+        ],
+        "defaultModeId": "mode_light0001",
+        "order": "a0"
+      }
+    ],
+    "variables": [],
+    "components": [],
+    "assets": []
+  },
+  "width": 390,
+  "modes": {},
+  "checks": ["layout", "overflow", "contrast", "accessibility"],
+  "screenshot": false
+}

@@ -359,8 +359,12 @@ pub fn parse(
             }
             "--cache-mib" => {
                 let value = take_value(&flag, &mut inline, &mut args)?;
-                config.limits.cache_budget_bytes =
-                    parse_number::<usize>(&flag, &value)?.saturating_mul(1024 * 1024);
+                let mib = parse_number::<usize>(&flag, &value)?;
+                // At least one project has to fit its minimum page cache.
+                if mib == 0 {
+                    return Err(format!("{flag} needs at least 1, got 0"));
+                }
+                config.limits.cache_budget_bytes = mib.saturating_mul(1024 * 1024);
             }
             "--name" => name = Some(take_value(&flag, &mut inline, &mut args)?),
             "--project" => projects.push(take_value(&flag, &mut inline, &mut args)?),
@@ -421,6 +425,16 @@ mod tests {
         assert_eq!(config.addr.to_string(), "127.0.0.1:7410");
         assert!(!config.remote);
         assert_eq!(config.mcp_url(), "http://127.0.0.1:7410/mcp");
+    }
+
+    #[test]
+    fn refuses_a_zero_cache_budget() {
+        let err = parse(args(&["--cache-mib", "0"]), &no_env).unwrap_err();
+        assert!(err.contains("--cache-mib"), "{err}");
+        let Command::Serve(config) = parse(args(&["--cache-mib", "1"]), &no_env).unwrap() else {
+            panic!("expected serve");
+        };
+        assert_eq!(config.limits.cache_budget_bytes, 1024 * 1024);
     }
 
     #[test]

@@ -15,8 +15,18 @@ describe("matchRoute", () => {
     });
   });
 
+  it("opens the render page the runtime draws in", () => {
+    expect(matchRoute("/render")).toEqual({ kind: "render" });
+  });
+
   it("opens the stand-in editor everywhere else", () => {
     expect(matchRoute("/")).toEqual({ kind: "stand-in" });
     expect(matchRoute("/p/not-a-project")).toEqual({ kind: "stand-in" });
+  });
+
+  it("opens the start screen at /start, and at / when asked", () => {
+    expect(matchRoute("/start")).toEqual({ kind: "start" });
+    expect(matchRoute("/", "", "start")).toEqual({ kind: "start" });
+    expect(matchRoute("/stand-in", "", "start")).toEqual({ kind: "stand-in" });
   });
 });
