@@ -67,6 +67,9 @@ struct Shared {
     closed: Mutex<BTreeSet<ProjectId>>,
     agents: Mutex<BTreeMap<ProjectId, Vec<Actor>>>,
     checks: std::sync::OnceLock<Arc<dyn Checks>>,
+    /// Held while an agent's name and color are picked and registered, so
+    /// two sessions declaring at once can't take the same name.
+    claims: Mutex<()>,
 }
 
 /// Delight's runtime. Cheap to clone; clones share everything.
@@ -204,6 +207,7 @@ impl Runtime {
             closed: Mutex::new(BTreeSet::new()),
             agents: Mutex::new(BTreeMap::new()),
             checks: std::sync::OnceLock::new(),
+            claims: Mutex::new(()),
         });
         let hub = Hub::with_config(Arc::new(Source(shared.clone())), hub_config, clock);
         Ok(Self { shared, hub })
@@ -825,6 +829,25 @@ impl Backend for Runtime {
             },
         );
         Ok(())
+    }
+
+    fn claim_agent(
+        &self,
+        project: &ProjectId,
+        previous: Option<&Actor>,
+        assign: &dyn Fn(&[Actor]) -> Actor,
+    ) -> BackendResult<Actor> {
+        // Most calls keep the session's actor; those need no claim.
+        let actor = assign(&self.agents(project)?);
+        if previous == Some(&actor) {
+            return Ok(actor);
+        }
+        let _claim = lock(&self.shared.claims);
+        let actor = assign(&self.agents(project)?);
+        if previous != Some(&actor) {
+            self.register_agent(project, &actor)?;
+        }
+        Ok(actor)
     }
 
     fn write(&self, request: &WriteRequest, actor: &Actor) -> BackendResult<WriteResult> {
