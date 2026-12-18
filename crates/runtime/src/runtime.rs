@@ -45,6 +45,11 @@ pub struct RuntimeConfig {
     /// Per-project write queue limits.
     pub queue: QueueLimits,
     pub hub: HubConfig,
+    /// The most projects open at once, or `None` for no limit. When a new
+    /// project would pass it, the least recently used project nobody is
+    /// using closes first; if every open project is in use, opening another
+    /// is refused. The server sets it so the shared cache budget holds.
+    pub max_open: Option<usize>,
 }
 
 impl RuntimeConfig {
@@ -54,6 +59,7 @@ impl RuntimeConfig {
             open: OpenOptions::default(),
             queue: QueueLimits::default(),
             hub: HubConfig::default(),
+            max_open: None,
         }
     }
 }
@@ -245,6 +251,12 @@ impl Runtime {
     /// Unlike the `close` action, an evicted project reopens on its next use.
     /// Returns the projects it closed.
     pub fn evict_idle(&self, idle: Duration, max_open: usize) -> Vec<ProjectId> {
+        self.evict(idle, max_open.max(1))
+    }
+
+    /// [`Self::evict_idle`] that may close every project nobody is using
+    /// (`keep` of 0), for making room before another project opens.
+    fn evict(&self, idle: Duration, keep: usize) -> Vec<ProjectId> {
         // Ask the hub who is present before taking the runtime's locks, so
         // the two never wait on each other.
         let present: BTreeSet<ProjectId> = self
@@ -272,7 +284,7 @@ impl Runtime {
             let mut count = open.len();
             for (last, id) in candidates {
                 let stale = now.saturating_duration_since(last) >= idle;
-                if !stale && count <= max_open.max(1) {
+                if !stale && count <= keep {
                     continue;
                 }
                 if let Some(project) = open.remove(&id) {
@@ -363,7 +375,8 @@ impl Runtime {
     }
 
     fn handle(&self, id: &ProjectId) -> Result<Arc<OpenProject>, ProtocolError> {
-        self.shared.handle(id)
+        self.make_room(|open| !open.contains_key(id));
+        self.shared.handle(id, WhenFull::Refuse)
     }
 
     fn scan(&self) -> Vec<(String, Project)> {
@@ -371,7 +384,25 @@ impl Runtime {
     }
 
     fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
-        self.shared.open_file(file_name)
+        self.make_room(|open| !open.values().any(|p| p.file_name == file_name));
+        self.shared.open_file(file_name, WhenFull::Refuse)
+    }
+
+    /// When a project is about to open and `max_open` projects already are,
+    /// closes the least recently used one nobody is using, so the cap (and
+    /// with it the cache budget) holds without waiting for upkeep.
+    fn make_room(&self, opening: impl FnOnce(&BTreeMap<ProjectId, Arc<OpenProject>>) -> bool) {
+        let Some(max) = self.shared.config.max_open else {
+            return;
+        };
+        let max = max.max(1);
+        let full = {
+            let open = lock(&self.shared.open);
+            opening(&open) && open.len() >= max
+        };
+        if full {
+            self.evict(Duration::MAX, max - 1);
+        }
     }
 
     fn summary_of(&self, project: &OpenProject) -> ProjectSummary {
@@ -417,9 +448,24 @@ impl Runtime {
     }
 }
 
+/// What opening a project does when `max_open` projects already are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WhenFull {
+    /// Refuse: the caller already closed what it could (see
+    /// `Runtime::make_room`), and everything left is in use.
+    Refuse,
+    /// Close the least recently used projects no call is using, then refuse
+    /// if that wasn't enough.
+    CloseUnused,
+}
+
 impl Shared {
     /// An open project, opening its file if no one closed it.
-    fn handle(&self, id: &ProjectId) -> Result<Arc<OpenProject>, ProtocolError> {
+    fn handle(
+        &self,
+        id: &ProjectId,
+        when_full: WhenFull,
+    ) -> Result<Arc<OpenProject>, ProtocolError> {
         {
             let open = lock(&self.open);
             if let Some(project) = open.get(id) {
@@ -436,7 +482,7 @@ impl Shared {
             .find(|(_, project)| project.id == *id)
             .map(|(file, _)| file)
             .ok_or_else(|| not_found("project", id.as_str()))?;
-        self.open_file(&file)
+        self.open_file(&file, when_full)
     }
 
     /// Every `.delight` file in the folder, with its project record.
@@ -475,11 +521,55 @@ impl Shared {
         found
     }
 
-    fn open_file(&self, file_name: &str) -> Result<Arc<OpenProject>, ProtocolError> {
+    fn open_file(
+        &self,
+        file_name: &str,
+        when_full: WhenFull,
+    ) -> Result<Arc<OpenProject>, ProtocolError> {
         valid_file_name(file_name)?;
+        // Declared before the lock so the projects closed to make room drop
+        // (and stop their writers) after it is released.
+        let mut retired = Vec::new();
         let mut open = lock(&self.open);
         if let Some(project) = open.values().find(|p| p.file_name == file_name) {
             return Ok(project.clone());
+        }
+        if let Some(max) = self.config.max_open
+            && when_full == WhenFull::CloseUnused
+            && open.len() >= max.max(1)
+        {
+            let mut used = lock(&self.used);
+            let now = Instant::now();
+            let mut unused: Vec<(Instant, ProjectId)> = open
+                .iter()
+                .filter(|(_, project)| Arc::strong_count(project) == 1 && project.queued() == 0)
+                .map(|(id, _)| (used.get(id).copied().unwrap_or(now), id.clone()))
+                .collect();
+            unused.sort();
+            for (_, id) in unused {
+                if open.len() < max.max(1) {
+                    break;
+                }
+                if let Some(project) = open.remove(&id) {
+                    used.remove(&id);
+                    tracing::info!(project = %id, "closed an unused project to make room");
+                    retired.push(project);
+                }
+            }
+        }
+        if let Some(max) = self.config.max_open
+            && open.len() >= max.max(1)
+        {
+            return Err(ProtocolError::new(
+                ErrorCode::QueueFull,
+                format!(
+                    "{} projects are open and in use, which is as many as this server keeps open at once.",
+                    open.len()
+                ),
+            )
+            .with_next_action(
+                "Close a project nobody is using, or try again once one goes idle.",
+            ));
         }
         let path = self.config.projects_dir.join(file_name);
         if !path.exists() {
@@ -560,7 +650,9 @@ fn snapshot(
         Subscription::Artboard(scope) => &scope.project_id,
         Subscription::Issues(scope) => &scope.project_id,
     };
-    let project = shared.handle(project_id)?;
+    // The hub asks for this while it holds its own locks, so it can't ask
+    // who is present; at the cap it closes a project no call is using.
+    let project = shared.handle(project_id, WhenFull::CloseUnused)?;
     project.read(|doc| {
         let record = delight_engine::DocumentRead::project(doc);
         let generation = record.generation;
@@ -1176,4 +1268,63 @@ fn undo_unavailable() -> ProtocolError {
         "Undo and redo per actor are not available in this runtime yet.",
     )
     .with_next_action("Make the reverse edit with `write`, or restore a checkpoint.")
+}
+
+#[cfg(test)]
+mod cap_tests {
+    use super::*;
+
+    fn runtime(dir: &Path, max_open: usize) -> Runtime {
+        let mut config = RuntimeConfig::new(dir);
+        config.max_open = Some(max_open);
+        Runtime::new(config).unwrap()
+    }
+
+    #[test]
+    fn opening_past_the_cap_closes_an_unused_project_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = runtime(dir.path(), 1);
+        let a = runtime
+            .create_project("Alpha", false, None)
+            .unwrap()
+            .project
+            .id;
+        let b = runtime
+            .create_project("Beta", false, None)
+            .unwrap()
+            .project
+            .id;
+        // Alpha was closed to make room for Beta.
+        assert_eq!(runtime.open_projects(), vec![b.clone()]);
+        // Using Alpha again swaps them back.
+        assert_eq!(runtime.project(&a).unwrap().id, a);
+        assert_eq!(runtime.open_projects(), vec![a]);
+        runtime.shutdown();
+    }
+
+    #[test]
+    fn refuses_to_open_past_the_cap_while_every_project_is_in_use() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = runtime(dir.path(), 1);
+        let a = runtime
+            .create_project("Alpha", false, None)
+            .unwrap()
+            .project
+            .id;
+        let b = runtime
+            .create_project("Beta", false, None)
+            .unwrap()
+            .project
+            .id;
+        assert_eq!(runtime.open_projects(), vec![b.clone()]);
+        // A call holding Beta's handle keeps it open, so Alpha can't open.
+        let held = runtime.handle(&b).unwrap();
+        let refused = runtime.project(&a).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::QueueFull);
+        assert_eq!(runtime.open_projects(), vec![b.clone()]);
+        drop(held);
+        assert_eq!(runtime.project(&a).unwrap().id, a);
+        assert_eq!(runtime.open_projects(), vec![a]);
+        runtime.shutdown();
+    }
 }

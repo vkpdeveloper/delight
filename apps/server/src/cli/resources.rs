@@ -5,7 +5,9 @@
 //!   share of it for `--max-open-projects` projects, between 256 KiB and
 //!   16 MiB. When the budget can't give every allowed project the 256 KiB
 //!   floor, fewer projects stay open at once, so the total always stays inside
-//!   the budget.
+//!   the budget. The runtime holds that cap as projects open: an unused
+//!   project closes first to make room, and while every open project is in
+//!   use, opening another is refused with a message saying so.
 //! - **Idle project eviction.** A project nobody has used for
 //!   `--idle-timeout` seconds is closed, and the least recently used ones go
 //!   first when more than `--max-open-projects` are open. A project with
@@ -48,10 +50,14 @@ pub fn cache_kib_per_project(limits: &Limits) -> u32 {
 }
 
 /// The runtime's settings for `config`: the projects folder, with each open
-/// project's page cache sized from the shared budget.
+/// project's page cache sized from the shared budget, and the open-project
+/// cap that keeps those caches inside it. The runtime enforces the cap as
+/// projects open (closing an unused one first, or refusing while every open
+/// project is in use), so the budget holds between upkeep passes too.
 pub fn runtime_config(config: &Config) -> RuntimeConfig {
     let mut runtime = RuntimeConfig::new(config.projects_dir.clone());
     runtime.open.cache_kib = cache_kib_per_project(&config.limits);
+    runtime.max_open = Some(max_open_projects(&config.limits));
     runtime
 }
 
@@ -212,6 +218,7 @@ mod tests {
         config.limits.max_open_projects = 8;
         let runtime_config = runtime_config(&config);
         assert_eq!(runtime_config.open.cache_kib, 8 * 1024);
+        assert_eq!(runtime_config.max_open, Some(8));
         let runtime = Runtime::new(runtime_config).unwrap();
 
         let a = runtime.open_project(&first).unwrap().project.id;

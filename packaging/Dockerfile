@@ -5,7 +5,10 @@
 #
 #   docker build -f packaging/Dockerfile -t delight:test .
 #   docker run --rm --memory=1g --cpus=1 -p 127.0.0.1:7410:7410 \
-#     -v delight-data:/data delight:test
+#     -e DELIGHT_INSECURE_HTTP=1 -v delight-data:/data delight:test
+#
+# (Loopback-only publishing as above may use plain HTTP; anything reachable
+# from elsewhere sets DELIGHT_PUBLIC_URL=https://… instead.)
 #
 # See packaging/README.md for pairing an agent and for the smoke test.
 
