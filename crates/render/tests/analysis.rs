@@ -10,7 +10,7 @@ use delight_protocol::{
     RuleLevel, Severity,
 };
 use delight_render::color::Rgba;
-use delight_render::report::{AxeNode, AxeViolation, NodeMetrics, TextSample};
+use delight_render::report::{AxeNode, AxeViolation, NodeMetrics};
 use delight_render::{AnalysisInput, PageReport, RENDERER_ACTOR, RenderPayload, analyze};
 
 const PAYLOAD: &str = include_str!("../fixtures/payload-billing-invoice.json");

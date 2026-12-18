@@ -335,7 +335,11 @@ impl Browser {
 
     /// Stops the browser.
     pub async fn close(mut self) {
-        let _ = self.cdp.send(None, "Browser.close", json!({})).await;
+        let _ = tokio::time::timeout(
+            Duration::from_secs(1),
+            self.cdp.send(None, "Browser.close", json!({})),
+        )
+        .await;
         if tokio::time::timeout(Duration::from_secs(2), self.child.wait())
             .await
             .is_err()

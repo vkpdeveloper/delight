@@ -1,7 +1,6 @@
 import type { NodeId } from "@delight/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { type AxeResult, toViolations } from "./axe";
-import { colorReader, over, parseRgb, WHITE } from "./color";
 import {
   describeFamily,
   drawnColors,
@@ -9,6 +8,7 @@ import {
   measure,
   ownText,
 } from "./collect";
+import { colorReader, over, parseRgb, WHITE } from "./color";
 import type { PageAnswer, RenderPayload } from "./types";
 import { RENDER_API, ViewerWorker } from "./worker";
 

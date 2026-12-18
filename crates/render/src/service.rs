@@ -667,12 +667,15 @@ impl RenderService {
                 let Ok(mut guard) = inner.browser.try_lock() else {
                     continue;
                 };
-                if let Some(browser) = guard.take() {
+                let browser = guard.take();
+                // Taken out of service now, even if it is slow to exit.
+                *lock(&inner.browser_running) = false;
+                *lock(&inner.reaper) = false;
+                drop(guard);
+                if let Some(browser) = browser {
                     tracing::debug!("stopping idle headless Chromium");
                     browser.close().await;
                 }
-                *lock(&inner.browser_running) = false;
-                *lock(&inner.reaper) = false;
                 return;
             }
         });

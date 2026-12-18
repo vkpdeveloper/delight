@@ -176,8 +176,11 @@ async fn headless_chromium_finds_the_overflow_and_it_clears_after_wrapping() {
     assert_eq!(wrapped.result, CheckStatus::Passed);
     assert!(service.status().browser_running);
 
-    // The idle browser is shut down.
-    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // The idle browser is shut down, half a second idle plus a check.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while service.status().browser_running && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     assert!(!service.status().browser_running);
 }
 
