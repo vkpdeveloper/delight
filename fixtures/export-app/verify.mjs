@@ -4,10 +4,13 @@ import { readdirSync, readFileSync } from "node:fs";
 
 const assets = new URL("./dist/assets/", import.meta.url);
 const files = readdirSync(assets);
-const css = files
-  .filter((name) => name.endsWith(".css"))
-  .map((name) => readFileSync(new URL(name, assets), "utf8"))
-  .join("\n");
+
+let css = "";
+for (const name of files) {
+  if (name.endsWith(".css")) {
+    css += readFileSync(new URL(name, assets), "utf8");
+  }
+}
 
 const expected = [
   "--primary",
@@ -19,9 +22,14 @@ const expected = [
   "w-fit",
 ];
 const missing = expected.filter((text) => !css.includes(text));
-if (!files.some((name) => name.startsWith("acme-logo-") && name.endsWith(".svg"))) {
+
+function isLogo(name) {
+  return name.startsWith("acme-logo-") && name.endsWith(".svg");
+}
+if (!files.some(isLogo)) {
   missing.push("the logo asset");
 }
+
 if (missing.length > 0) {
   console.error(`The build is missing: ${missing.join(", ")}`);
   process.exit(1);

@@ -3,8 +3,8 @@
 
 use delight_protocol::NodeId;
 
-/// Lines longer than this are broken into one attribute per line.
-const MAX_WIDTH: usize = 100;
+/// The line width Prettier and Biome format to.
+const MAX_WIDTH: usize = 80;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum AttrValue {
@@ -145,52 +145,78 @@ impl Printer {
         }
     }
 
+    /// Prints an element the way Prettier and Biome lay out JSX, so the
+    /// output passes a formatter check: one line when it fits in 80 columns,
+    /// otherwise one attribute per line, and children on their own lines when
+    /// an element holds other elements or has several attributes.
     pub fn element(&mut self, el: &Element, indent: usize) {
         let close = format!("</{}>", el.tag);
-        let inline: Option<Vec<String>> = el.attrs.iter().map(inline_attr).collect();
-        if let Some(attrs) = inline {
-            let open: String = std::iter::once(format!("<{}", el.tag))
+        let column = indent * 2;
+        let attrs: Option<Vec<String>> = el.attrs.iter().map(|a| flat_attr(a, column)).collect();
+        let open = attrs.map(|attrs| {
+            std::iter::once(format!("<{}", el.tag))
                 .chain(attrs.iter().map(|a| format!(" {a}")))
-                .collect();
-            let width = indent * 2 + open.chars().count();
-            if width + 3 <= MAX_WIDTH {
-                if el.children.is_empty() {
-                    self.record(&el.node, indent * 2, &el.tag);
+                .collect::<String>()
+        });
+        // A lone string attribute never breaks onto its own line.
+        let lone_string = matches!(
+            el.attrs.as_slice(),
+            [Attr {
+                value: AttrValue::Str(_),
+                ..
+            }]
+        );
+
+        if let Some(open) = &open {
+            let width = column + open.chars().count();
+            if el.children.is_empty() {
+                if width + 3 <= MAX_WIDTH || lone_string {
+                    self.record(&el.node, column, &el.tag);
+                    self.record_inline_slots(el, column);
                     self.line(indent, &format!("{open} />"));
                     return;
                 }
-                if let [Child::Text { text: value, node }] = el.children.as_slice() {
+            } else if width < MAX_WIDTH || lone_string {
+                if let [Child::Text { text: value, node }] = el.children.as_slice()
+                    && el.attrs.len() <= 1
+                {
                     let body = text(value);
                     if width + 1 + body.chars().count() + close.len() <= MAX_WIDTH {
-                        self.record(&el.node, indent * 2, &el.tag);
+                        self.record(&el.node, column, &el.tag);
+                        self.record_inline_slots(el, column);
                         self.record(node, width + 1, "#text");
                         self.line(indent, &format!("{open}>{body}{close}"));
                         return;
                     }
                 }
-                self.record(&el.node, indent * 2, &el.tag);
+                self.record(&el.node, column, &el.tag);
+                self.record_inline_slots(el, column);
                 self.line(indent, &format!("{open}>"));
-                for child in &el.children {
-                    self.child(child, indent + 1);
-                }
+                self.children(&el.children, indent + 1);
                 self.line(indent, &close);
                 return;
             }
         }
-        self.record(&el.node, indent * 2, &el.tag);
+
+        self.record(&el.node, column, &el.tag);
         self.line(indent, &format!("<{}", el.tag));
         for attr in &el.attrs {
-            match (&attr.value, inline_attr(attr)) {
-                (_, Some(text)) => self.line(indent + 1, &text),
+            let attr_column = (indent + 1) * 2;
+            match (&attr.value, flat_attr(attr, attr_column)) {
+                (_, Some(text)) => {
+                    if let Some(only) = slot_element(attr) {
+                        let at = attr_column + attr.name.chars().count() + 2;
+                        self.record(&only.node, at, &only.tag);
+                    }
+                    self.line(indent + 1, &text);
+                }
                 (AttrValue::Jsx(children), None) => {
                     self.line(indent + 1, &format!("{}={{", attr.name));
                     if let [Child::Element(only)] = children.as_slice() {
                         self.element(only, indent + 2);
                     } else {
                         self.line(indent + 2, "<>");
-                        for child in children {
-                            self.child(child, indent + 3);
-                        }
+                        self.children(children, indent + 3);
                         self.line(indent + 2, "</>");
                     }
                     self.line(indent + 1, "}");
@@ -202,12 +228,94 @@ impl Printer {
             self.line(indent, "/>");
         } else {
             self.line(indent, ">");
-            for child in &el.children {
-                self.child(child, indent + 1);
-            }
+            self.children(&el.children, indent + 1);
             self.line(indent, &close);
         }
     }
+
+    /// Records the elements of slots printed inline on an opening tag that
+    /// starts at `column`.
+    fn record_inline_slots(&mut self, el: &Element, column: usize) {
+        let mut at = column + 1 + el.tag.chars().count();
+        for attr in &el.attrs {
+            at += 1;
+            let Some(text) = flat_attr(attr, column) else {
+                continue;
+            };
+            if let Some(only) = slot_element(attr) {
+                self.record(&only.node, at + attr.name.chars().count() + 2, &only.tag);
+            }
+            at += text.chars().count();
+        }
+    }
+
+    fn children(&mut self, children: &[Child], indent: usize) {
+        for child in children {
+            match child {
+                Child::Text { text: value, node } if text(value) == *value => {
+                    self.fill(value, node, indent);
+                }
+                _ => self.child(child, indent),
+            }
+        }
+    }
+
+    /// Plain text on as few lines as fit, broken between words.
+    fn fill(&mut self, value: &str, node: &Option<NodeId>, indent: usize) {
+        self.record(node, indent * 2, "#text");
+        let room = MAX_WIDTH.saturating_sub(indent * 2);
+        let mut line = String::new();
+        for word in value.split(' ') {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > room {
+                self.line(indent, &line);
+                line.clear();
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        self.line(indent, &line);
+    }
+}
+
+/// The one element a slot attribute holds, if that's what it holds.
+fn slot_element(attr: &Attr) -> Option<&Element> {
+    match &attr.value {
+        AttrValue::Jsx(children) => match children.as_slice() {
+            [Child::Element(only)] => Some(only),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// An attribute on one line, or `None` when it holds JSX that doesn't fit.
+fn flat_attr(attr: &Attr, column: usize) -> Option<String> {
+    if let AttrValue::Jsx(children) = &attr.value {
+        let [Child::Element(only)] = children.as_slice() else {
+            return None;
+        };
+        let inner = flat_element(only)?;
+        let text = format!("{}={{{inner}}}", attr.name);
+        return (column + text.chars().count() <= MAX_WIDTH).then_some(text);
+    }
+    inline_attr(attr)
+}
+
+/// An element with no children of its own on one line, if it can be.
+fn flat_element(el: &Element) -> Option<String> {
+    if !el.children.is_empty() {
+        return None;
+    }
+    let attrs: Option<Vec<String>> = el.attrs.iter().map(inline_attr).collect();
+    let attrs = attrs?;
+    Some(
+        std::iter::once(format!("<{}", el.tag))
+            .chain(attrs.iter().map(|a| format!(" {a}")))
+            .chain(std::iter::once(" />".to_owned()))
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -266,7 +374,7 @@ mod tests {
         let (out, locations) = printer.finish();
         assert_eq!(
             out,
-            "<Card className=\"w-full\">\n  <CardTitle>Plan</CardTitle>\n  <Button\n    icon={\n      <span />\n    }\n  />\n</Card>\n"
+            "<Card className=\"w-full\">\n  <CardTitle>Plan</CardTitle>\n  <Button icon={<span />} />\n</Card>\n"
         );
         let at = |n: &str| {
             let l = locations.iter().find(|l| l.node.as_str() == n).unwrap();
@@ -276,6 +384,73 @@ mod tests {
         assert_eq!(at("n_titl0001"), (2, 3));
         assert_eq!(at("n_text0001"), (2, 14));
         assert_eq!(at("n_btn00001"), (3, 3));
-        assert_eq!(at("n_icon0001"), (5, 7));
+        assert_eq!(at("n_icon0001"), (3, 17));
+    }
+
+    fn el(tag: &str, attrs: Vec<Attr>, children: Vec<Child>) -> Element {
+        Element {
+            node: None,
+            tag: tag.to_owned(),
+            attrs,
+            children,
+        }
+    }
+
+    fn print(el: &Element) -> String {
+        let mut printer = Printer::new();
+        printer.element(el, 0);
+        printer.finish().0
+    }
+
+    fn words(text: &str) -> Vec<Child> {
+        vec![Child::Text {
+            text: text.to_owned(),
+            node: None,
+        }]
+    }
+
+    #[test]
+    fn lays_out_like_the_formatter() {
+        // Several attributes put the text on its own line.
+        assert_eq!(
+            print(&el(
+                "Button",
+                vec![Attr::str("variant", "outline"), Attr::str("size", "lg")],
+                words("Save")
+            )),
+            "<Button variant=\"outline\" size=\"lg\">\n  Save\n</Button>\n"
+        );
+        // A lone string attribute stays on the tag, however long.
+        let long = "flex ".repeat(20);
+        let long = long.trim_end();
+        assert_eq!(
+            print(&el("div", vec![Attr::str("className", long)], vec![])),
+            format!("<div className=\"{long}\" />\n")
+        );
+        // Attributes that don't fit go one per line.
+        let out = print(&el(
+            "Input",
+            vec![
+                Attr::str("id", "card-number-field"),
+                Attr::str("placeholder", "1234 5678 9012 3456"),
+                Attr::str("aria-label", "Card number"),
+            ],
+            vec![],
+        ));
+        assert_eq!(
+            out,
+            "<Input\n  id=\"card-number-field\"\n  placeholder=\"1234 5678 9012 3456\"\n  aria-label=\"Card number\"\n/>\n"
+        );
+        // Long text fills lines between words.
+        let sentence = "word ".repeat(30);
+        let out = print(&el("p", vec![], words(sentence.trim_end())));
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines[0], "<p>");
+        assert!(
+            lines[1..lines.len() - 1]
+                .iter()
+                .all(|l| l.len() <= 80 && l.starts_with("  word"))
+        );
+        assert_eq!(lines[lines.len() - 1], "</p>");
     }
 }
