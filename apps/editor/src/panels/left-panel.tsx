@@ -20,7 +20,7 @@ export function LeftPanel({ place }: { place: SlotPlace }) {
       onValueChange={(value: LeftTab) => actions.setLeftTab(value)}
       className="min-h-0 flex-1"
     >
-      <SegmentedList aria-label="Left panel" className="mx-2 mb-1">
+      <SegmentedList aria-label="Left panel" className="mx-2 mb-2">
         <SegmentedTab value="layers">Layers</SegmentedTab>
         <SegmentedTab value="library">Library</SegmentedTab>
         <SegmentedTab value="assets">Assets</SegmentedTab>

@@ -1,17 +1,19 @@
 import { X } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
+import { cn } from "@/lib/utils";
 import { LeftPanel } from "@/panels/left-panel";
 import { useEditor, useEditorState } from "@/shell/context";
 import { LEFT_WIDTH } from "@/shell/editor-store";
 import { Island } from "@/shell/island";
 import type { ShellLayout } from "@/shell/layout";
-import { MainMenu, PageMenu } from "@/shell/main-menu";
+import { MainMenu } from "@/shell/main-menu";
 import { ResizeHandle } from "@/shell/resize-handle";
 import { SaveState } from "@/shell/save-state";
 
 /**
- * The left island: the Delight menu, project and page, save state, then
- * Layers, Library and Assets, with the component and token counts below.
+ * The left island: the Delight menu, the project name and save state on
+ * one line, then Layers, Library and Assets. The pages list below the tabs
+ * is where the current page is shown and changed.
  */
 export function LeftIsland({
   layout,
@@ -36,14 +38,16 @@ export function LeftIsland({
       open={open}
       width={width}
     >
-      <header className="flex h-11 shrink-0 items-center gap-1.5 pr-2 pl-1.5">
+      <header
+        className={cn(
+          "flex h-11 shrink-0 items-center gap-1.5 pl-2",
+          layout === "pane" ? "pr-2" : "pr-3",
+        )}
+      >
         <MainMenu />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Title className="truncate font-medium text-sm leading-4">
-            {data.project.name}
-          </Title>
-          <PageMenu />
-        </div>
+        <Title className="min-w-0 flex-1 truncate font-medium text-sm">
+          {data.project.name}
+        </Title>
         <SaveState />
         {layout === "pane" ? (
           <IconButton
@@ -54,10 +58,6 @@ export function LeftIsland({
         ) : null}
       </header>
       <LeftPanel place="island" />
-      <footer className="flex h-8 shrink-0 items-center gap-3 border-t px-3 text-2xs text-muted-foreground tabular-nums">
-        <span>{data.project.componentCount} components</span>
-        <span>{data.project.tokenCount} tokens</span>
-      </footer>
       {layout === "full" ? (
         <ResizeHandle
           label="Resize layers panel"

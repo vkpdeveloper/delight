@@ -267,7 +267,6 @@ test.describe("normal window", () => {
 
     for (const trigger of [
       page.getByRole("button", { name: "Delight menu" }),
-      page.getByRole("button", { name: "Page: Screens" }),
       page.getByRole("button", { name: /^Zoom, / }).first(),
     ]) {
       const label = (await trigger.getAttribute("aria-label")) ?? "menu";

@@ -3,6 +3,7 @@
 // mounts only the rows in view, so a 100,000-node page stays quick.
 
 import type { Op } from "@delight/protocol";
+import { Search } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import {
   type KeyboardEvent,
@@ -18,6 +19,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { IconButton } from "@/components/ui/icon-button";
+import { PanelSearch, PanelSectionHeader } from "@/components/ui/panel-section";
 import { LayerMenu, type LayerMenuItem } from "./LayerMenu";
 import { LayerRow, type RowHandlers, type Tint } from "./LayerRow";
 import { AGENT_TINT_MS } from "./motion";
@@ -117,6 +120,11 @@ export function LayersPanel({
   );
   const [revealIds, setRevealIds] = useState<ReadonlySet<string>>(NO_IDS);
   const [query, setQuery] = useState("");
+  // The search field opens in place of the section title, from the glass
+  // or Find a layer (⌘F), and folds back once it's empty and left.
+  const [searching, setSearching] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
   const deferredQuery = useDeferredValue(query);
   const filter = useMemo(
     () =>
@@ -746,6 +754,25 @@ export function LayersPanel({
     [],
   );
 
+  const findShortcut = mac ? "⌘F" : "Ctrl+F";
+
+  // Opening the search puts the cursor in it.
+  useEffect(() => {
+    if (searching) {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    }
+  }, [searching]);
+
+  /** Clears and folds the search, handing focus back to its glass. */
+  const closeSearch = (refocus: boolean) => {
+    setQuery("");
+    setSearching(false);
+    if (refocus) {
+      window.requestAnimationFrame(() => searchButtonRef.current?.focus());
+    }
+  };
+
   const closeMenu = useCallback(() => {
     setMenu(undefined);
     setTakeFocus(true);
@@ -868,28 +895,57 @@ export function LayersPanel({
 
   return (
     <section aria-label="Layers" className="flex h-full min-h-0 flex-col">
-      <div className="px-2 pb-2">
-        <input
-          type="search"
-          aria-label="Find layers"
-          placeholder="Find layers"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" && rows.length > 0) {
-              event.preventDefault();
-              focusRow(rows[0].id, true);
-            } else if (event.key === "Escape" && query !== "") {
-              event.preventDefault();
-              setQuery("");
-            }
-          }}
-          className="h-7 w-full rounded-md bg-input px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      {searching ? (
+        <div className="flex h-8 shrink-0 items-center px-2">
+          <PanelSearch
+            data-layer-search=""
+            inputRef={searchRef}
+            label="Find layers"
+            value={query}
+            onValueChange={setQuery}
+            onClose={() => closeSearch(true)}
+            onBlur={() => {
+              // An empty search folds once focus moves elsewhere in the
+              // editor, but stays open while the window is in the background.
+              if (query === "" && document.hasFocus()) {
+                setSearching(false);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" && rows.length > 0) {
+                event.preventDefault();
+                focusRow(rows[0].id, true);
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                if (query === "") {
+                  closeSearch(true);
+                } else {
+                  setQuery("");
+                }
+              }
+            }}
+            className="flex-1"
+          />
+        </div>
+      ) : (
+        <PanelSectionHeader
+          title="Layers"
+          actions={
+            <IconButton
+              ref={searchButtonRef}
+              data-layer-search=""
+              label="Find layers"
+              shortcut={findShortcut}
+              icon={Search}
+              className="size-6"
+              onClick={() => setSearching(true)}
+            />
+          }
         />
-      </div>
+      )}
       <div
         ref={scrollRef}
-        className="relative min-h-0 flex-1 overflow-y-auto px-1"
+        className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2"
         onScroll={(event) => {
           const top = event.currentTarget.scrollTop;
           scrollTopRef.current = top;
@@ -897,7 +953,7 @@ export function LayersPanel({
         }}
       >
         {rows.length === 0 ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground">
+          <p className="py-1.5 pr-3 pl-5 text-sm text-muted-foreground">
             {filter === undefined ? "No layers yet" : "No layers match"}
           </p>
         ) : null}

@@ -44,7 +44,8 @@ Delight should feel calm, clear and quick: a tool that gets out of the way so th
 
 There is no full-width top bar. The canvas fills the window, and three islands float over it:
 
-- **Left island (layers)**: its header holds the Delight mark, the project name and the current page as a small dropdown, with the save state beside it as a quiet word (“Saved”, “Saving…”, or a red “Not saved, retry”). Under it, a segmented control switches Layers, Library and Assets. Then the page list (collapsible) and the layer tree. The footer shows the component and token counts.
+- **Left island (layers)**: its header holds the Delight mark and the project name, with the save state beside it as a quiet word (“Saved”, “Saving…”, or a red “Not saved, retry”). Under it, a segmented control switches Layers, Library and Assets. Then the Pages section and the Layers section, split by a hairline. Pages is collapsible, marks the open page with a check in the gutter and medium weight (never a fill, so it can't be mistaken for a selected layer), and names the open page beside its title while folded. Layers has a Find button in its header that opens the search field in place (⌘F does the same). There is no footer. (Changed in the sidebar redesign: the header's page dropdown repeated the page list, and the component and token counts were developer detail, so both went. The page dropdown stays in the narrow pane layout, which has no page list.)
+- **Left island grid**: everything lines up on three edges. Boxes (row highlights, fields, buttons) sit 8px in from the island edge. A 16px gutter from 12 to 28px holds chevrons, the current page's check and the search glass. Section titles, page names, typed search text and layer icons start at 28px, and layer names start 6px after their 16px icon. The layer tree indents 16px per level, so a child's chevron sits under its parent's icon. Row controls on the right are 24px boxes that end 8px from the edge. Section headers are 32px; page and layer rows are 30px.
 - **Right island (inspector)**: its header holds presence (people as circles, agents as rounded squares), version history, Preview and Share. Then the tabs Design, Activity and Issues. Design holds collapsible sections that follow the selection: Layout, Auto layout, Appearance, Fill, Stroke, Text, Effects, Export. Activity lists what each agent is doing. Issues lists findings.
 - **Tool dock**: a pill centered at the bottom of the canvas with the tools (select, pan, then a divider, artboard, frame, text, rectangle, ellipse, line), and the zoom percentage at its right end. The active tool sits on an iris-tinted rounded square.
 - **Canvas**: warm light stone. Artboards are white with a hairline ring, never a shadow. Artboard names sit just above the top-left corner in 12px muted text, and turn iris when the artboard is selected.
@@ -101,7 +102,8 @@ The mark in `apps/editor/public/favicon.svg` is a tilted selection frame with fo
 | ------------------------ | -------------------------------- |
 | Canvas                   | #161615                          |
 | Island                   | #1F1F1D                          |
-| Raised (popovers, menus) | #262624                          |
+| Popovers, menus          | #262624                          |
+| Pressed segment, toggle  | #3A3934, a step above its track  |
 | Field                    | #2A2A27                          |
 | Hover                    | #2C2C29                          |
 | Segment track            | #2A2A27                          |
@@ -167,7 +169,8 @@ A 4px base grid (1 = 4, 2 = 8, 3 = 12, 4 = 16, 5 = 20, 6 = 24, 8 = 32). Inside i
 | Control                                    | Height |
 | ------------------------------------------ | ------ |
 | Inspector field, select, segmented control | 28px   |
-| Layer row, menu item                       | 30px   |
+| Layer row, page row, menu item             | 30px   |
+| Panel section header (Pages, Layers)       | 32px   |
 | Button (editor default)                    | 28px   |
 | Dock button                                | 32px   |
 | Island header                              | 44px   |

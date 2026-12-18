@@ -74,12 +74,25 @@ describe("EditorShell", () => {
   it("ignores single-key shortcuts while typing", async () => {
     const user = userEvent.setup();
     renderShell();
-    await user.click(screen.getByPlaceholderText("Find a layer"));
+    await user.click(screen.getByRole("button", { name: /^Find layers/ }));
+    await user.click(screen.getByRole("searchbox", { name: "Find layers" }));
     await user.keyboard("h");
     expect(screen.getByRole("button", { name: "Select" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+  });
+
+  it("opens and focuses the folded layer search with Mod+F", async () => {
+    renderShell();
+    expect(
+      screen.queryByRole("searchbox", { name: "Find layers" }),
+    ).not.toBeInTheDocument();
+    press("KeyF", { ctrlKey: true });
+    const search = await screen.findByRole("searchbox", {
+      name: "Find layers",
+    });
+    await waitFor(() => expect(search).toHaveFocus());
   });
 
   it("opens the command menu with the keyboard", async () => {
@@ -278,7 +291,7 @@ describe("EditorShell slots", () => {
     ).not.toBeInTheDocument();
 
     expect(screen.getByText("Fixture layers in island")).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Find a layer")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Find layers/ })).toBeNull();
 
     expect(screen.getByText("Fixture presence")).toBeInTheDocument();
     expect(
