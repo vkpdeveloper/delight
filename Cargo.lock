@@ -174,6 +174,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-engine"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde_json",
+]
+
+[[package]]
 name = "delight-export"
 version = "0.1.0"
 dependencies = [
