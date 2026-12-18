@@ -22,7 +22,10 @@ Usage:
 Options:
   --projects DIR          Folder holding .delight files (DELIGHT_PROJECTS, default ~/Delight)
   --addr HOST:PORT        Address to listen on (DELIGHT_ADDR, default 127.0.0.1:7410)
-  --remote                Allow access from other machines (DELIGHT_REMOTE=1). Put it behind HTTPS.
+  --remote                Allow access from other machines (DELIGHT_REMOTE=1). Needs HTTPS in
+                          front and an https:// --public-url, or --insecure-http.
+  --insecure-http         Allow remote access over plain HTTP, on a network you trust
+                          (DELIGHT_INSECURE_HTTP=1)
   --public-url URL        The address people and agents use, such as https://delight.example.com
                           (DELIGHT_PUBLIC_URL)
   --allowed-host HOST     Accept another host name, repeatable (DELIGHT_ALLOWED_HOSTS, comma separated)
@@ -96,6 +99,8 @@ pub struct Config {
     pub allowed_hosts: Vec<String>,
     pub allowed_origins: Vec<String>,
     pub require_signin: bool,
+    /// Remote access over plain HTTP was allowed on purpose.
+    pub insecure_http: bool,
     pub person_name: String,
     pub limits: Limits,
 }
@@ -128,6 +133,7 @@ impl Config {
             allowed_hosts: Vec::new(),
             allowed_origins: Vec::new(),
             require_signin: false,
+            insecure_http: false,
             person_name: "You".into(),
             limits: Limits::default(),
         }
@@ -163,25 +169,18 @@ impl Config {
     }
 
     pub fn secure_cookies(&self) -> bool {
-        self.public_url
-            .as_deref()
-            .is_some_and(|url| url.starts_with("https://"))
+        delight_auth::remote::secure_cookies(self.public_url.as_deref())
     }
 
+    /// Loopback unless `--remote`, and remote access only behind HTTPS
+    /// unless `--insecure-http`.
     pub fn validate(&self) -> Result<(), String> {
-        if !self.remote && !self.addr.ip().is_loopback() {
-            return Err(format!(
-                "Listening on {} would let other machines reach Delight. Pass --remote to allow \
-                 remote access, and put Delight behind HTTPS.",
-                self.addr.ip()
-            ));
-        }
-        if let Some(url) = &self.public_url
-            && !(url.starts_with("http://") || url.starts_with("https://"))
-        {
-            return Err("--public-url must start with http:// or https://".into());
-        }
-        Ok(())
+        delight_auth::remote::check_listen(delight_auth::remote::Listen {
+            ip: self.addr.ip(),
+            remote: self.remote,
+            public_url: self.public_url.as_deref(),
+            insecure_http: self.insecure_http,
+        })
     }
 }
 
@@ -292,6 +291,7 @@ pub fn parse(
             .map(|v| list(&v))
             .unwrap_or_default(),
         require_signin: env("DELIGHT_REQUIRE_SIGNIN").is_some_and(|v| truthy(&v)),
+        insecure_http: env("DELIGHT_INSECURE_HTTP").is_some_and(|v| truthy(&v)),
         person_name: env("USER")
             .or_else(|| env("USERNAME"))
             .filter(|v| !v.is_empty())
@@ -319,6 +319,7 @@ pub fn parse(
             "-V" | "--version" => version = true,
             "--remote" => config.remote = true,
             "--require-signin" => config.require_signin = true,
+            "--insecure-http" => config.insecure_http = true,
             "--json" => json = true,
             "--dev" => {
                 for origin in ["http://localhost:5173", "http://127.0.0.1:5173"] {
@@ -415,13 +416,30 @@ mod tests {
     fn refuses_public_address_without_remote() {
         let err = parse(args(&["--addr", "0.0.0.0:7410"]), &no_env).unwrap_err();
         assert!(err.contains("--remote"), "{err}");
-        let Command::Serve(config) =
-            parse(args(&["--addr=0.0.0.0:7410", "--remote"]), &no_env).unwrap()
-        else {
+        let err = parse(args(&["--addr=0.0.0.0:7410", "--remote"]), &no_env).unwrap_err();
+        assert!(err.contains("HTTPS"), "{err}");
+        let Command::Serve(config) = parse(
+            args(&["--addr=0.0.0.0:7410", "--remote", "--insecure-http"]),
+            &no_env,
+        )
+        .unwrap() else {
             panic!("expected serve");
         };
-        assert!(config.remote);
+        assert!(config.remote && config.insecure_http);
         assert_eq!(config.base_url(), "http://127.0.0.1:7410");
+        let Command::Serve(config) = parse(
+            args(&[
+                "--addr=0.0.0.0:7410",
+                "--remote",
+                "--public-url",
+                "https://delight.example.com",
+            ]),
+            &no_env,
+        )
+        .unwrap() else {
+            panic!("expected serve");
+        };
+        assert!(config.secure_cookies());
     }
 
     #[test]

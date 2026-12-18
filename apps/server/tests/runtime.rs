@@ -868,7 +868,7 @@ async fn remote_access_needs_a_signin_link() {
     let signed = redeem(form.clone()).await;
     assert_eq!(signed.status, 303, "{}", signed.text());
     let cookie = signed.header("set-cookie").unwrap().to_string();
-    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"));
+    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax"));
     let pair = cookie.split(';').next().unwrap().to_string();
     let allowed = request(
         server.addr,

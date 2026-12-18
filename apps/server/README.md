@@ -18,7 +18,13 @@ The banner shows two addresses, and so does `GET /api/runtime`:
 
 By default Delight listens on loopback only. Listening on another interface
 needs `--remote`, and then people sign in with a one-time link from
-`delight signin-link`. Put remote access behind HTTPS and pass `--public-url`.
+`delight signin-link`. Remote access needs HTTPS: put Delight behind an HTTPS
+proxy and pass `--public-url https://...`. Only for a private network you
+trust, `--insecure-http` allows plain HTTP instead.
+
+A design link (`/p/prj_...`) never grants access by itself. Opened without a
+sign-in, it shows a sign-in page and comes back to the same design after the
+person signs in.
 
 ## Pairing an agent
 
@@ -43,6 +49,7 @@ once. The connect examples the server shows read the token from
 | `--addr HOST:PORT`        | `DELIGHT_ADDR`             | `127.0.0.1:7410`     |
 | `--remote`                | `DELIGHT_REMOTE=1`         | off                  |
 | `--public-url URL`        | `DELIGHT_PUBLIC_URL`       | none                 |
+| `--insecure-http`         | `DELIGHT_INSECURE_HTTP=1`  | off                  |
 | `--allowed-host HOST`     | `DELIGHT_ALLOWED_HOSTS`    | loopback names       |
 | `--allowed-origin ORIGIN` | `DELIGHT_ALLOWED_ORIGINS`  | same origin          |
 | `--data-dir DIR`          | `DELIGHT_DATA_DIR`         | platform data folder |

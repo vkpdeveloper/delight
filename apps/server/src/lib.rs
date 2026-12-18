@@ -107,7 +107,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/auth/redeem", post(access::redeem))
         .route("/auth/signout", post(access::signout))
         .merge(signed_in)
-        .fallback(editor::serve)
+        .fallback(access::editor)
         .layer(DefaultBodyLimit::max(state.config.limits.max_request_bytes))
         .layer(middleware::from_fn_with_state(state.clone(), access::guard))
         .with_state(state)
