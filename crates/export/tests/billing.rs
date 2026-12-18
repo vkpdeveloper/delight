@@ -77,22 +77,31 @@ fn react_export_writes_the_screen_its_components_theme_and_assets() {
         ]
     );
     assert_eq!(export.report.entry, "src/delight/Billing.tsx");
+    let logo_svg = contents(&export.output, &logo_path);
+    assert!(
+        logo_svg.contains("fill=\"none\">\n  <title>Acme</title>\n  <rect"),
+        "{logo_svg}"
+    );
 
     let tsx = contents(&export.output, "src/delight/Billing.tsx");
     assert!(tsx.contains("export function Billing() {"), "{tsx}");
     assert!(tsx.contains("export default Billing;"), "{tsx}");
     assert!(tsx.contains(
-        "import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from \"@/components/ui/card\";"
+        "import {\n  Card,\n  CardContent,\n  CardDescription,\n  CardFooter,\n  CardHeader,\n  CardTitle,\n} from \"@/components/ui/card\";"
     ));
     assert!(tsx.contains("import { Button } from \"@/components/ui/button\";"));
     assert!(tsx.contains("<main"), "{tsx}");
     assert!(tsx.contains("<h1"), "{tsx}");
+    // Attributes may sit one per line, as a formatter would put them.
+    let flat = tsx.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        tsx.contains("<Button size=\"lg\" label=\"Upgrade plan\" className=\"w-full md:w-fit\" />"),
+        flat.contains(
+            "<Button size=\"lg\" label=\"Upgrade plan\" className=\"w-full md:w-fit\" />"
+        ),
         "{tsx}"
     );
     assert!(
-        tsx.contains("<Button variant=\"outline\" label=\"Save card\" />"),
+        flat.contains("<Button variant=\"outline\" label=\"Save card\" />"),
         "{tsx}"
     );
     assert!(
@@ -301,7 +310,7 @@ fn theme_carries_every_mode_and_maps_colors_for_tailwind() {
     );
     assert!(css.contains(":root {\n"), "{css}");
     assert!(css.contains("  --primary: var(--indigo-600);\n"), "{css}");
-    assert!(css.contains(".dark, [data-color=\"dark\"] {\n"), "{css}");
+    assert!(css.contains(".dark,\n[data-color=\"dark\"] {\n"), "{css}");
     assert!(css.contains("  --primary: var(--indigo-400);\n"), "{css}");
     assert!(css.contains("  --space-6: 24px;\n"), "{css}");
     assert!(css.contains("@theme inline {\n"), "{css}");
@@ -327,8 +336,9 @@ fn chosen_modes_select_on_the_root() {
     )])];
     let export = export_snapshot(&snapshot, &input, &ExportOptions::default()).unwrap();
     let tsx = contents(&export.output, &export.report.entry);
+    let flat = tsx.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        tsx.contains("<div data-color=\"dark\" className=\"dark min-h-full w-full bg-background text-foreground\">"),
+        flat.contains("<div data-color=\"dark\" className=\"dark min-h-full w-full bg-background text-foreground\""),
         "{tsx}"
     );
     assert_eq!(

@@ -111,6 +111,20 @@ fn exports_name(source: &str, name: &str) -> bool {
         && (word(&format!("function {name}")) || word(&format!("const {name}"))))
         || word(&format!("export {{ {name}"))
         || word(&format!(", {name}"))
+        || export_lists(source).any(|n| n == name)
+}
+
+/// Names in `export { ... }` lists, which a formatter may break one name per
+/// line. `A as B` exports `B`.
+fn export_lists(source: &str) -> impl Iterator<Item = &str> {
+    source
+        .match_indices("export {")
+        .filter_map(move |(i, s)| {
+            let rest = &source[i + s.len()..];
+            rest.find('}').map(|end| &rest[..end])
+        })
+        .flat_map(|list| list.split(','))
+        .filter_map(|item| item.split_whitespace().last())
 }
 
 /// Plans component files and imports for the components the exported
@@ -307,5 +321,11 @@ mod tests {
         assert!(exports_name("export function Card() {}", "Card"));
         assert!(!exports_name("export function CardHeader() {}", "Card"));
         assert!(exports_name("function A() {}\nexport { Card, A };", "A"));
+        assert!(exports_name(
+            "export {\n  Card,\n  CardTitle,\n};",
+            "CardTitle"
+        ));
+        assert!(exports_name("export { X as Shown };", "Shown"));
+        assert!(!exports_name("export {\n  Card,\n};", "Car"));
     }
 }
