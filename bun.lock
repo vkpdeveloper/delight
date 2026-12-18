@@ -86,6 +86,18 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/tailwind": {
+      "name": "@delight/tailwind",
+      "version": "0.0.0",
+      "dependencies": {
+        "@delight/protocol": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "26.6.12",
+        "typescript": "7.1.2",
+        "vitest": "5.1.2",
+      },
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -137,6 +149,8 @@
     "@delight/server": ["@delight/server@workspace:apps/server"],
 
     "@delight/sync-client": ["@delight/sync-client@workspace:packages/sync-client"],
+
+    "@delight/tailwind": ["@delight/tailwind@workspace:packages/tailwind"],
 
     "@eslint-community/eslint-utils": ["@eslint-community/eslint-utils@4.10.1", "", { "dependencies": { "eslint-visitor-keys": "^3.4.3" }, "peerDependencies": { "eslint": "^6.0.0 || ^7.0.0 || >=8.0.0" } }, "sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg=="],
 
