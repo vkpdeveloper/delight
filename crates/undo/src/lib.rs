@@ -33,6 +33,6 @@ pub use capture::{
 };
 pub use inverse::{Blocked, Plan, explain, plan, snapshot_for};
 pub use record::{Entity, Fields, Record, describe_field};
-pub use service::{Clock, Config, StepInfo, SystemClock, Targets, UndoService};
+pub use service::{Clock, Config, StepInfo, SystemClock, TOO_BIG_REFUSAL, Targets, UndoService};
 pub use snapshot::{Scope, Snapshot, Source};
 pub use step::{FieldChange, Step, StepKind, Touch, diff};

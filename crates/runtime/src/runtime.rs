@@ -1064,6 +1064,29 @@ impl Backend for Runtime {
             .map(|node| node.artboard_id))
     }
 
+    fn node(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Option<Node>> {
+        self.store_read(project, |store| store.node(node))
+    }
+
+    fn node_subtree(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Vec<Node>> {
+        self.store_read(project, |store| {
+            let Some(root) = store.node(node)? else {
+                return Ok(Vec::new());
+            };
+            let subtree = store.subtree(
+                &root.artboard_id,
+                Some(node),
+                delight_store::MAX_SUBTREE_DEPTH,
+            )?;
+            if !subtree.truncated {
+                return Ok(subtree.nodes.into_iter().map(|read| read.node).collect());
+            }
+            // Deeper than one subtree read goes: walk the whole artboard.
+            let nodes = store.artboard_nodes(&root.artboard_id)?;
+            Ok(subtree_of(nodes, node))
+        })
+    }
+
     fn instance_counts(&self, project: &ProjectId) -> BackendResult<BTreeMap<ComponentId, u64>> {
         self.store_read(project, |store| store.instance_counts())
     }
@@ -1462,6 +1485,28 @@ fn undo_unavailable() -> ProtocolError {
         "Undo and redo per actor are not available in this runtime yet.",
     )
     .with_next_action("Make the reverse edit with `write`, or restore a checkpoint.")
+}
+
+/// `root` and every node under it, out of all the nodes of its artboard.
+fn subtree_of(nodes: Vec<Node>, root: &NodeId) -> Vec<Node> {
+    let mut below: BTreeMap<NodeId, Vec<Node>> = BTreeMap::new();
+    let mut found = None;
+    for node in nodes {
+        if node.id == *root {
+            found = Some(node);
+        } else if let Some(parent) = node.parent_id.clone() {
+            below.entry(parent).or_default().push(node);
+        }
+    }
+    let mut out = Vec::new();
+    let mut next: Vec<Node> = found.into_iter().collect();
+    while let Some(node) = next.pop() {
+        if let Some(children) = below.remove(&node.id) {
+            next.extend(children);
+        }
+        out.push(node);
+    }
+    out
 }
 
 #[cfg(test)]

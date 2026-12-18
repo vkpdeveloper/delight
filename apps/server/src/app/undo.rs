@@ -103,6 +103,14 @@ impl<B: Backend> Source for Reader<'_, B> {
         self.backend.locate_node(self.project, node)
     }
 
+    fn node(&self, node: &NodeId) -> Result<Option<Node>, ProtocolError> {
+        self.backend.node(self.project, node)
+    }
+
+    fn subtree(&self, node: &NodeId) -> Result<Vec<Node>, ProtocolError> {
+        self.backend.node_subtree(self.project, node)
+    }
+
     fn variables(&self) -> Result<Vec<Variable>, ProtocolError> {
         Ok(self.backend.library(self.project)?.variables)
     }
@@ -249,6 +257,14 @@ impl<B: Backend> Backend for Undoable<B> {
 
     fn instance_counts(&self, project: &ProjectId) -> BackendResult<BTreeMap<ComponentId, u64>> {
         self.inner.instance_counts(project)
+    }
+
+    fn node(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Option<Node>> {
+        self.inner.node(project, node)
+    }
+
+    fn node_subtree(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Vec<Node>> {
+        self.inner.node_subtree(project, node)
     }
 
     fn agents(&self, project: &ProjectId) -> BackendResult<Vec<Actor>> {

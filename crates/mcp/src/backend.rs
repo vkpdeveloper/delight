@@ -176,6 +176,43 @@ pub trait Backend: Send + Sync {
         Ok(None)
     }
 
+    /// One node, if it exists.
+    fn node(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Option<Node>> {
+        let Some(artboard) = self.locate_node(project, node)? else {
+            return Ok(None);
+        };
+        Ok(self
+            .nodes(project, &artboard)?
+            .into_iter()
+            .find(|candidate| candidate.id == *node))
+    }
+
+    /// A node and every node under it, or nothing when it does not exist.
+    fn node_subtree(&self, project: &ProjectId, node: &NodeId) -> BackendResult<Vec<Node>> {
+        let Some(artboard) = self.locate_node(project, node)? else {
+            return Ok(Vec::new());
+        };
+        let nodes = self.nodes(project, &artboard)?;
+        let mut below: BTreeMap<NodeId, Vec<Node>> = BTreeMap::new();
+        let mut root = None;
+        for candidate in nodes {
+            if candidate.id == *node {
+                root = Some(candidate);
+            } else if let Some(parent) = candidate.parent_id.clone() {
+                below.entry(parent).or_default().push(candidate);
+            }
+        }
+        let mut out = Vec::new();
+        let mut next: Vec<Node> = root.into_iter().collect();
+        while let Some(current) = next.pop() {
+            if let Some(children) = below.remove(&current.id) {
+                next.extend(children);
+            }
+            out.push(current);
+        }
+        Ok(out)
+    }
+
     /// How many linked instances each component has.
     fn instance_counts(&self, project: &ProjectId) -> BackendResult<BTreeMap<ComponentId, u64>> {
         let mut counts = BTreeMap::new();
