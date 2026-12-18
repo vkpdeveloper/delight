@@ -13,6 +13,7 @@ mod live;
 mod tools;
 
 use crate::{AppState, config::Config, metrics::Metrics};
+use axum::Router;
 use delight_mcp::{AgentSession, McpTools};
 use delight_protocol::AgentSessionId;
 use delight_runtime::{Runtime, RuntimeConfig};
@@ -60,5 +61,14 @@ impl App {
 pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
     let metrics = Arc::new(Metrics::new());
     let app = App::new(&config, metrics.clone())?;
-    AppState::with(config, app.clone(), app.clone(), app, metrics)
+    let state = AppState::with(config, app.clone(), app.clone(), app.clone(), metrics)?;
+    let _ = state.routes.set(routes(&app));
+    Ok(state)
+}
+
+/// Editor HTTP routes on the runtime, behind the viewer check. Each area
+/// adds one line here: `.merge(<name>::routes(app.clone()))`. Handlers get
+/// the person from the `Viewer` extension and the runtime from the `App`.
+fn routes(_app: &Arc<App>) -> Router<Arc<AppState>> {
+    Router::new()
 }

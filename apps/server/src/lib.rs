@@ -49,6 +49,9 @@ pub struct AppState {
     pub hub: Arc<dyn boundary::SyncHub>,
     pub lifecycle: Arc<dyn boundary::Lifecycle>,
     pub metrics: Arc<metrics::Metrics>,
+    /// Editor routes that reach the backend, set once by the backend
+    /// (see [`app::state`]). They sit behind the viewer check.
+    pub routes: std::sync::OnceLock<Router<Arc<AppState>>>,
 }
 
 impl AppState {
@@ -84,6 +87,7 @@ impl AppState {
             lifecycle,
             metrics,
             config,
+            routes: std::sync::OnceLock::new(),
         }))
     }
 }
@@ -94,11 +98,15 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/agents", get(api::list_agents).post(api::pair_agent))
         .route("/api/agents/{id}", delete(api::revoke_agent))
         .route("/api/metrics", get(api::metrics))
-        .route("/ws", get(live::upgrade))
-        .route_layer(middleware::from_fn_with_state(
-            state.clone(),
-            access::require_viewer,
-        ));
+        .route("/ws", get(live::upgrade));
+    let signed_in = match state.routes.get() {
+        Some(extra) => signed_in.merge(extra.clone()),
+        None => signed_in,
+    }
+    .route_layer(middleware::from_fn_with_state(
+        state.clone(),
+        access::require_viewer,
+    ));
 
     Router::new()
         .route("/health", get(|| async { "ok" }))
