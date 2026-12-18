@@ -22,6 +22,23 @@ pub trait Source {
     /// The artboard a node is on, if it exists.
     fn locate_node(&self, node: &NodeId) -> Result<Option<ArtboardId>, ProtocolError>;
     fn variables(&self) -> Result<Vec<Variable>, ProtocolError>;
+    /// One node, if it exists.
+    fn node(&self, id: &NodeId) -> Result<Option<Node>, ProtocolError> {
+        let Some(artboard) = self.locate_node(id)? else {
+            return Ok(None);
+        };
+        Ok(self
+            .nodes(&artboard)?
+            .into_iter()
+            .find(|node| node.id == *id))
+    }
+    /// A node and every node under it, or nothing when it does not exist.
+    fn subtree(&self, id: &NodeId) -> Result<Vec<Node>, ProtocolError> {
+        let Some(artboard) = self.locate_node(id)? else {
+            return Ok(Vec::new());
+        };
+        Ok(descendants(self.nodes(&artboard)?, id))
+    }
     /// An actor by ID, for naming who made a conflicting change.
     fn actor(&self, id: &ActorId) -> Option<Actor> {
         let _ = id;
@@ -29,12 +46,44 @@ pub trait Source {
     }
 }
 
+/// `root` and every node under it, out of all the nodes of its artboard.
+pub fn descendants(nodes: Vec<Node>, root: &NodeId) -> Vec<Node> {
+    let mut children: BTreeMap<Option<NodeId>, Vec<Node>> = BTreeMap::new();
+    let mut found = None;
+    for node in nodes {
+        if node.id == *root {
+            found = Some(node);
+        } else {
+            children
+                .entry(node.parent_id.clone())
+                .or_default()
+                .push(node);
+        }
+    }
+    let Some(root) = found else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut next = vec![root];
+    while let Some(node) = next.pop() {
+        if let Some(below) = children.remove(&Some(node.id.clone())) {
+            next.extend(below);
+        }
+        out.push(node);
+    }
+    out
+}
+
 /// Which parts of a project to read beyond its outline (project, pages and
 /// artboard records, which are always read).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scope {
-    /// Artboards whose nodes are read.
+    /// Artboards whose nodes are all read.
     pub artboards: BTreeSet<ArtboardId>,
+    /// Nodes read with everything under them.
+    pub subtrees: BTreeSet<NodeId>,
+    /// Nodes read on their own.
+    pub nodes: BTreeSet<NodeId>,
     pub variables: bool,
 }
 
@@ -45,8 +94,11 @@ pub struct Snapshot {
     pub project: Project,
     pub pages: BTreeMap<PageId, Page>,
     pub artboards: BTreeMap<ArtboardId, Artboard>,
-    /// Nodes of the artboards read, per artboard.
+    /// Nodes read, per artboard: every node of the artboards in `full`,
+    /// and only the nodes asked for on the others.
     pub nodes: BTreeMap<ArtboardId, BTreeMap<NodeId, Node>>,
+    /// Artboards whose nodes were all read.
+    pub full: BTreeSet<ArtboardId>,
     /// Present when variables were read.
     pub variables: Option<BTreeMap<VariableId, Variable>>,
 }
@@ -57,6 +109,15 @@ impl Snapshot {
         let mut snapshot = Self::outline(source)?;
         for id in &scope.artboards {
             snapshot.load_artboard(source, id)?;
+        }
+        for id in &scope.subtrees {
+            let nodes = source.subtree(id)?;
+            snapshot.add_nodes(nodes);
+        }
+        for id in &scope.nodes {
+            if let Some(node) = source.node(id)? {
+                snapshot.add_nodes([node]);
+            }
         }
         if scope.variables {
             snapshot.load_variables(source)?;
@@ -79,8 +140,22 @@ impl Snapshot {
                 .map(|artboard| (artboard.id.clone(), artboard))
                 .collect(),
             nodes: BTreeMap::new(),
+            full: BTreeSet::new(),
             variables: None,
         })
+    }
+
+    /// Adds nodes read on their own. A node already read stays as it was.
+    fn add_nodes(&mut self, nodes: impl IntoIterator<Item = Node>) {
+        for node in nodes {
+            if self.full.contains(&node.artboard_id) || self.node(&node.id).is_some() {
+                continue;
+            }
+            self.nodes
+                .entry(node.artboard_id.clone())
+                .or_default()
+                .insert(node.id.clone(), node);
+        }
     }
 
     /// Reads one artboard's nodes, unless they are read already or the
@@ -90,8 +165,13 @@ impl Snapshot {
         source: &S,
         id: &ArtboardId,
     ) -> Result<(), ProtocolError> {
-        if self.nodes.contains_key(id) || !self.artboards.contains_key(id) {
+        if self.full.contains(id) || !self.artboards.contains_key(id) {
             return Ok(());
+        }
+        // Nodes read on their own may have moved here from another artboard
+        // in this snapshot's view; the artboard's own read wins.
+        for nodes in self.nodes.values_mut() {
+            nodes.retain(|_, node| node.artboard_id != *id);
         }
         let nodes = source
             .nodes(id)?
@@ -99,6 +179,7 @@ impl Snapshot {
             .map(|node| (node.id.clone(), node))
             .collect();
         self.nodes.insert(id.clone(), nodes);
+        self.full.insert(id.clone());
         Ok(())
     }
 
@@ -130,11 +211,12 @@ impl Snapshot {
         Ok(())
     }
 
-    /// The artboards whose nodes were read.
+    /// The artboards whose nodes were all read.
     pub fn scope(&self) -> Scope {
         Scope {
-            artboards: self.nodes.keys().cloned().collect(),
+            artboards: self.full.clone(),
             variables: self.variables.is_some(),
+            ..Scope::default()
         }
     }
 
@@ -142,7 +224,7 @@ impl Snapshot {
         self.nodes.values().find_map(|nodes| nodes.get(id))
     }
 
-    /// Whether this artboard's nodes were read.
+    /// Whether any of this artboard's nodes were read.
     pub fn has_nodes_of(&self, artboard: &ArtboardId) -> bool {
         self.nodes.contains_key(artboard)
     }

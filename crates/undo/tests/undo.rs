@@ -14,7 +14,7 @@ use delight_protocol::{
 use delight_undo::{Clock, Config, Source, StepKind, UndoService};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 // ---- Fixture ----
 
@@ -269,6 +269,8 @@ struct World {
     clock: Arc<TestClock>,
     maya: Actor,
     amber: Actor,
+    /// How many times every layer of an artboard was read.
+    artboard_reads: AtomicUsize,
 }
 
 /// Reads the in-memory document the way the server reads the runtime.
@@ -295,6 +297,7 @@ impl Source for Reader<'_> {
     }
 
     fn nodes(&self, artboard: &ArtboardId) -> Result<Vec<Node>, ProtocolError> {
+        self.world.artboard_reads.fetch_add(1, Ordering::SeqCst);
         Ok(self.world.writer.read(|doc| {
             let mut out = Vec::new();
             let mut parents: Vec<Option<NodeId>> = vec![None];
@@ -313,6 +316,25 @@ impl Source for Reader<'_> {
             .world
             .writer
             .read(|doc| doc.node(node).map(|node| node.artboard_id)))
+    }
+
+    fn node(&self, id: &NodeId) -> Result<Option<Node>, ProtocolError> {
+        Ok(self.world.writer.read(|doc| doc.node(id)))
+    }
+
+    fn subtree(&self, id: &NodeId) -> Result<Vec<Node>, ProtocolError> {
+        Ok(self.world.writer.read(|doc| {
+            let Some(root) = doc.node(id) else {
+                return Vec::new();
+            };
+            let mut out = Vec::new();
+            let mut next = vec![root];
+            while let Some(node) = next.pop() {
+                next.extend(doc.children(&node.artboard_id, Some(&node.id)));
+                out.push(node);
+            }
+            out
+        }))
     }
 
     fn variables(&self) -> Result<Vec<Variable>, ProtocolError> {
@@ -346,6 +368,7 @@ impl World {
             clock,
             maya: person("Maya"),
             amber: agent("Amber Falcon"),
+            artboard_reads: AtomicUsize::new(0),
         }
     }
 
@@ -719,6 +742,74 @@ fn undoing_an_insert_stops_when_someone_put_something_inside_it() {
 }
 
 #[test]
+fn recording_a_write_reads_only_the_layers_it_names() {
+    let world = World::new();
+    let ids = &world.ids;
+    world.write(
+        &world.maya,
+        "Fill the card",
+        vec![patch(&ids.card, vec![("fill", color("#ffffff"))])],
+    );
+    world.write(
+        &world.maya,
+        "Move the title out",
+        vec![Op::MoveNodes(MoveNodes {
+            node_ids: vec![ids.title.clone()],
+            parent: Parent {
+                artboard_id: ids.board.clone(),
+                node_id: Some(ids.root.clone()),
+            },
+            position: Position::Start,
+        })],
+    );
+    world.write(
+        &world.maya,
+        "Add a frame",
+        vec![insert_frame(ids, "Footer")],
+    );
+    assert_eq!(
+        world.artboard_reads.load(Ordering::SeqCst),
+        0,
+        "no write read a whole artboard"
+    );
+
+    world.undo(&world.maya).unwrap();
+    world.undo(&world.maya).unwrap();
+    world.undo(&world.maya).unwrap();
+    assert_eq!(world.prop(&ids.card, "fill"), Some(color("#111111")));
+    assert_eq!(world.children(&ids.card), vec![ids.title.clone()]);
+    assert_eq!(
+        world.children(&ids.root),
+        vec![ids.card.clone(), ids.sidebar.clone()]
+    );
+}
+
+#[test]
+fn undoing_a_move_to_another_artboard_brings_the_subtree_back() {
+    let world = World::new();
+    let ids = &world.ids;
+    world.write(
+        &world.maya,
+        "Move the card to the other artboard",
+        vec![Op::MoveNodes(MoveNodes {
+            node_ids: vec![ids.card.clone()],
+            parent: Parent {
+                artboard_id: ids.other_board.clone(),
+                node_id: None,
+            },
+            position: Position::End,
+        })],
+    );
+    assert_eq!(world.node(&ids.title).unwrap().artboard_id, ids.other_board);
+
+    world.undo(&world.maya).unwrap();
+
+    assert_eq!(world.node(&ids.card).unwrap().artboard_id, ids.board);
+    assert_eq!(world.node(&ids.title).unwrap().artboard_id, ids.board);
+    assert_eq!(world.children(&ids.card), vec![ids.title.clone()]);
+}
+
+#[test]
 fn undoing_a_move_puts_the_layer_back_at_its_old_index() {
     let world = World::new();
     let ids = &world.ids;
@@ -874,6 +965,67 @@ fn undo_steps_are_bounded() {
         world.undo(&world.maya).unwrap_err().code,
         ErrorCode::NotFound
     );
+}
+
+#[test]
+fn a_write_too_big_to_keep_explains_why_it_cant_be_undone() {
+    let world = World::with_config(Config {
+        max_step_records: 2,
+        ..Config::default()
+    });
+    let ids = &world.ids;
+    world.write(
+        &world.maya,
+        "Fill the card",
+        vec![patch(&ids.card, vec![("fill", color("#ffffff"))])],
+    );
+    world.later(5_000);
+    world.write(
+        &world.maya,
+        "Add three frames",
+        vec![
+            insert_frame(ids, "One"),
+            insert_frame(ids, "Two"),
+            insert_frame(ids, "Three"),
+        ],
+    );
+
+    let error = conflict(world.undo(&world.maya));
+    assert!(
+        error.message.contains("too many layers"),
+        "{}",
+        error.message
+    );
+    world.undo(&world.maya).unwrap();
+    assert_eq!(world.prop(&ids.card, "fill"), Some(color("#111111")));
+}
+
+#[test]
+fn the_oldest_steps_go_first_when_undo_keeps_too_much() {
+    let world = World::with_config(Config {
+        max_records: 2,
+        ..Config::default()
+    });
+    let ids = &world.ids;
+    world.write(&world.maya, "Rename the card", vec![rename(&ids.card, "A")]);
+    world.later(5_000);
+    world.write(
+        &world.amber,
+        "Rename the title",
+        vec![rename(&ids.title, "B")],
+    );
+    world.later(5_000);
+    world.write(
+        &world.maya,
+        "Rename the sidebar",
+        vec![rename(&ids.sidebar, "C")],
+    );
+
+    assert_eq!(world.undo_count(MAYA), 1, "Maya's oldest step went first");
+    assert_eq!(world.undo_count(AMBER), 1);
+    world.undo(&world.maya).unwrap();
+    assert_eq!(world.node(&ids.sidebar).unwrap().name, "Sidebar");
+    assert_eq!(world.node(&ids.card).unwrap().name, "A");
 }
 
 #[test]

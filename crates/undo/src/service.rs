@@ -6,6 +6,10 @@
 //! step, stacks are bounded, and a restored checkpoint clears them.
 
 use crate::capture::{Capture, Stamp};
+
+/// Why a write that changed too many records at once is not undoable.
+pub const TOO_BIG_REFUSAL: &str = "This change touched too many layers at once to keep for \
+     undo. Restore a checkpoint to go back.";
 use crate::inverse::{Blocked, explain, plan};
 use crate::snapshot::Source;
 use crate::step::{Step, StepKind};
@@ -31,6 +35,12 @@ pub struct Config {
     pub retries: usize,
     /// Most undo and redo results kept for replays by operation ID.
     pub max_receipts: usize,
+    /// Most records one step keeps. A bigger write is recorded as one
+    /// that can't be undone, so it doesn't hold a copy of every layer.
+    pub max_step_records: usize,
+    /// Most records kept across every stack. Past it, the oldest steps
+    /// of any owner are dropped first.
+    pub max_records: usize,
 }
 
 impl Default for Config {
@@ -41,6 +51,8 @@ impl Default for Config {
             max_owners: 256,
             retries: 2,
             max_receipts: 1_024,
+            max_step_records: 2_000,
+            max_records: 20_000,
         }
     }
 }
@@ -192,7 +204,7 @@ impl UndoService {
             label: None,
             at_ms: self.clock.now_ms(),
         };
-        let step = capture.finish(source, actor, result, stamp);
+        let step = capture.finish(source, actor, result, stamp, self.config.max_step_records);
         self.push(owner, step);
     }
 
@@ -214,11 +226,73 @@ impl UndoService {
         match stacks.undo.back_mut() {
             Some(newest) if newest.continues_with(&step, config.merge_window_ms) => {
                 *newest = newest.merged_with(step);
+                Self::bound_step(newest, &config);
             }
-            _ => stacks.undo.push_back(step),
+            _ => {
+                let mut step = step;
+                Self::bound_step(&mut step, &config);
+                stacks.undo.push_back(step);
+            }
         }
         while stacks.undo.len() > config.max_steps {
             stacks.undo.pop_front();
+        }
+        Self::bound_records(&mut state, &config);
+    }
+
+    /// Drops the records of a step that keeps more than one step may, and
+    /// marks it as one that can't be undone.
+    fn bound_step(step: &mut Step, config: &Config) {
+        if step.touches.len() > config.max_step_records {
+            step.touches = Vec::new();
+            step.refused = Some(TOO_BIG_REFUSAL.to_owned());
+        }
+    }
+
+    /// Drops the oldest steps, of any owner, while the stacks keep more
+    /// records than `max_records`.
+    fn bound_records(state: &mut State, config: &Config) {
+        let mut kept: usize = state
+            .stacks
+            .values()
+            .flat_map(|stacks| stacks.undo.iter().chain(stacks.redo.iter()))
+            .map(|step| step.touches.len())
+            .sum();
+        while kept > config.max_records {
+            let oldest = state
+                .stacks
+                .iter()
+                .flat_map(|(key, stacks)| {
+                    stacks
+                        .undo
+                        .iter()
+                        .chain(stacks.redo.iter())
+                        .map(move |step| (step.id, key))
+                })
+                .min_by_key(|(id, _)| *id)
+                .map(|(id, key)| (id, key.clone()));
+            let Some((id, key)) = oldest else {
+                break;
+            };
+            let Some(stacks) = state.stacks.get_mut(&key) else {
+                break;
+            };
+            let mut dropped = 0;
+            stacks.undo.retain(|step| {
+                let keep = step.id != id;
+                if !keep {
+                    dropped += step.touches.len();
+                }
+                keep
+            });
+            stacks.redo.retain(|step| {
+                let keep = step.id != id;
+                if !keep {
+                    dropped += step.touches.len();
+                }
+                keep
+            });
+            kept -= dropped;
         }
     }
 
@@ -428,7 +502,8 @@ impl UndoService {
                 label: step.label.clone(),
                 at_ms: self.clock.now_ms(),
             };
-            let walked = capture.finish(source, actor, &result, stamp);
+            let walked =
+                capture.finish(source, actor, &result, stamp, self.config.max_step_records);
             self.settle(
                 project,
                 owner,
@@ -457,6 +532,8 @@ impl UndoService {
         let config = self.config.clone();
         let mut state = self.lock();
         let stacks = Self::stacks(&mut state, &config, project, owner);
+        let mut walked = walked;
+        Self::bound_step(&mut walked, &config);
         match direction {
             Direction::Undo => {
                 stacks.undo.retain(|older| older.id != step.id);
@@ -473,6 +550,7 @@ impl UndoService {
                 }
             }
         }
+        Self::bound_records(&mut state, &config);
         let key = (project.clone(), operation_id.clone());
         state.receipts.insert(
             key.clone(),
