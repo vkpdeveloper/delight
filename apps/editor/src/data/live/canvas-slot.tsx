@@ -24,14 +24,8 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
-import {
-  ArtboardActivityLayer,
-  type Box,
-  type CanvasTransform,
-  CursorLayer,
-} from "@/features/presence";
+import { AgentsAtWork } from "@/features/agent-activity";
 import { PreviewStage } from "@/features/preview";
 import type {
   CanvasController,
@@ -285,50 +279,6 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
 
   useEffect(() => () => latest.current.onReady(null), []);
 
-  // Follow: keep the followed agent's target in view.
-  const follow = props.followActorId;
-  useEffect(() => {
-    if (!engine || !follow) return;
-    let lastKey = "";
-    const sync = () => {
-      const entry = session.presence.get(follow);
-      if (!entry || entry.leaving) return;
-      const cursor = entry.state.cursor;
-      const target =
-        cursor?.kind === "node"
-          ? cursor.nodeId
-          : (cursor?.artboardId ?? entry.state.artboardId);
-      if (!target) return;
-      const key = `${target}`;
-      if (key === lastKey || !engine.store.has(target)) return;
-      lastKey = key;
-      engine.scrollIntoView([target]);
-    };
-    sync();
-    return session.presence.subscribe(sync);
-  }, [engine, follow, session]);
-
-  // Presence overlay: canvas-space boxes and the camera transform.
-  const camera = useSyncExternalStore(
-    engine ? engine.subscribeCamera : noopSubscribe,
-    engine ? engine.getCamera : defaultCamera,
-    engine ? engine.getCamera : defaultCamera,
-  );
-  const transform = useMemo<CanvasTransform>(
-    () => ({ x: camera.x, y: camera.y, scale: camera.zoom }),
-    [camera],
-  );
-  const resolveNodeBox = useCallback(
-    (_artboardId: string, nodeId: string): Box | undefined =>
-      engine?.measure(nodeId) ?? engine?.locate(nodeId) ?? undefined,
-    [engine],
-  );
-  const resolveArtboardBox = useCallback(
-    (artboardId: string): Box | undefined =>
-      engine?.displayFrame(artboardId) ?? undefined,
-    [engine],
-  );
-
   // Creation tools: a click places a new artboard or layer.
   const onPointerDownCapture = (event: PointerEvent<HTMLDivElement>) => {
     const current = latest.current;
@@ -393,29 +343,16 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
         style={{ position: "absolute", inset: 0 }}
       >
         {engine ? (
-          <div
-            data-presence-ui=""
-            style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-          >
-            <ArtboardActivityLayer
-              store={session.presence}
-              resolveArtboardBox={resolveArtboardBox}
-              transform={transform}
-              pageId={props.pageId}
-              selfActorId={session.selfActorId}
-              onActivateActor={(actorId) => followFromCanvas(actorId)}
-            />
-            <CursorLayer
-              store={session.presence}
-              resolveNodeBox={resolveNodeBox}
-              resolveArtboardBox={resolveArtboardBox}
-              transform={transform}
-              pageId={props.pageId}
-              selfActorId={session.selfActorId}
-              reducedMotion={props.agentMotion ? undefined : true}
-              onActivateActor={(actorId) => followFromCanvas(actorId)}
-            />
-          </div>
+          <AgentsAtWork
+            canvas={engine}
+            presence={session.presence}
+            pageId={props.pageId}
+            selfActorId={session.selfActorId}
+            followActorId={props.followActorId}
+            agentMotion={props.agentMotion}
+            onUserNavigate={() => latest.current.onUserNavigate()}
+            onActivateActor={followFromCanvas}
+          />
         ) : null}
       </DelightCanvas>
       {preview ? (
@@ -437,16 +374,6 @@ function followFromCanvas(actorId: string): void {
     new CustomEvent("delight:follow", { detail: { actorId } }),
   );
 }
-
-function noopSubscribe(): () => void {
-  return () => {};
-}
-
-function defaultCamera() {
-  return DEFAULT_CAMERA;
-}
-
-const DEFAULT_CAMERA = { x: 0, y: 0, zoom: 1 };
 
 /** Preview: the artboard in focus, drawn as working UI. */
 function LivePreview({
