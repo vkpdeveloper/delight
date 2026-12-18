@@ -78,6 +78,21 @@ fn the_starter_library_validates() {
 }
 
 #[test]
+fn every_instance_may_carry_an_accessible_name() {
+    for definition in components() {
+        assert!(
+            definition
+                .override_rules
+                .allowed
+                .iter()
+                .any(|key| key.as_str() == "ariaLabel"),
+            "{} instances cannot set ariaLabel",
+            definition.name
+        );
+    }
+}
+
+#[test]
 fn the_library_round_trips_through_the_contract() {
     let library = library();
     let json = serde_json::to_string(&library).expect("serializes");

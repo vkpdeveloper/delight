@@ -43,6 +43,10 @@ const LAYOUT_KEYS: &[&str] = &[
     "gridRows",
 ];
 
+/// Keys every instance may set: its accessible name is the page's to give,
+/// so a field or an icon button can be labelled where it is used.
+const SEMANTIC_KEYS: &[&str] = &["ariaLabel"];
+
 /// Keys reserved for variants and tokens. Setting one on an instance is a
 /// `no-restyle` finding.
 const RESERVED_KEYS: &[&str] = &[
@@ -135,6 +139,7 @@ pub(crate) fn build(
     let mut definitions = Vec::new();
     for part in file.parts {
         let mut allowed = with_breakpoints(SIZE_KEYS);
+        allowed.extend(with_breakpoints(SEMANTIC_KEYS));
         if part.container {
             allowed.extend(with_breakpoints(LAYOUT_KEYS));
         }
