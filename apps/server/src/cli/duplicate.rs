@@ -102,8 +102,10 @@ pub fn duplicate(dir: &Path, file_name: &str, name: &str) -> Result<Duplicated> 
 
 /// Moves the finished copy to `dest` without ever replacing a file there.
 /// A hard link fails when `dest` exists, so two copies racing for one name
-/// can't overwrite each other. On a filesystem without hard links it falls
-/// back to a check and a rename.
+/// can't overwrite each other. On a filesystem without hard links, the name
+/// is claimed first by creating an empty file there with `create_new` (which
+/// also fails if anything holds the name), and the copy is then renamed over
+/// that claim, so the only file it can ever replace is its own placeholder.
 fn publish(hidden: &Path, dest: &Path) -> std::io::Result<()> {
     match std::fs::hard_link(hidden, dest) {
         Ok(()) => {
@@ -111,13 +113,20 @@ fn publish(hidden: &Path, dest: &Path) -> std::io::Result<()> {
             Ok(())
         }
         Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Err(err),
-        Err(_) => {
-            if dest.exists() {
-                return Err(std::io::ErrorKind::AlreadyExists.into());
-            }
-            std::fs::rename(hidden, dest)
-        }
+        Err(_) => publish_by_claim(hidden, dest),
     }
+}
+
+/// The no-hard-link path of [`publish`]: claim `dest` with `create_new`,
+/// then rename the copy over the claim.
+fn publish_by_claim(hidden: &Path, dest: &Path) -> std::io::Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(dest)?;
+    std::fs::rename(hidden, dest).inspect_err(|_| {
+        let _ = std::fs::remove_file(dest);
+    })
 }
 
 fn store_error(err: delight_store::StoreError) -> Error {
@@ -209,6 +218,17 @@ mod tests {
         let free = dir.path().join("free.delight");
         publish(&hidden, &free).unwrap();
         assert_eq!(std::fs::read(&free).unwrap(), b"new");
+        assert!(!hidden.exists());
+
+        // The path for filesystems without hard links never replaces a file
+        // either.
+        std::fs::write(&hidden, b"newer").unwrap();
+        let err = publish_by_claim(&hidden, &dest).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&dest).unwrap(), b"first");
+        let other = dir.path().join("other.delight");
+        publish_by_claim(&hidden, &other).unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"newer");
         assert!(!hidden.exists());
     }
 

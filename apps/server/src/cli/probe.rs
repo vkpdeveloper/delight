@@ -200,8 +200,9 @@ fn raw_header(path: &Path) -> Option<(u32, i32)> {
 /// there, so the probe looks here too before SQLite opens anything.
 ///
 /// Frames count only while their salts match the log's header (older frames
-/// belong to an earlier round of the log), and a first page counts only once
-/// a commit frame follows it.
+/// belong to an earlier round of the log) and their running checksum is
+/// right, the same test SQLite uses, and a first page counts only once a
+/// commit frame follows it.
 fn wal_first_page(path: &Path) -> Option<[u8; 100]> {
     use std::io::Read;
     let mut wal_path = path.as_os_str().to_owned();
@@ -212,11 +213,18 @@ fn wal_first_page(path: &Path) -> Option<[u8; 100]> {
     let word = |bytes: &[u8], at: usize| {
         u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
     };
-    if !matches!(word(&header, 0), 0x377f_0682 | 0x377f_0683) {
-        return None;
-    }
+    // The magic number says which byte order the checksums are summed in.
+    let big_endian = match word(&header, 0) {
+        0x377f_0682 => false,
+        0x377f_0683 => true,
+        _ => return None,
+    };
     let page_size = usize::try_from(word(&header, 8)).ok()?;
     if !(512..=65536).contains(&page_size) || !page_size.is_power_of_two() {
+        return None;
+    }
+    let mut sum = wal_checksum(big_endian, &header[..24], (0, 0));
+    if sum != (word(&header, 24), word(&header, 28)) {
         return None;
     }
     let salts = (word(&header, 16), word(&header, 20));
@@ -224,7 +232,15 @@ fn wal_first_page(path: &Path) -> Option<[u8; 100]> {
     let mut page = vec![0u8; page_size];
     let (mut pending, mut committed) = (None, None);
     while file.read_exact(&mut frame).is_ok() && file.read_exact(&mut page).is_ok() {
+        // SQLite stops at the first frame whose salts or running checksum
+        // don't match, so the probe does too: a stray frame after that point
+        // is never read, and can't hide an earlier committed page 1.
         if (word(&frame, 8), word(&frame, 12)) != salts {
+            break;
+        }
+        sum = wal_checksum(big_endian, &frame[..8], sum);
+        sum = wal_checksum(big_endian, &page, sum);
+        if sum != (word(&frame, 16), word(&frame, 20)) {
             break;
         }
         if word(&frame, 0) == 1 {
@@ -237,6 +253,25 @@ fn wal_first_page(path: &Path) -> Option<[u8; 100]> {
         }
     }
     committed
+}
+
+/// SQLite's running write-ahead log checksum over `data` (a multiple of 8
+/// bytes), continuing from `sum`.
+fn wal_checksum(big_endian: bool, data: &[u8], sum: (u32, u32)) -> (u32, u32) {
+    let (mut s0, mut s1) = sum;
+    for pair in data.chunks_exact(8) {
+        let word = |at: usize| {
+            let bytes = [pair[at], pair[at + 1], pair[at + 2], pair[at + 3]];
+            if big_endian {
+                u32::from_be_bytes(bytes)
+            } else {
+                u32::from_le_bytes(bytes)
+            }
+        };
+        s0 = s0.wrapping_add(word(0)).wrapping_add(s1);
+        s1 = s1.wrapping_add(word(4)).wrapping_add(s0);
+    }
+    (s0, s1)
 }
 
 fn read_header(path: &Path) -> rusqlite::Result<Header> {
@@ -437,6 +472,23 @@ mod tests {
             std::fs::read(dir.path().join("walonly.delight-wal")).unwrap(),
             wal_before
         );
+        assert!(!dir.path().join("walonly.delight-shm").exists());
+
+        // A trailing frame with the right salts but a bad checksum, holding
+        // the old page 1 and marked as a commit, is one SQLite ignores, so
+        // the probe must too and still see the newer version before it.
+        let page_size = usize::from(u16::from_be_bytes([main_before[16], main_before[17]]));
+        let page_size = if page_size == 1 { 65536 } else { page_size };
+        let mut stray = vec![0u8; 24];
+        stray[0..4].copy_from_slice(&1u32.to_be_bytes());
+        stray[4..8].copy_from_slice(&1u32.to_be_bytes());
+        stray[8..16].copy_from_slice(&wal_before[16..24]);
+        stray.extend_from_slice(&main_before[..page_size]);
+        let mut wal = wal_before.clone();
+        wal.extend_from_slice(&stray);
+        std::fs::write(dir.path().join("walonly.delight-wal"), &wal).unwrap();
+        let info = probe(dir.path(), "walonly.delight");
+        assert_eq!(info.status, FileStatus::NewerFormat, "{info:?}");
         assert!(!dir.path().join("walonly.delight-shm").exists());
     }
 }
