@@ -38,7 +38,9 @@ export const CANVAS_CSS = `
   --dl-agent-6: var(--agent-6, #e879f9);
   --dl-agent-fg: var(--agent-foreground, #161615);
 }
-.dl-canvas:focus-visible {
+/* The ring shows only when focus came by Tab (see focus-ring.ts): the canvas
+   fills the window, and a ring after a click reads as one round the app. */
+.dl-canvas[data-keyboard-focus]:focus {
   box-shadow: inset 0 0 0 2px var(--iris, #5452d1);
 }
 .dl-canvas-surface {

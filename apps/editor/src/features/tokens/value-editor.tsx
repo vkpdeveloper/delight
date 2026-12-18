@@ -89,7 +89,7 @@ export function ValueEditor({
           <label
             key={option}
             className={cn(
-              "flex h-6 flex-1 cursor-pointer items-center justify-center rounded-sm text-xs font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
+              "flex h-6 flex-1 cursor-pointer items-center justify-center rounded-sm text-xs font-medium has-focus-visible:outline-2 has-focus-visible:outline-ring",
               mode === option
                 ? "bg-card text-foreground shadow-raised"
                 : "text-muted-foreground",
@@ -182,7 +182,7 @@ export function AliasPicker({
             );
             return (
               <li key={candidate.id}>
-                <label className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs hover:bg-accent has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring">
+                <label className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs hover:bg-accent has-[:checked]:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring">
                   <input
                     type="radio"
                     name={name}

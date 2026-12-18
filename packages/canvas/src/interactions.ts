@@ -1,6 +1,7 @@
 import { normalizeWheelDelta, wheelZoomFactor } from "./camera";
 import { isEditableTarget, originalTarget } from "./dom";
 import type { AlignEdge, CanvasEngine } from "./engine";
+import { trackKeyboardFocus } from "./focus-ring";
 import {
   expandRect,
   rectFromPoints,
@@ -167,6 +168,8 @@ export class Interactions {
     on(root, "keydown", this.onKeyDown);
     on(root, "keyup", this.onKeyUp);
     on(window, "blur", this.onBlur);
+    // The focus ring shows only when focus came by Tab, never after a click.
+    this.removers.push(trackKeyboardFocus(root));
     // Safari sends trackpad pinch as gesture events.
     const gestureStart = (e: Event) => {
       e.preventDefault();

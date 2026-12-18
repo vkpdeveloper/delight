@@ -29,6 +29,7 @@ export {
   type MotionPreference,
   type UserNavigation,
 } from "./engine";
+export { KEYBOARD_FOCUS_ATTR, trackKeyboardFocus } from "./focus-ring";
 export { invertOps } from "./history";
 export { DEFAULT_LOD_CONFIG, type LodConfig } from "./lod";
 export {
