@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   breakingChanges,
   buildMigration,
+  describeChange,
   emptyMigrationInputs,
+  problemPlace,
   unansweredChanges,
   validateDefinition,
 } from "./breaking";
@@ -58,10 +60,16 @@ describe("breakingChanges", () => {
     if (label) {
       label.type = "number";
     }
-    expect(breakingChanges(button(), changed)[0]).toMatchObject({
+    const change = breakingChanges(button(), changed)[0];
+    expect(change).toMatchObject({
       kind: "requiredPropertyChanged",
-      was: "string",
+      was: "text",
     });
+    if (change) {
+      expect(describeChange(change)).toBe(
+        "The required property label changes from text. Give existing instances a new value.",
+      );
+    }
     const removed = button();
     removed.properties = removed.properties.slice(1);
     expect(breakingChanges(button(), removed)).toEqual([
@@ -131,5 +139,14 @@ describe("validateDefinition", () => {
       "properties.label",
       "variants.size.defaultOption",
     ]);
+  });
+});
+
+describe("problemPlace", () => {
+  it("names where a problem is in the editor's words", () => {
+    expect(problemPlace("name")).toBe("Component name");
+    expect(problemPlace("properties.label.name")).toBe("Property “label”");
+    expect(problemPlace("properties.2.options")).toBe("Property 3");
+    expect(problemPlace("variants.size.defaultOption")).toBe("Variant “size”");
   });
 });

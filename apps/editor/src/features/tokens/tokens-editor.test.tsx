@@ -185,7 +185,7 @@ describe("TokensEditor", () => {
     ]);
   });
 
-  it("shows the server's error with its path and keeps the drawer open", async () => {
+  it("shows the server's error without its path and keeps the drawer open", async () => {
     const write = vi.fn(async (_request: LibraryWriteRequest) => {
       throw {
         code: "token_cycle",
@@ -208,8 +208,8 @@ describe("TokensEditor", () => {
     fireEvent.click(screen.getByRole("radio", { name: /indigo\.300/ }));
     fireEvent.click(screen.getByRole("button", { name: "Preview impact" }));
     const alert = await screen.findByText("This alias would make a loop.");
-    expect(alert.closest("[role=alert]")?.textContent).toContain(
-      "ops[0].values.mode_darkmode",
+    expect(alert.closest("[role=alert]")?.textContent).not.toContain(
+      "mode_darkmode",
     );
     expect(screen.queryByRole("button", { name: "Apply change" })).toBeNull();
   });
@@ -236,7 +236,9 @@ describe("TokensEditor", () => {
     openActions("action.primary");
     fireEvent.click(screen.getByRole("button", { name: "Search usages" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "Unbind color on Save link" }),
+      await screen.findByRole("button", {
+        name: "Unbind text color on Save link",
+      }),
     );
     await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     expect(write.mock.calls[1]?.[0].ops).toEqual([

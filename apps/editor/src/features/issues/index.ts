@@ -20,6 +20,8 @@ export {
   locationText,
   matchesFilters,
   type RecordExceptionOp,
+  RULE_NAMES,
+  ruleName,
   safeFix,
   statusCounts,
 } from "./model";

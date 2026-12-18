@@ -134,7 +134,7 @@ export function resolve(
       return {
         ok: false,
         code: "unresolved_alias",
-        path: chainPath([...names, `${currentId} (missing)`]),
+        path: chainPath([...names, "deleted token"]),
         chain,
       };
     }
@@ -165,7 +165,7 @@ export function resolve(
       return {
         ok: false,
         code: "unresolved_alias",
-        path: `${chainPath(names)} (no value in ${currentModeName ?? mode})`,
+        path: `${chainPath(names)} (no value in ${currentModeName ?? "this mode"})`,
         chain,
       };
     }
@@ -662,7 +662,7 @@ export function validateValue(
       return {
         code: "unresolved_alias",
         message: "The aliased token doesn't exist.",
-        path: chainPath([where, `${value.variableId} (missing)`]),
+        path: chainPath([where, "deleted token"]),
       };
     }
     if (target.type !== variable.type) {
@@ -698,7 +698,7 @@ export function validateValue(
         return {
           code: "unresolved_alias",
           message: `The ${field.label.toLowerCase()} token doesn't exist.`,
-          path: chainPath([fieldPath, `${fieldValue.variableId} (missing)`]),
+          path: chainPath([fieldPath, "deleted token"]),
         };
       }
       if (!(field.accepts as readonly VariableType[]).includes(target.type)) {
@@ -721,10 +721,7 @@ export function validateValue(
         return {
           code: "unresolved_alias",
           message: "The shadow's color token doesn't exist.",
-          path: chainPath([
-            layerPath,
-            `${shadow.colorToken.variableId} (missing)`,
-          ]),
+          path: chainPath([layerPath, "deleted token"]),
         };
       }
       if (target.type !== "color") {

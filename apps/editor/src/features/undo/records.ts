@@ -9,6 +9,7 @@ import type {
   Page,
   PageId,
 } from "@delight/protocol";
+import { PROPERTY_LABELS } from "@/features/inspector/model/values";
 import type { EntityKey, EntityRecord, UndoWorld } from "./types";
 
 export function pageKey(id: PageId): EntityKey {
@@ -148,7 +149,8 @@ export function describeField(name: string): string {
     case "instance":
       return "the component settings";
     default:
-      return name;
+      // A style key such as paddingTop reads as the inspector names it.
+      return PROPERTY_LABELS[name]?.toLowerCase() ?? name;
   }
 }
 

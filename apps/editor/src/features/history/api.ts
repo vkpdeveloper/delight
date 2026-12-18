@@ -120,7 +120,7 @@ async function errorFrom(response: Response): Promise<HistoryError> {
   return failure(
     response.status === 401 || response.status === 403
       ? "Sign in again to see version history."
-      : `Delight answered ${response.status}. Try again.`,
+      : "Something went wrong. Try again.",
   );
 }
 
@@ -155,12 +155,15 @@ export function createHistoryApi(options: HistoryApiOptions = {}): HistoryApi {
     });
     const parsed = CheckpointOutputSchema.safeParse(body);
     if (!parsed.success)
-      throw failure("Delight sent a version answer this editor can't read.");
+      throw failure(
+        "Delight couldn't confirm the version. Reload the page to check it.",
+      );
     return parsed.data;
   }
 
   function required<T>(value: T | undefined, what: string): T {
-    if (value === undefined) throw failure(`Delight didn't send the ${what}.`);
+    if (value === undefined)
+      throw failure(`The ${what} didn't load. Reload the page and try again.`);
     return value;
   }
 
@@ -260,7 +263,9 @@ export function parseContent(body: unknown): CheckpointContent {
     !artboards.success ||
     !library.success
   ) {
-    throw failure("Delight sent a saved version this editor can't read.");
+    throw failure(
+      "This version couldn't be opened. Reload the page and try again.",
+    );
   }
   return {
     checkpoint: checkpoint.data,

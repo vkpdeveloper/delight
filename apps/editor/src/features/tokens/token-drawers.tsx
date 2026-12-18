@@ -13,6 +13,7 @@ import type {
   VariableValue,
 } from "@delight/protocol";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { propertyLabel } from "@/features/inspector/model/values";
 import {
   Badge,
   Button,
@@ -378,13 +379,7 @@ function ValueBody({
           runner.clearError();
         }}
       />
-      {problem ? (
-        <Notice tone="error" title={problem.message}>
-          <p>
-            At <span className="font-mono">{problem.path}</span>
-          </p>
-        </Notice>
-      ) : null}
+      {problem ? <Notice tone="error" title={problem.message} /> : null}
       <ErrorNotice error={runner.error} />
       {report ? (
         <ImpactPreview
@@ -765,14 +760,14 @@ function UsagesBody({
             >
               <span className="min-w-0 flex-1 truncate">
                 {usage.artboardName} › {usage.nodeName} ›{" "}
-                <span className="font-mono">{usage.propKey}</span>
+                {propertyLabel(usage.propKey)}
                 {usage.instance ? " (instance)" : ""}
               </span>
               <Button
                 size="xs"
                 variant="ghost"
                 disabled={runner.pending}
-                aria-label={`Unbind ${usage.propKey} on ${usage.nodeName}`}
+                aria-label={`Unbind ${propertyLabel(usage.propKey).toLowerCase()} on ${usage.nodeName}`}
                 onClick={async () => {
                   const result = await runner.run({
                     ops: [unbindOp(usage.nodeId, usage.propKey)],

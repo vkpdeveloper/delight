@@ -19,6 +19,7 @@ import {
   type MigrationInputs,
   needsAnswer,
   parsePropertyValue,
+  problemPlace,
   unansweredChanges,
   validateDefinition,
 } from "./breaking";
@@ -279,8 +280,10 @@ function ComponentEditorInner({
             <ul className="flex flex-col gap-0.5">
               {problems.map((problem) => (
                 <li key={`${problem.path}:${problem.message}`}>
-                  {problem.message} At{" "}
-                  <span className="font-mono">{problem.path}</span>
+                  <span className="font-medium">
+                    {problemPlace(problem.path)}:
+                  </span>{" "}
+                  {problem.message}
                 </li>
               ))}
             </ul>
@@ -979,9 +982,12 @@ function AffectedInstances({
   artboards: readonly ArtboardSummary[];
   name: string;
 }) {
-  const names = report.affectedArtboards.map(
-    (id) => artboards.find((artboard) => artboard.id === id)?.name ?? id,
-  );
+  // Artboards this editor hasn't loaded have no name here; they are
+  // counted above rather than listed by id.
+  const named = report.affectedArtboards.flatMap((id) => {
+    const artboard = artboards.find((candidate) => candidate.id === id);
+    return artboard === undefined ? [] : [artboard];
+  });
   return (
     <section
       aria-label="Affected instances"
@@ -992,11 +998,11 @@ function AffectedInstances({
         {plural(report.affectedInstances, "linked instance")} on{" "}
         {plural(report.affectedArtboards.length, "artboard")}.
       </p>
-      {names.length > 0 ? (
+      {named.length > 0 ? (
         <ul aria-label="Affected artboards" className="flex flex-wrap gap-1">
-          {names.map((artboard) => (
-            <li key={artboard}>
-              <Badge>{artboard}</Badge>
+          {named.map((artboard) => (
+            <li key={artboard.id}>
+              <Badge>{artboard.name}</Badge>
             </li>
           ))}
         </ul>

@@ -30,6 +30,7 @@ import {
   type PresenceStoreController,
 } from "@/features/presence";
 import { compareOrder } from "@/features/preview/tree";
+import { readableError } from "@/lib/readable-error";
 import { ActorDirectory } from "./actors";
 import { CanvasMirror, type MirrorPage } from "./canvas-mirror";
 import { EMPTY_LIBRARY, toLibrary } from "./library";
@@ -571,14 +572,28 @@ export class LiveSession {
         break;
       case "generationChanged":
         this.markDirty("all", null);
-        this.notice("A checkpoint was restored. The canvas shows it now.");
+        this.notice(
+          "An earlier version was restored. The canvas shows it now.",
+        );
         break;
       case "writeFailed":
-        this.notice(event.error.message, "error");
+        this.notice(
+          readableError(
+            event.error,
+            "Your change couldn't be saved. Try again.",
+          ),
+          "error",
+        );
         break;
       case "error":
         if (event.requestId === undefined)
-          this.notice(event.error.message, "error");
+          this.notice(
+            readableError(
+              event.error,
+              "Something went wrong. Reload the page to keep working.",
+            ),
+            "error",
+          );
         break;
       default:
         break;
@@ -624,7 +639,7 @@ export class LiveSession {
       } else if (outcome.status === "dropped") {
         this.notice(
           outcome.reason === "generationChanged"
-            ? "A checkpoint was restored before your change was saved, so it was dropped."
+            ? "An earlier version was restored before your change was saved, so your change was dropped."
             : "Your change was dropped.",
         );
       }
@@ -657,7 +672,7 @@ export class LiveSession {
             : "conflict",
         message:
           outcome.reason === "generationChanged"
-            ? "A checkpoint was restored first, so this change was dropped."
+            ? "An earlier version was restored first, so this change was dropped."
             : "This change was dropped.",
       };
       throw error;

@@ -359,7 +359,7 @@ export class UndoController {
             : {
                 code: "stale_generation",
                 message:
-                  "A checkpoint was restored before the undo was saved, so it was dropped.",
+                  "An earlier version was restored before the undo was saved, so the undo was dropped.",
               };
         const raced = error.code === "stale_revision";
         if (

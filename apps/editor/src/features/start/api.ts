@@ -31,7 +31,7 @@ async function read<T>(response: Response): Promise<T> {
     throw new StartError(
       error ?? {
         code: "internal",
-        message: `The server answered ${response.status}.`,
+        message: "Something went wrong. Try again.",
       },
     );
   }

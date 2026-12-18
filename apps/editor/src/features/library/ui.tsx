@@ -14,6 +14,7 @@ import {
   Button as SharedButton,
   type ButtonProps as SharedButtonProps,
 } from "@/components/ui/button";
+import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
 import { drawerMotion, sectionMotion } from "./motion";
 
@@ -357,7 +358,10 @@ export function Badge({
   );
 }
 
-/** A failed write: what went wrong and, when known, the offending path. */
+/**
+ * A failed write, in one plain sentence. The server's path and next step
+ * are written for agents, so they stay out of the notice.
+ */
 export function ErrorNotice({
   error,
 }: {
@@ -367,14 +371,10 @@ export function ErrorNotice({
     return null;
   }
   return (
-    <Notice tone="error" title={error.message}>
-      {error.path ? (
-        <p>
-          At <span className="font-mono">{error.path}</span>
-        </p>
-      ) : null}
-      {error.nextAction ? <p>{error.nextAction}</p> : null}
-    </Notice>
+    <Notice
+      tone="error"
+      title={readableError(error, "The change couldn't be saved. Try again.")}
+    />
   );
 }
 

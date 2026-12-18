@@ -162,7 +162,7 @@ describe("actions", () => {
       "unavailable",
       "pending",
     ]);
-    expect(lines[2]?.text).toContain("older revision");
+    expect(lines[2]?.text).toContain("before your latest edits");
     expect(
       checkLines(
         {
@@ -172,7 +172,7 @@ describe("actions", () => {
         },
         [],
       ).map((line) => line.text),
-    ).toEqual(["shadcn lint is running on this revision"]);
+    ).toEqual(["Component checks are running"]);
   });
 
   test("an agent with no findings gets none", () => {

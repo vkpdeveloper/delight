@@ -1,6 +1,7 @@
 import { CircleAlert, CircleX, Info, LocateFixed } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import type { Issue, IssueSeverity } from "@/data/model";
+import { ruleName } from "@/features/issues";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/shell/agent-identity";
 import { useEditor } from "@/shell/context";
@@ -65,7 +66,7 @@ function IssueRow({ issue }: { issue: Issue }) {
             {issue.message}
           </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted-foreground">
-            <span className="font-mono">{issue.rule}</span>
+            <span>{ruleName(issue.rule)}</span>
             {conditions.length > 0 ? (
               <span>{conditions.join(" · ")}</span>
             ) : null}

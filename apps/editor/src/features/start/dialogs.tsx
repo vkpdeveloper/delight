@@ -45,7 +45,7 @@ export function NewProjectDialog({
         <form onSubmit={submit} className="flex flex-col gap-3 p-5">
           <DialogTitle>New project</DialogTitle>
           <DialogDescription>
-            A new .delight file in the projects folder.
+            Give it a name. You can rename it any time.
           </DialogDescription>
           <Field
             label="Project name"
@@ -107,7 +107,7 @@ export function RenameDialog({
         <form onSubmit={submit} className="flex flex-col gap-3 p-5">
           <DialogTitle>Rename project</DialogTitle>
           <DialogDescription>
-            The file keeps its name; the project's name changes for everyone.
+            The new name shows for everyone who works on this project.
           </DialogDescription>
           <Field
             label="Project name"
@@ -152,8 +152,8 @@ export function LocateDialog({
         <div className="flex flex-col gap-3 p-5">
           <DialogTitle>Locate “{row?.name ?? ""}”</DialogTitle>
           <DialogDescription>
-            {row?.fileName} is no longer in the projects folder. Choose the file
-            that holds this project now.
+            This project's file was moved or renamed. Choose the file that holds
+            it now.
           </DialogDescription>
           {candidates.length === 0 ? (
             <p className="text-sm">

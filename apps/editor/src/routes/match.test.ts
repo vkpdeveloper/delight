@@ -19,10 +19,14 @@ describe("matchRoute", () => {
     expect(matchRoute("/render")).toEqual({ kind: "render" });
   });
 
-  it("opens the stand-in editor at /stand-in and everywhere else", () => {
+  it("opens the stand-in editor only at /stand-in", () => {
     expect(matchRoute("/stand-in")).toEqual({ kind: "stand-in" });
-    expect(matchRoute("/p/not-a-project")).toEqual({ kind: "stand-in" });
-    expect(matchRoute("/somewhere")).toEqual({ kind: "stand-in" });
+    expect(matchRoute("/stand-in/")).toEqual({ kind: "stand-in" });
+  });
+
+  it("sends unknown addresses and unreadable project links home", () => {
+    expect(matchRoute("/p/not-a-project")).toEqual({ kind: "start" });
+    expect(matchRoute("/somewhere")).toEqual({ kind: "start" });
   });
 
   it("opens the projects home at / and /start", () => {

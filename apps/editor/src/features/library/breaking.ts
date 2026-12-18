@@ -54,10 +54,18 @@ export function describeChange(change: BreakingChange): string {
   }
 }
 
+/** A property's type as the component editor names it, such as "Choice". */
 function propertySignature(property: ComponentProperty): string {
-  return property.type === "enum"
-    ? `enum (${property.options.join(", ")})`
-    : property.type;
+  switch (property.type) {
+    case "enum":
+      return `a choice of ${property.options.join(", ")}`;
+    case "boolean":
+      return "true or false";
+    case "number":
+      return "a number";
+    default:
+      return "text";
+  }
 }
 
 /** Compares a published definition with a draft and lists breaking changes. */
@@ -224,6 +232,24 @@ export function buildMigration(
   return migration;
 }
 
+/**
+ * Where a problem is, in the words the component editor uses: "Component
+ * name", "Property “label”" or "Variant “size”".
+ */
+export function problemPlace(path: string): string {
+  const [section, name] = path.split(".");
+  const named = (word: string) => {
+    if (name === undefined || name === "") return word;
+    const index = Number(name);
+    return Number.isInteger(index)
+      ? `${word} ${index + 1}`
+      : `${word} “${name}”`;
+  };
+  if (section === "properties") return named("Property");
+  if (section === "variants") return named("Variant");
+  return "Component name";
+}
+
 /** A problem in the draft that stops it from being published. */
 export interface DefinitionProblem {
   message: string;
@@ -241,7 +267,8 @@ export function validateDefinition(
   const problems: DefinitionProblem[] = [];
   if (!JSX_NAME.test(definition.name)) {
     problems.push({
-      message: "Use a JSX name that starts with a capital letter, like Button.",
+      message:
+        "Component names start with a capital letter and use only letters and numbers, like Button.",
       path: "name",
     });
   }
