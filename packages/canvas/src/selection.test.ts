@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  nextSibling,
   resolveClick,
   resolveDrillIn,
   selectChildren,
   selectParents,
-  selectSibling,
   type TraversalTree,
 } from "./selection";
 
@@ -134,12 +134,16 @@ describe("keyboard traversal", () => {
     expect(selectParents(["A"], tree)).toEqual([]);
   });
 
-  it("moves between siblings, wrapping and skipping locked ones", () => {
-    expect(selectSibling(["title1"], tree, 1)).toEqual(["body1"]);
-    expect(selectSibling(["body1"], tree, 1)).toEqual(["title1"]);
-    expect(selectSibling(["title1"], tree, -1)).toEqual(["body1"]);
-    expect(selectSibling(["card1"], tree, 1)).toEqual(["card1"]);
-    expect(selectSibling(["A"], tree, -1)).toEqual(["B"]);
-    expect(selectSibling([], tree, 1)).toEqual([]);
+  it("moves between siblings, skipping locked ones, and stops at the ends", () => {
+    expect(nextSibling(["title1"], tree, 1)).toEqual(["body1"]);
+    expect(nextSibling(["body1"], tree, -1)).toEqual(["title1"]);
+    // Past the last or before the first, Tab leaves the canvas instead of
+    // wrapping round.
+    expect(nextSibling(["body1"], tree, 1)).toBeNull();
+    expect(nextSibling(["title1"], tree, -1)).toBeNull();
+    expect(nextSibling(["card1"], tree, 1)).toBeNull();
+    expect(nextSibling(["A"], tree, 1)).toEqual(["B"]);
+    expect(nextSibling(["B"], tree, 1)).toBeNull();
+    expect(nextSibling([], tree, 1)).toBeNull();
   });
 });

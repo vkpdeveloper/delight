@@ -143,23 +143,29 @@ export function selectParents(
   return next;
 }
 
-/** Tab or Shift+Tab: the next or previous selectable sibling, wrapping. */
-export function selectSibling(
+/**
+ * Tab or Shift+Tab inside the canvas: the next or previous selectable
+ * sibling, or null past the last (or before the first) one, so focus can
+ * leave the canvas there instead of cycling forever (WCAG 2.1.2).
+ */
+export function nextSibling(
   selection: readonly NodeId[],
   tree: TraversalTree,
   direction: 1 | -1,
-): NodeId[] {
+): NodeId[] | null {
   const anchor = selection[direction > 0 ? selection.length - 1 : 0];
-  if (anchor === undefined) return [];
+  if (anchor === undefined) return null;
   const siblings = tree.siblingsOf(anchor);
   const start = siblings.indexOf(anchor);
-  if (start < 0) return [anchor];
-  for (let step = 1; step <= siblings.length; step++) {
-    const i =
-      (start + direction * step + siblings.length * step) % siblings.length;
+  if (start < 0) return null;
+  for (
+    let i = start + direction;
+    i >= 0 && i < siblings.length;
+    i += direction
+  ) {
     const candidate = siblings[i];
     if (candidate !== undefined && tree.isSelectable(candidate))
       return [candidate];
   }
-  return [anchor];
+  return null;
 }
