@@ -174,12 +174,15 @@ export function PresenceCursor({
           type="button"
           {...details.triggerProps}
         >
+          {/* The spaces between the parts don't show in these flex boxes,
+              but they keep the words apart in the label's text, which is
+              checked against its accessible name (WCAG 2.5.3). */}
           <span className="inline-flex items-center gap-1.5">
-            <span>{actor.displayName}</span>
+            <span>{actor.displayName}</span>{" "}
             {kind === undefined ? null : (
               <ClientMark className="opacity-90" kind={kind} />
             )}
-          </span>
+          </span>{" "}
           {writeLabel === undefined ? null : (
             <span
               className="max-w-56 truncate font-normal text-[11px] opacity-90"

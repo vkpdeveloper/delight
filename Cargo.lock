@@ -233,6 +233,7 @@ dependencies = [
  "delight-runtime",
  "delight-server",
  "delight-starter",
+ "delight-store",
  "futures-util",
  "serde",
  "serde_json",

@@ -79,39 +79,37 @@ export function activityWord(activity: Activity): string {
 }
 
 /**
- * The name and client as a label for a control that also shows the name on
- * screen: `Amber Falcon (Codex)`. The client goes in parentheses so the
- * words a person sees, "Amber Falcon", stay together at the start, which is
- * what voice control users say to press it (WCAG 2.5.3).
+ * The name and client as a label for a control that also shows them on
+ * screen: `Amber Falcon, Codex`. Name and client stay in the order a person
+ * sees them, so the words they say to press it are the start of its name
+ * (WCAG 2.5.3). Parentheses would not do: the name check drops words in
+ * brackets, which leaves the visible client out.
  */
 function nameWithClient(actor: Actor): string {
-  const kind = actorClientKind(actor);
-  return kind === undefined
-    ? actor.displayName
-    : `${actor.displayName} (${clientKindLabel(kind)})`;
+  return actorAccessibleName(actor);
 }
 
-/** `Amber Falcon (Codex) · writing`, or `Maya Chen · writing` for a person. */
+/** `Amber Falcon, Codex · writing`, or `Maya Chen · writing` for a person. */
 export function formatActivityLine(actor: Actor, activity: Activity): string {
   return `${nameWithClient(actor)} · ${activityWord(activity)}`;
 }
 
 /**
  * A cursor's label while it shows what it is writing:
- * `Amber Falcon (Codex): Setting the title (writing)`. The visible name and
- * write label come first and in order; client and activity are in
- * parentheses.
+ * `Amber Falcon, Codex: Setting the title, writing`. The visible name,
+ * client and write label come first and in order; the activity follows.
  */
 export function formatWriteLine(
   actor: Actor,
   activity: Activity,
   label: string,
 ): string {
-  return `${nameWithClient(actor)}: ${label} (${activityWord(activity)})`;
+  return `${nameWithClient(actor)}: ${label}, ${activityWord(activity)}`;
 }
 
 const DARK_TEXT = "#161615";
 const LIGHT_TEXT = "#ffffff";
+const BLACK_TEXT = "#000000";
 
 function channel(value: number): number {
   const scaled = value / 255;
@@ -135,7 +133,14 @@ function contrast(a: number, b: number): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** White or near-black, whichever reads better on `background`. */
+/** The contrast that small text needs (WCAG 1.4.3 AA). */
+const SMALL_TEXT_CONTRAST = 4.5;
+
+/**
+ * White or near-black, whichever reads better on `background`. When
+ * neither reaches 4.5:1, as on the pink #d6409f, pure black takes the
+ * near-black's place, which gains the few points needed.
+ */
 export function readableTextColor(background: string): string {
   const bg = luminance(background);
   if (bg === undefined) {
@@ -143,5 +148,10 @@ export function readableTextColor(background: string): string {
   }
   const dark = luminance(DARK_TEXT) ?? 0;
   const light = luminance(LIGHT_TEXT) ?? 1;
-  return contrast(bg, dark) >= contrast(bg, light) ? DARK_TEXT : LIGHT_TEXT;
+  const onDark = contrast(bg, dark);
+  const onLight = contrast(bg, light);
+  if (Math.max(onDark, onLight) >= SMALL_TEXT_CONTRAST) {
+    return onDark >= onLight ? DARK_TEXT : LIGHT_TEXT;
+  }
+  return contrast(bg, 0) >= onLight ? BLACK_TEXT : LIGHT_TEXT;
 }

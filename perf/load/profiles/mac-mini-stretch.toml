@@ -1,0 +1,32 @@
+# Run B (plan section 6): the Mac mini stretch. 100 active writers (5
+# projects' worth of work, repeated across 10 projects, 10 writers each)
+# with 100,000 nodes per project. "100 agents" means 100 active writers, not
+# idle connections or 100 renders. The full run is 10 minutes of warmup and
+# 1,440 measured minutes; anything shorter is a short check, not a gate.
+
+name = "mac-mini-stretch"
+description = "Mac mini, release binary; 100 active writers across 10 projects"
+full_warmup_minutes = 10.0
+full_minutes = 1440.0
+nodes_per_project = 100000
+artboards_per_project = 20
+writer_target_nodes = 300
+seed = 2
+
+[trace]
+write_every_secs = 2.0
+context_every_secs = 10.0
+checkpoint_every_secs = 600.0
+burst_every_secs = 60.0
+
+[targets]
+write_p95_ms = 50.0
+commit_to_paint_p95_ms = 100.0
+queue_drain_secs = 10.0
+
+[[phases]]
+name = "100 writers on 10 projects"
+share = 1.0
+projects = 10
+writers_per_project = 10
+writers_per_artboard = 2

@@ -5,10 +5,12 @@
 //!   runtime, one `AgentSession` per MCP session.
 //! - [`live`] connects each editor tab to the sync hub and runs its writes.
 //! - [`lifecycle`] reports and shuts the runtime down.
+//! - [`history`] serves the editor's version history (W2-05).
 //!
 //! Each later area gets its own file here and one line below.
 
 mod attribution;
+mod history;
 mod issues;
 mod lifecycle;
 mod live;
@@ -86,6 +88,7 @@ pub fn state(config: Config) -> std::io::Result<Arc<AppState>> {
 fn routes(app: &Arc<App>) -> Router<Arc<AppState>> {
     Router::new()
         .merge(attribution::routes(app.clone()))
+        .merge(history::routes(app.clone()))
         .merge(crate::cli::start::routes())
         .merge(render::routes(app.clone()))
 }
