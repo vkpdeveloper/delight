@@ -20,6 +20,7 @@
 
 pub mod classes;
 pub mod components;
+pub mod design_system;
 mod json;
 mod jsx;
 pub mod names;
@@ -332,6 +333,7 @@ pub fn export_with(
                 .ok_or_else(|| not_found(format!("No artboard {}.", node.artboard_id.as_str())))?;
             Exporter::new(snapshot, input, options, mapper, artboard).tsx(node)
         }
+        ExportKind::DesignSystem => design_system::export(snapshot, input, options),
         other => {
             let name = serde_json::to_value(other)
                 .ok()

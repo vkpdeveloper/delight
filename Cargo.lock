@@ -238,6 +238,7 @@ name = "delight-export"
 version = "0.1.0"
 dependencies = [
  "delight-protocol",
+ "delight-starter",
  "serde",
  "serde_json",
  "sha2 0.11.3",
