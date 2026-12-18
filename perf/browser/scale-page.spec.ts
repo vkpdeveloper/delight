@@ -27,7 +27,6 @@ import {
   idleFrameMs,
   LOAD_PROBE,
   mounted,
-  waitForArtboards,
 } from "./support/probes";
 
 /** A screen near the middle of the grid, which the link selects. */
@@ -39,12 +38,17 @@ test("the 100,000-node page pans and zooms at 60 fps", async ({
 }, info) => {
   const server = await DelightServer.start();
   try {
-    await openEditor(page, server, {
-      pageId: SCALE_PAGE,
-      artboardId: MIDDLE,
-      initScripts: [LOAD_PROBE],
-    });
-    const allLoadedAt = await waitForArtboards(page, SCREENS + 1);
+    const allLoadedAt = await openEditor(
+      page,
+      server,
+      {
+        pageId: SCALE_PAGE,
+        artboardId: MIDDLE,
+        artboards: SCREENS + 1,
+        initScripts: [LOAD_PROBE],
+      },
+      "scale-page",
+    );
     const probe = await page.evaluate(() => {
       const load = window.__perfLoad;
       if (!load) return null;

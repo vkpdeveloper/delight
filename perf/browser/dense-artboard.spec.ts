@@ -14,12 +14,7 @@ import {
   tabMemory,
   traced,
 } from "./support/measure";
-import {
-  currentZoom,
-  drive,
-  mounted,
-  waitForArtboards,
-} from "./support/probes";
+import { currentZoom, drive, mounted } from "./support/probes";
 
 test("the dense artboard pans and zooms at 60 fps", async ({
   page,
@@ -27,11 +22,16 @@ test("the dense artboard pans and zooms at 60 fps", async ({
 }, info) => {
   const server = await DelightServer.start();
   try {
-    await openEditor(page, server, {
-      pageId: SCALE_PAGE,
-      artboardId: DENSE_ARTBOARD,
-    });
-    await waitForArtboards(page, SCREENS + 1);
+    await openEditor(
+      page,
+      server,
+      {
+        pageId: SCALE_PAGE,
+        artboardId: DENSE_ARTBOARD,
+        artboards: SCREENS + 1,
+      },
+      "dense-artboard",
+    );
 
     // The whole dense artboard, which the link selected.
     await cameraKey(page, "Shift+Digit2");

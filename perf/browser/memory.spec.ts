@@ -52,8 +52,12 @@ test("repeated navigation leaves little memory behind", async ({
 }, info) => {
   const server = await DelightServer.start();
   try {
-    await openEditor(page, server, { pageId: SCALE_PAGE });
-    await waitForArtboards(page, SCREENS + 1);
+    await openEditor(
+      page,
+      server,
+      { pageId: SCALE_PAGE, artboards: SCREENS + 1 },
+      "memory",
+    );
     await idle(page, 3_000);
     const first = await tabMemory(browser, page, true);
     const firstMounted = await mounted(page);

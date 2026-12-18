@@ -21,7 +21,7 @@ import {
 import { PerfAgent } from "./support/agent";
 import { cameraKey, idle, openEditor } from "./support/editor";
 import { projectBytes, round, saveResult, traced } from "./support/measure";
-import { mounted, waitForArtboards } from "./support/probes";
+import { mounted } from "./support/probes";
 
 const MIDDLE = screenArtboard(97);
 
@@ -39,8 +39,12 @@ test("a token used by thousands of instances repaints only what is in view", asy
 }, info) => {
   const server = await DelightServer.start();
   try {
-    await openEditor(page, server, { pageId: SCALE_PAGE, artboardId: MIDDLE });
-    await waitForArtboards(page, SCREENS + 1);
+    await openEditor(
+      page,
+      server,
+      { pageId: SCALE_PAGE, artboardId: MIDDLE, artboards: SCREENS + 1 },
+      "token-change",
+    );
     // One screen fills the view, with its neighbours at the edges.
     await cameraKey(page, "Shift+Digit2");
     await idle(page, 2_500);

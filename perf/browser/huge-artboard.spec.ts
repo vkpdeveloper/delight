@@ -25,12 +25,7 @@ import {
   tabMemory,
   traced,
 } from "./support/measure";
-import {
-  currentZoom,
-  drive,
-  mounted,
-  waitForArtboards,
-} from "./support/probes";
+import { currentZoom, drive, mounted } from "./support/probes";
 
 const SELECT_BUDGET_MS = 200;
 const PAN_ANSWER_BUDGET_MS = 100;
@@ -183,11 +178,12 @@ test("one huge artboard keeps selection and pan responsive", async ({
 }, info) => {
   const server = await DelightServer.start();
   try {
-    await openEditor(page, server, {
-      pageId: HUGE_PAGE,
-      artboardId: HUGE_ARTBOARD,
-    });
-    await waitForArtboards(page, 1);
+    await openEditor(
+      page,
+      server,
+      { pageId: HUGE_PAGE, artboardId: HUGE_ARTBOARD, artboards: 1 },
+      "huge-artboard",
+    );
 
     await cameraKey(page, "Shift+Digit2");
     await idle(page, 2_000);

@@ -1,37 +1,162 @@
 // Opening the editor on the perf dataset and moving its camera.
 
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { editorPath } from "../../../e2e/support/editor";
 import type { DelightServer } from "../../../e2e/support/server";
 import { PROJECT } from "../dataset";
-import { describeScene, type SceneStats, sceneStats } from "./measure";
-import { type DriveOptions, drive, SOCKET_METER } from "./probes";
+import {
+  describeScene,
+  resultsDir,
+  type SceneStats,
+  sceneStats,
+} from "./measure";
+import {
+  type DriveOptions,
+  drive,
+  SOCKET_METER,
+  waitForArtboards,
+} from "./probes";
 
 export interface OpenOptions {
   pageId: string;
   artboardId?: string;
+  /** Wait until this many artboard snapshots have arrived. */
+  artboards?: number;
   /** More scripts to install before the editor loads. */
   initScripts?: string[];
 }
 
-/** Opens the editor with the socket meter installed; returns when the canvas is on the page. */
+const consoleLines = new WeakMap<Page, string[]>();
+
+function collectConsole(page: Page): void {
+  if (consoleLines.has(page)) return;
+  const lines: string[] = [];
+  consoleLines.set(page, lines);
+  const keep = (line: string) => {
+    lines.push(line);
+    if (lines.length > 200) lines.splice(0, lines.length - 200);
+  };
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") {
+      keep(`${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => keep(`page error: ${error.message}`));
+  page.on("requestfailed", (request) =>
+    keep(
+      `request failed: ${request.url()} ${request.failure()?.errorText ?? ""}`,
+    ),
+  );
+}
+
+/**
+ * Saves what the page and server looked like when a step failed, to
+ * `diagnostics/<name>.json` in the results folder, and returns a short
+ * description for the error.
+ */
+export async function diagnose(
+  page: Page,
+  server: DelightServer,
+  name: string,
+  step: string,
+  error: unknown,
+): Promise<string> {
+  const state = await page
+    .evaluate(() => {
+      const canvas = document.querySelector<HTMLElement>(".dl-canvas");
+      const rect = canvas?.getBoundingClientRect();
+      const meter = window.__perfSocket;
+      return {
+        url: location.href,
+        bodyText: (document.body?.textContent ?? "").slice(0, 600),
+        canvas: canvas
+          ? { width: rect?.width ?? 0, height: rect?.height ?? 0 }
+          : null,
+        world: document.querySelector(".dl-world") !== null,
+        artboardsMounted: document.querySelectorAll(
+          ".dl-world [data-artboard-id]",
+        ).length,
+        nodesMounted: document.querySelectorAll(".dl-world [data-node-id]")
+          .length,
+        socket: meter
+          ? {
+              messages: meter.messages,
+              bytes: meter.bytes,
+              patches: meter.patches,
+              artboardSnapshots: meter.snapshots.length,
+              firstSnapshots: meter.snapshots.slice(0, 5).map((s) => s.id),
+            }
+          : null,
+      };
+    })
+    .catch((reason: unknown) => ({ unreadable: String(reason) }));
+  const serverLog = server.output();
+  const report = {
+    step,
+    error: error instanceof Error ? error.message : String(error),
+    state,
+    console: consoleLines.get(page) ?? [],
+    serverLogTail: serverLog.slice(-6_000),
+  };
+  try {
+    const dir = join(resultsDir(), "diagnostics");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, `${name}.json`),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+  } catch {
+    // The error below still carries the essentials.
+  }
+  return [
+    `${step} failed: ${report.error.split("\n")[0]}`,
+    `page: ${JSON.stringify(state)}`,
+    `console (last 10): ${report.console.slice(-10).join(" | ") || "none"}`,
+    `server log (tail): ${serverLog.slice(-1_500) || "empty"}`,
+  ].join("\n");
+}
+
+/**
+ * Opens the editor with the socket meter installed. Returns when the canvas
+ * is on the page and, with `artboards`, when that many artboard snapshots
+ * have arrived (the time of the last, in page milliseconds); a failure saves
+ * diagnostics first.
+ */
 export async function openEditor(
   page: Page,
   server: DelightServer,
   options: OpenOptions,
-): Promise<void> {
+  name = "open",
+): Promise<number> {
+  collectConsole(page);
   await page.addInitScript(SOCKET_METER);
   for (const script of options.initScripts ?? []) {
     await page.addInitScript(script);
   }
-  await page.goto(
-    server.baseUrl +
-      editorPath(PROJECT, {
-        pageId: options.pageId,
-        artboardId: options.artboardId,
-      }),
-  );
-  await page.locator(".dl-canvas .dl-world").waitFor({ timeout: 120_000 });
+  let step = "loading the editor";
+  try {
+    await page.goto(
+      server.baseUrl +
+        editorPath(PROJECT, {
+          pageId: options.pageId,
+          artboardId: options.artboardId,
+        }),
+    );
+    step = "waiting for the canvas";
+    // The world layer is a 0 x 0 transformed container, never "visible".
+    await page.locator(".dl-canvas").waitFor({ timeout: 120_000 });
+    await page.locator(".dl-canvas .dl-world").waitFor({
+      state: "attached",
+      timeout: 30_000,
+    });
+    if (options.artboards === undefined) return 0;
+    step = `waiting for ${options.artboards} artboard snapshots`;
+    return await waitForArtboards(page, options.artboards);
+  } catch (error) {
+    throw new Error(await diagnose(page, server, name, step, error));
+  }
 }
 
 /** Waits until the camera has stopped moving for `quietMs`. */

@@ -42,17 +42,22 @@ function hardware(): string[] {
     const cores = run("sysctl", ["-n", "hw.ncpu"]);
     const os = run("sw_vers", ["-productVersion"]);
     const build = run("sw_vers", ["-buildVersion"]);
-    const disk = run("diskutil", ["info", "/"]);
+    const disk = run("diskutil", ["info", "/"]) ?? "";
+    const field = (label: string) =>
+      new RegExp(`^\\s*${label}:\\s*(.+)$`, "m")
+        .exec(disk)?.[1]
+        ?.replace(/\s*\(.*$/, "")
+        .trim();
+    const size = field("Disk Size") ?? field("Container Total Space");
+    const solid = field("Solid State");
     const media =
-      disk
-        ?.split("\n")
-        .filter((line) =>
-          /Device \/ Media Name|Solid State|Disk Size|Container Total Space/.test(
-            line,
-          ),
-        )
-        .map((line) => line.replace(/\s+/g, " ").trim())
-        .join("; ") ?? "unknown";
+      [
+        field("Device / Media Name"),
+        size,
+        solid === "Yes" ? "SSD" : solid === "No" ? "not an SSD" : undefined,
+      ]
+        .filter((part) => part)
+        .join(", ") || "unknown";
     lines.push(
       `- **Chip:** ${chip ?? "unknown"} (${cores ?? "?"} cores), ${model ?? ""}`,
     );
@@ -372,6 +377,30 @@ export default async function globalTeardown(): Promise<void> {
       `- **What the canvas touched:** ${token.repaint.changedTokenLayers} token layers, ${token.repaint.changedOtherLayers} other layers, ${token.repaint.remountedLayers} layers mounted again and ${token.repaint.unmountedLayers} unmounted.`,
       "",
     );
+  }
+
+  // ---- diagnostics
+  const diagDir = join(dir, "diagnostics");
+  const diagnostics = existsSync(diagDir) ? readdirSync(diagDir).sort() : [];
+  if (diagnostics.length > 0) {
+    out.push("## Diagnostics", "");
+    out.push(
+      "A spec saved these when a step failed before it could measure:",
+      "",
+    );
+    for (const file of diagnostics) {
+      const report = read(diagDir, file.replace(/\.json$/, ""));
+      if (!report) continue;
+      const state = report.state ?? {};
+      out.push(
+        `- **${file.replace(/\.json$/, "")}:** ${report.step}: ${String(report.error).split("\n")[0]}`,
+        `  - Page: canvas ${state.canvas ? `${Math.round(state.canvas.width)} x ${Math.round(state.canvas.height)}` : "missing"}, ${state.artboardsMounted ?? "?"} artboards and ${state.nodesMounted ?? "?"} layers mounted; socket ${state.socket ? `${state.socket.messages} messages, ${state.socket.bytes} bytes, ${state.socket.artboardSnapshots} artboard snapshots` : "not seen"}.`,
+        `  - Page text: ${JSON.stringify(String(state.bodyText ?? "").slice(0, 160))}`,
+        `  - Console: ${(report.console as string[]).slice(-3).join(" | ") || "nothing logged"}`,
+        `  - Full details: [diagnostics/${file}](diagnostics/${file})`,
+      );
+    }
+    out.push("");
   }
 
   // ---- traces
