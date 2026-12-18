@@ -226,6 +226,7 @@ impl Engine {
                 result: result.clone(),
             },
             cursor: built.cursor,
+            reshaped_artboards: built.reshaped,
         };
         Ok(Planned::Ready(Box::new(Plan {
             commit,
@@ -718,6 +719,7 @@ struct Built {
     project: delight_protocol::Project,
     changes: Vec<Change>,
     artboards_out: BTreeMap<ArtboardId, ArtboardOut>,
+    reshaped: BTreeSet<ArtboardId>,
     changed_variables: Vec<VariableId>,
     changed_components: Vec<ComponentId>,
     link: String,
@@ -817,6 +819,8 @@ fn build(staged: &Staged<'_>) -> Built {
         }
     }
     let mut artboards_out = BTreeMap::new();
+    // Artboards whose own record changed, not only their revision.
+    let mut reshaped: BTreeSet<ArtboardId> = BTreeSet::new();
     for id in &artboard_ids {
         let before = base.artboard(id);
         let after = staged.artboard(id);
@@ -828,6 +832,7 @@ fn build(staged: &Staged<'_>) -> Built {
             }
             (None, Some(mut artboard)) => {
                 document_changed = true;
+                reshaped.insert(id.clone());
                 artboard.revision = 1;
                 artboard.last_edited_by = Some(actor.clone());
                 artboards_out.insert(
@@ -844,9 +849,13 @@ fn build(staged: &Staged<'_>) -> Built {
                 let mut same_fields = artboard.clone();
                 same_fields.page_id = before.page_id.clone();
                 same_fields.order = before.order.clone();
-                let bumped = content_changed.contains(id) || same_fields != before;
+                let record_changed = same_fields != before;
+                let bumped = content_changed.contains(id) || record_changed;
                 if !bumped && !placement {
                     continue;
+                }
+                if record_changed || placement {
+                    reshaped.insert(id.clone());
                 }
                 document_changed |= placement;
                 if bumped {
@@ -1068,6 +1077,7 @@ fn build(staged: &Staged<'_>) -> Built {
         project,
         changes,
         artboards_out,
+        reshaped,
         changed_variables,
         changed_components,
         link,

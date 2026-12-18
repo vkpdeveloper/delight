@@ -10,8 +10,8 @@ use delight_engine::DocumentRead;
 use delight_lint::{LintContext, LintRun, reconcile};
 use delight_protocol::sync::{Change, IssueChanged, Removed};
 use delight_protocol::{
-    ActorId, Artboard, ArtboardId, ExceptionId, Issue, IssueId, IssueSource, IssueStatus, NodeId,
-    PolicyException, Revision,
+    ActorId, Artboard, ArtboardId, ComponentId, ExceptionId, Issue, IssueId, IssueSource,
+    IssueStatus, NodeId, PolicyException, Revision,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -84,9 +84,14 @@ impl Revalidator {
         }
         let library = library_of(view);
         let ctx = self.context(view, &library, now);
+        let components: BTreeSet<&ComponentId> = library
+            .components
+            .iter()
+            .map(|component| &component.id)
+            .collect();
         let mut working: Vec<Issue> = existing
             .iter()
-            .filter(|issue| still_exists(view, issue))
+            .filter(|issue| still_exists(view, &components, issue))
             .cloned()
             .collect();
         let mut checked = BTreeMap::new();
@@ -104,7 +109,16 @@ impl Revalidator {
                 .collect()
         };
         for (artboard, only) in artboards {
-            let nodes = artboard_nodes(view, &artboard.id);
+            // Only the listed layers are linted, so only they are read: a
+            // walk of the whole artboard costs a query per layer.
+            let nodes = match &only {
+                Some(ids) => ids
+                    .iter()
+                    .filter_map(|id| view.node(id))
+                    .filter(|node| node.artboard_id == artboard.id)
+                    .collect(),
+                None => artboard_nodes(view, &artboard.id),
+            };
             let changed: Option<Vec<NodeId>> =
                 only.as_ref().map(|ids| ids.iter().cloned().collect());
             let target = ctx.target(&artboard);
@@ -259,7 +273,11 @@ pub(crate) fn place(view: &dyn DocumentRead, artboard: &Artboard, issue: &mut Is
 }
 
 /// Whether the element a finding is on still exists.
-fn still_exists(view: &dyn DocumentRead, issue: &Issue) -> bool {
+fn still_exists(
+    view: &dyn DocumentRead,
+    components: &BTreeSet<&ComponentId>,
+    issue: &Issue,
+) -> bool {
     issue
         .artboard_id
         .as_ref()
@@ -271,7 +289,7 @@ fn still_exists(view: &dyn DocumentRead, issue: &Issue) -> bool {
         && issue
             .component_id
             .as_ref()
-            .is_none_or(|id| view.component(id).is_some())
+            .is_none_or(|id| components.contains(id))
 }
 
 /// Open findings from other checkers (the shadcn lint, rendered checks) on

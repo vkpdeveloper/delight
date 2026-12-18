@@ -111,7 +111,7 @@ impl Checks for IssueChecks {
         if only_issues(&commit.changes) {
             return FollowUp::default();
         }
-        let scope = RecheckScope::from_changes(doc, &commit.changes);
+        let scope = RecheckScope::from_commit(doc, commit);
         if scope.is_empty() {
             return FollowUp::default();
         }

@@ -15,7 +15,7 @@ use delight_protocol::{
     PropKey, PropValue, WriteRequest,
 };
 use serde_json::json;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 const NOW: &str = "2026-12-18T10:00:00Z";
@@ -29,6 +29,8 @@ struct Project {
     title: NodeId,
     issues: Vec<Issue>,
     revalidator: Revalidator,
+    /// What the last write asked to be checked again.
+    last_scope: RecheckScope,
 }
 
 fn agent(name: &str, client: ClientKind, client_name: &str) -> Actor {
@@ -122,6 +124,7 @@ impl Project {
             title,
             issues: Vec::new(),
             revalidator: Revalidator::new(checks_actor()),
+            last_scope: RecheckScope::default(),
         }
     }
 
@@ -164,10 +167,13 @@ impl Project {
             "no runner here, so the check is unavailable, never passed"
         );
         let commit = outcome.commit.expect("committed");
-        let recheck = self.writer.read(|doc| {
-            let scope = RecheckScope::from_changes(doc, &commit.changes);
-            self.revalidator.recheck(doc, &self.issues, &scope, NOW)
-        });
+        let scope = self
+            .writer
+            .read(|doc| RecheckScope::from_commit(doc, &commit));
+        let recheck = self
+            .writer
+            .read(|doc| self.revalidator.recheck(doc, &self.issues, &scope, NOW));
+        self.last_scope = scope;
         if !recheck.is_unchanged() {
             let stored = self
                 .writer
@@ -328,4 +334,44 @@ fn removing_a_layer_drops_its_findings() {
         false,
     );
     assert!(project.finding(&card).is_none());
+}
+
+#[test]
+fn an_edit_to_one_layer_rechecks_only_that_layer() {
+    let mut project = Project::new();
+    let codex = agent("Amber Falcon", ClientKind::Codex, "codex-mcp-client");
+    let card = project.card.clone();
+    let recheck = project.write(&codex, vec![project.paint(&card, "#123456")], false);
+    assert_eq!(
+        project.last_scope.artboards,
+        BTreeMap::from([(
+            project.artboard.clone(),
+            Some(BTreeSet::from([card.clone()]))
+        )]),
+        "the artboard only took a new revision, so only the painted layer is linted"
+    );
+    assert!(recheck.checked.contains_key(&project.artboard));
+    assert!(project.finding(&card).is_some());
+}
+
+#[test]
+fn resizing_an_artboard_rechecks_it_whole() {
+    let mut project = Project::new();
+    let kuru = person("Kuru");
+    let op = Op::UpdateArtboard(delight_protocol::UpdateArtboard {
+        artboard_id: project.artboard.clone(),
+        name: None,
+        x: None,
+        y: None,
+        width: Some(1440.0),
+        height: None,
+        modes: None,
+        locked: None,
+    });
+    project.write(&kuru, vec![op], false);
+    assert_eq!(
+        project.last_scope.artboards,
+        BTreeMap::from([(project.artboard.clone(), None)]),
+        "the artboard's own record changed, so all of it is linted"
+    );
 }
