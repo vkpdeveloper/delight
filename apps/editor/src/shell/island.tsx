@@ -31,6 +31,24 @@ export function Island({
 }: IslandProps) {
   const ref = useRef<HTMLElement>(null);
   const wasOpen = useRef(open);
+  // Where focus was when the drawer opened, to hand it back on close.
+  const returnTo = useRef<Element | null>(null);
+  // Whether focus was last inside the island. Turning the island inert can
+  // drop focus to the page body before the close below runs, so the close
+  // can't rely on finding focus still inside.
+  const focusInside = useRef(false);
+
+  useEffect(() => {
+    const track = (event: FocusEvent) => {
+      const element = ref.current;
+      focusInside.current =
+        element !== null &&
+        event.target instanceof Node &&
+        element.contains(event.target);
+    };
+    document.addEventListener("focusin", track, true);
+    return () => document.removeEventListener("focusin", track, true);
+  }, []);
 
   useEffect(() => {
     const element = ref.current;
@@ -44,6 +62,7 @@ export function Island({
     // the window's edge would open its tooltip out there too.
     if (opened && layout === "pane") {
       const before = document.activeElement;
+      returnTo.current = before;
       return afterSlide(element, () => {
         if (document.activeElement !== before) return;
         if (element.contains(document.activeElement)) return;
@@ -53,15 +72,30 @@ export function Island({
       });
     }
 
-    // Hiding an island that holds focus hands focus back to its opener, or
-    // to the canvas, rather than leaving it nowhere.
-    if (closed && element.contains(document.activeElement)) {
+    // Hiding an island that holds focus hands focus back to where it was
+    // when the drawer opened, else to the drawer's button, else to the
+    // canvas, rather than leaving it nowhere.
+    const active = document.activeElement;
+    const lost =
+      active === null || active === document.body || element.contains(active);
+    if (closed && lost && focusInside.current) {
+      focusInside.current = false;
+      const previous = returnTo.current;
+      returnTo.current = null;
       const opener = Array.from(
         document.querySelectorAll<HTMLElement>(
           `[data-drawer-trigger="${side}"]`,
         ),
       ).find((candidate) => !candidate.closest("[inert]"));
-      (opener ?? document.getElementById("canvas"))?.focus();
+      const target =
+        previous instanceof HTMLElement &&
+        previous.isConnected &&
+        previous !== document.body &&
+        !element.contains(previous) &&
+        !previous.closest("[inert]")
+          ? previous
+          : (opener ?? document.getElementById("canvas"));
+      target?.focus({ preventScroll: true });
     }
     return undefined;
   }, [open, layout, side]);
