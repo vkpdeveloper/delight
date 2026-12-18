@@ -4,6 +4,7 @@
 // focus. People are circles, agents rounded squares.
 
 import type { Actor } from "@delight/protocol";
+import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ActorDetails, useDetailsDisclosure } from "./actor-details";
 import {
@@ -84,10 +85,12 @@ export function ActorBadge({
   className,
 }: ActorBadgeProps) {
   const details = useDetailsDisclosure();
+  const trigger = useRef<HTMLButtonElement>(null);
   const kind = actorClientKind(actor);
   return (
     <span className="relative inline-flex min-w-0">
       <button
+        ref={trigger}
         aria-pressed={pressed}
         className={cn(
           "inline-flex min-w-0 items-center gap-1.5 rounded-md text-foreground text-xs outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
@@ -123,7 +126,9 @@ export function ActorBadge({
             aria-hidden={actionLabel === undefined ? undefined : true}
             className="contents"
           >
-            <span className="truncate font-medium">{actor.displayName}</span>
+            <span className="truncate font-medium" data-actor-name="">
+              {actor.displayName}
+            </span>
             {kind === undefined ? null : (
               <ClientMark
                 className="text-muted-foreground"
@@ -135,11 +140,7 @@ export function ActorBadge({
         )}
       </button>
       {details.open ? (
-        <ActorDetails
-          actor={actor}
-          className="top-full left-0 mt-1"
-          id={details.id}
-        />
+        <ActorDetails actor={actor} anchor={trigger} id={details.id} />
       ) : null}
     </span>
   );

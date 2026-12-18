@@ -1,3 +1,4 @@
+import type { Library } from "@delight/protocol";
 import {
   cleanup,
   fireEvent,
@@ -10,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPONENT_DRAG_TYPE, componentDropOp } from "./drag";
 import { BUTTON, CARD, fixtureLibrary } from "./fixtures";
 import { LibraryPanel } from "./library-panel";
-import type { InsertTarget } from "./types";
+import type { InsertTarget, RenderThumbnail } from "./types";
 
 afterEach(cleanup);
 
@@ -36,18 +37,23 @@ function dragData() {
 }
 
 function setup(
-  props: { insertTarget?: InsertTarget } = { insertTarget: target },
+  props: {
+    insertTarget?: InsertTarget;
+    library?: Library;
+    renderThumbnail?: RenderThumbnail;
+  } = { insertTarget: target },
 ) {
   const onInsert = vi.fn();
   const onLocateDefinition = vi.fn();
   const onEditComponent = vi.fn();
   render(
     <LibraryPanel
-      library={fixtureLibrary()}
+      library={props.library ?? fixtureLibrary()}
       insertTarget={props.insertTarget}
       onInsert={onInsert}
       onLocateDefinition={onLocateDefinition}
       onEditComponent={onEditComponent}
+      renderThumbnail={props.renderThumbnail}
     />,
   );
   return { onInsert, onLocateDefinition, onEditComponent };
@@ -57,7 +63,10 @@ function listedNames() {
   const list = screen.getByRole("list", { name: "Component list" });
   return within(list)
     .getAllByRole("button", { expanded: false })
-    .map((button) => button.querySelector(".truncate")?.textContent ?? "");
+    .map(
+      (button) =>
+        button.querySelector("[data-component-name]")?.textContent ?? "",
+    );
 }
 
 describe("LibraryPanel", () => {
@@ -204,5 +213,59 @@ describe("LibraryPanel", () => {
       screen.getByRole("button", { name: "Insert Button with size sm" }),
     );
     expect(onInsert).not.toHaveBeenCalled();
+  });
+  it("shows the whole name of a long component, breaking between words", () => {
+    const library = fixtureLibrary();
+    const button = library.components.find((item) => item.id === BUTTON);
+    if (!button) throw new Error("The fixture has no Button.");
+    library.components.push({
+      ...button,
+      id: "cmp_dropdownmenucheckboxitem",
+      name: "DropdownMenuCheckboxItem",
+    });
+    setup({ insertTarget: target, library });
+    expect(listedNames()).toContain("DropdownMenuCheckboxItem");
+    const name = screen
+      .getByRole("button", { name: "DropdownMenuCheckboxItem" })
+      .querySelector("[data-component-name]");
+    expect(name?.querySelectorAll("wbr")).toHaveLength(3);
+    expect(name?.className).not.toContain("truncate");
+  });
+
+  it("draws a thumbnail for each component and each variant option", () => {
+    const renderThumbnail = vi.fn<RenderThumbnail>((definition, variants) => (
+      <span data-testid="thumbnail">
+        {definition.name} {Object.values(variants).join(" ")}
+      </span>
+    ));
+    const { onInsert } = setup({ insertTarget: target, renderThumbnail });
+    expect(renderThumbnail).toHaveBeenCalledWith(
+      expect.objectContaining({ id: BUTTON }),
+      { variant: "primary", size: "md" },
+    );
+    expect(renderThumbnail).toHaveBeenCalledWith(
+      expect.objectContaining({ id: CARD }),
+      {},
+    );
+    for (const thumbnail of screen.queryAllByTestId("thumbnail")) {
+      expect(thumbnail.closest("[aria-hidden='true']")).not.toBeNull();
+    }
+
+    const toggle = screen.getByRole("button", {
+      name: "Button",
+      expanded: false,
+    });
+    expect(toggle).toHaveAccessibleDescription("2 variants, Protected");
+    fireEvent.click(toggle);
+    const sizes = screen.getByRole("list", { name: "Button size options" });
+    const large = within(sizes).getByRole("button", {
+      name: "Insert Button with size lg",
+    });
+    expect(large).toHaveTextContent("Button primary lg");
+    fireEvent.click(large);
+    expect(onInsert.mock.calls[0]?.[0].nodes[0].instance.variants).toEqual({
+      variant: "primary",
+      size: "lg",
+    });
   });
 });
