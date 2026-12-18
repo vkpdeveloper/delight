@@ -1,0 +1,3 @@
+{{LINK}}
+
+This is Atom.delight, a new file started from the bundled starter. Set up Atom's foundation: the palette, type scale, spacing and core controls. Put the core controls on a specimen artboard, inspect it, and save a checkpoint named Foundation.

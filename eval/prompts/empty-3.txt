@@ -1,0 +1,3 @@
+I've selected the payment action on the compact option: {{NODE_LINK}}
+
+Make just that one secondary.
