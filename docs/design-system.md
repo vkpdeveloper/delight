@@ -87,10 +87,10 @@ All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc w
 | Border        | #E6E4DF | The one hairline color                                                     |
 | Text          | #1C1B19 | Main text and values (17:1 on white)                                       |
 | Muted text    | #6B6862 | Labels, section icons, placeholders (5.5:1 on white)                       |
-| Faint text    | #8A877F | Disabled text and decorative hints only                                    |
+| Faint text    | #8A877F | Disabled text and decorative marks only; never text a person reads (3.6:1) |
 | Iris          | #5452D1 | Selection, focus ring, primary button, active tool, links (6:1 with white) |
 | Iris soft     | #EEEEFC | Selected layer row, active tool background                                 |
-| Destructive   | #DC2626 | Delete and error text                                                      |
+| Destructive   | #B91C1C | Delete and error text, white text on it (4.5:1 on its own 12% tint)        |
 
 ### Dark editor theme (proposed)
 
@@ -108,7 +108,7 @@ All text pairs below meet WCAG 2.2 AA (4.5:1 or better), checked when this doc w
 | Faint text               | #77756F                          |
 | Iris                     | #8F8CF7, with #17162B text on it |
 | Iris soft                | #26254A                          |
-| Destructive              | #F87171                          |
+| Destructive              | #F87171, with #161615 text on it |
 
 ### Agent colors (proposed)
 
@@ -326,7 +326,8 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --muted-foreground: #6b6862;
   --accent: #f0efeb; /* hover */
   --accent-foreground: #1c1b19;
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
   --border: #e6e4df;
   --input: #f6f5f2;
   --ring: #5452d1;
@@ -366,6 +367,7 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --accent: #2c2c29;
   --accent-foreground: #edece8;
   --destructive: #f87171;
+  --destructive-foreground: #161615;
   --border: #34332f;
   --input: #2a2a27;
   --ring: #8f8cf7;
@@ -402,6 +404,7 @@ The chrome tokens below sit on `:root` and `.dark`. Artboards render inside thei
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
