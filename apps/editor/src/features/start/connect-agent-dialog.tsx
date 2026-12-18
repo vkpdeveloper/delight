@@ -1,17 +1,13 @@
-// Connect an agent: make one token, pick your agent from a row of tiles, and
-// copy the one command that adds Delight's MCP server to it. "Other agents"
-// gives a prompt any agent can follow instead. The last agent picked is
-// remembered in this browser; the token lives only in this page's memory,
-// because the server shows it once.
+// Connect an agent: make a token, then copy one prompt that has the agent add
+// Delight to its own MCP settings. Agents know how to add their own MCP
+// servers, so there is nothing to pick and no command to run. The agents
+// that can do it are shown below the prompt. The token lives only in this
+// page's memory, because the server shows it once.
 
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import { Tabs as BaseTabs } from "@base-ui/react/tabs";
-import { Check, Copy, KeyRound, MessageSquareText, X } from "lucide-react";
+import { Check, Copy, KeyRound, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import {
-  AgentLogo,
-  type AgentLogoName,
-} from "@/components/agent-logo/agent-logo";
+import { AgentLogo } from "@/components/agent-logo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,15 +19,7 @@ import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
-import {
-  AGENT_TOOLS,
-  type AgentTool,
-  agentSetup,
-  isAgentTool,
-  type SetupCommand,
-  tokenName,
-} from "./agent-setup";
-import { initialAgentTool, saveAgentTool } from "./home-preferences";
+import { agentPrompt, SUPPORTED_AGENTS, tokenName } from "./agent-setup";
 
 export interface ConnectAgentDialogProps {
   open: boolean;
@@ -46,98 +34,29 @@ export interface ConnectAgentDialogProps {
 
 const COPIED_MS = 2000;
 
-const LOGOS: Record<Exclude<AgentTool, "other">, AgentLogoName> = {
-  claudeCode: "claudeCode",
-  codex: "codex",
-  cursor: "cursor",
-  copilot: "copilot",
-  antigravity: "antigravity",
-  claudeDesktop: "claude",
-  opencode: "opencode",
-  junie: "junie",
-};
-
 function defaultDescribe(error: unknown): string {
   return readableError(error, "Try again.");
 }
 
-/** Copies text and remembers which button did it, for a moment. */
+/** Copies text, and says so for a moment. */
 function useCopy() {
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = useCallback(async (key: string, text: string) => {
+  const copy = useCallback(async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setFailed(false);
-      setCopied(key);
+      setCopied(true);
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setCopied(null), COPIED_MS);
+      timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
     } catch {
-      setCopied(null);
+      setCopied(false);
       setFailed(true);
     }
   }, []);
   return { copied, failed, copy };
-}
-
-type Copier = ReturnType<typeof useCopy>;
-
-function ToolLogo({ tool }: { tool: AgentTool }) {
-  if (tool === "other") {
-    return <Icon icon={MessageSquareText} className="size-6" />;
-  }
-  return <AgentLogo name={LOGOS[tool]} className="size-6" />;
-}
-
-function CommandBlock({
-  id,
-  command,
-  ready,
-  copier,
-  tall,
-}: {
-  id: string;
-  command: SetupCommand;
-  /** False until a token is filled in; copying waits for it. */
-  ready: boolean;
-  copier: Copier;
-  tall: boolean;
-}) {
-  const done = copier.copied === id;
-  const captionId = useId();
-  return (
-    <figure aria-labelledby={captionId} className="m-0 flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <figcaption
-          id={captionId}
-          className="min-w-0 flex-1 text-muted-foreground text-xs"
-        >
-          {command.label}
-        </figcaption>
-        <Button
-          variant={done ? "ghost" : "secondary"}
-          size="sm"
-          disabled={!ready}
-          onClick={() => void copier.copy(id, command.code)}
-          className={cn(done && "text-iris hover:text-iris")}
-        >
-          <Icon icon={done ? Check : Copy} />
-          {done ? "Copied" : command.copyLabel}
-        </Button>
-      </div>
-      <pre
-        className={cn(
-          "m-0 overflow-auto whitespace-pre-wrap break-all rounded-md bg-field px-3 py-2.5 font-mono text-2xs text-foreground",
-          tall ? "max-h-56" : "max-h-36",
-          !ready && "text-muted-foreground",
-        )}
-      >
-        <code>{command.code}</code>
-      </pre>
-    </figure>
-  );
 }
 
 export function ConnectAgentDialog({
@@ -147,24 +66,19 @@ export function ConnectAgentDialog({
   pair,
   describeError = defaultDescribe,
 }: ConnectAgentDialogProps) {
-  const [tool, setTool] = useState<AgentTool>(initialAgentTool);
-  // One token for this visit, filled in to every command. Never stored: the
+  // One token for this visit, filled in to the prompt. Never stored: the
   // server shows it once.
   const [token, setToken] = useState<string | null>(null);
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const copier = useCopy();
+  const { copied, failed, copy } = useCopy();
   const makeButton = useRef<HTMLButtonElement>(null);
-  const tileList = useRef<HTMLDivElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const promptCaption = useId();
+  const agentsHeading = useId();
 
-  const setup = agentSetup(tool, { url: mcpUrl, token });
   const ready = token !== null;
-
-  const choose = (next: unknown) => {
-    if (!isAgentTool(next)) return;
-    setTool(next);
-    saveAgentTool(next);
-  };
+  const prompt = agentPrompt({ url: mcpUrl, token });
 
   const makeToken = async () => {
     if (pairing) return;
@@ -179,19 +93,18 @@ export function ConnectAgentDialog({
     }
   };
 
-  const copiedSomething = copier.copied !== null;
+  // Once the token is in, the next thing to do is copy the prompt.
+  useEffect(() => {
+    if (ready) copyButton.current?.focus();
+  }, [ready]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="w-[min(800px,calc(100vw-24px))]"
-        // Start on the next thing to do: making the token, then the agent.
+        className="w-[min(600px,calc(100vw-24px))]"
+        // Start on the next thing to do: making the token, then copying.
         initialFocus={() =>
-          (ready
-            ? tileList.current?.querySelector<HTMLElement>(
-                '[role="tab"][aria-selected="true"]',
-              )
-            : makeButton.current) ?? true
+          (ready ? copyButton.current : makeButton.current) ?? true
         }
       >
         <div className="flex items-start gap-3 px-5 pt-5 pb-4">
@@ -200,7 +113,8 @@ export function ConnectAgentDialog({
               Connect an agent
             </DialogTitle>
             <DialogDescription className="text-sm">
-              Make a token, pick your agent, and run one command.
+              Make a token, then paste the prompt into your agent. It adds
+              Delight to its own settings.
             </DialogDescription>
           </div>
           <BaseDialog.Close
@@ -217,8 +131,8 @@ export function ConnectAgentDialog({
               />
               <p className="min-w-0 flex-1 text-sm">
                 {ready
-                  ? "Token ready. It's in every command below until you reload this page."
-                  : "Your agent signs in to Delight with a token. Make one to fill in the commands."}
+                  ? "Token ready. It's in the prompt below until you reload this page."
+                  : "Your agent signs in to Delight with a token. Make one to fill in the prompt."}
               </p>
               {ready ? null : (
                 <Button
@@ -239,78 +153,74 @@ export function ConnectAgentDialog({
             ) : null}
           </div>
 
-          <BaseTabs.Root
-            value={tool}
-            onValueChange={choose}
-            className="flex flex-col gap-4"
+          <figure
+            aria-labelledby={promptCaption}
+            className="m-0 flex flex-col gap-1.5"
           >
-            <BaseTabs.List
-              ref={tileList}
-              aria-label="Agent"
-              className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9"
-            >
-              {AGENT_TOOLS.map((each) => (
-                <BaseTabs.Tab
-                  key={each.id}
-                  value={each.id}
-                  className="flex min-h-19 select-none flex-col items-center justify-center gap-2 rounded-lg bg-canvas px-1 py-3 text-center text-foreground text-xs outline-none ring-1 ring-border transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-active:bg-iris-soft data-active:font-medium data-active:text-iris data-active:ring-2 data-active:ring-iris"
-                >
-                  <ToolLogo tool={each.id} />
-                  <span className="leading-tight">{each.label}</span>
-                </BaseTabs.Tab>
-              ))}
-            </BaseTabs.List>
-
-            {AGENT_TOOLS.map((each) => (
-              <BaseTabs.Panel
-                key={each.id}
-                value={each.id}
-                className="flex flex-col gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-popover"
+            <div className="flex items-center gap-2">
+              <figcaption
+                id={promptCaption}
+                className="min-w-0 flex-1 text-muted-foreground text-xs"
               >
-                {each.id === tool ? (
-                  <>
-                    <p className="text-sm">{setup.intro}</p>
-                    {setup.commands.map((command, index) => (
-                      <CommandBlock
-                        key={command.label}
-                        id={`${tool}:${index}`}
-                        command={command}
-                        ready={ready}
-                        copier={copier}
-                        tall={tool === "other"}
-                      />
-                    ))}
-                    {setup.note ? (
-                      <p className="text-muted-foreground text-xs">
-                        {setup.note}
-                      </p>
-                    ) : null}
-                  </>
-                ) : null}
-              </BaseTabs.Panel>
-            ))}
-          </BaseTabs.Root>
+                Prompt
+              </figcaption>
+              <Button
+                ref={copyButton}
+                variant={copied ? "ghost" : "secondary"}
+                size="sm"
+                disabled={!ready}
+                onClick={() => void copy(prompt)}
+                className={cn(copied && "text-iris hover:text-iris")}
+              >
+                <Icon icon={copied ? Check : Copy} />
+                {copied ? "Copied" : "Copy prompt"}
+              </Button>
+            </div>
+            <pre
+              className={cn(
+                "m-0 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-field px-3 py-2.5 font-mono text-2xs text-foreground",
+                !ready && "text-muted-foreground",
+              )}
+            >
+              <code>{prompt}</code>
+            </pre>
+          </figure>
+
+          <section
+            aria-labelledby={agentsHeading}
+            className="flex flex-col gap-2.5"
+          >
+            <h3
+              id={agentsHeading}
+              className="font-normal text-muted-foreground text-xs"
+            >
+              Works with
+            </h3>
+            <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-2.5 p-0">
+              {SUPPORTED_AGENTS.map((agent) => (
+                <li
+                  key={agent.logo}
+                  className="flex items-center gap-1.5 text-xs"
+                >
+                  <AgentLogo
+                    name={agent.logo}
+                    variant="tile"
+                    className="size-5"
+                  />
+                  {agent.label}
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground text-xs">
+              Any other agent that can add an MCP server works too.
+            </p>
+          </section>
         </div>
 
-        <div className="flex items-center gap-2 border-border border-t px-5 py-2.5 text-xs">
-          <span className="shrink-0 text-muted-foreground">MCP address</span>
-          <code className="min-w-0 flex-1 truncate font-mono text-2xs">
-            {mcpUrl}
-          </code>
-          <IconButton
-            label={copier.copied === "address" ? "Copied" : "Copy MCP address"}
-            icon={copier.copied === "address" ? Check : Copy}
-            tooltipSide="top"
-            onClick={() => void copier.copy("address", mcpUrl)}
-            className={cn(
-              copier.copied === "address" && "text-iris hover:text-iris",
-            )}
-          />
-        </div>
         <span role="status" className="sr-only">
-          {copier.failed
-            ? "Couldn't copy. Select the text and copy it yourself."
-            : copiedSomething
+          {failed
+            ? "Couldn't copy. Select the prompt and copy it yourself."
+            : copied
               ? "Copied"
               : ""}
         </span>

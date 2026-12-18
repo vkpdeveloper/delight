@@ -608,7 +608,7 @@ export function StartScreen({
                       id="connect-agent-description"
                       className="text-muted-foreground"
                     >
-                      Set up Claude Code, Codex, Cursor or another agent.
+                      Make a token and give your agent one prompt.
                     </span>
                   </span>
                 </button>
