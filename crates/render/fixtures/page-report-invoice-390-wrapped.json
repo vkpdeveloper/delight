@@ -1,0 +1,110 @@
+{
+  "jobId": "rnd_fixture0001",
+  "width": 390,
+  "height": 844,
+  "viewport": {
+    "width": 390,
+    "height": 900,
+    "deviceScaleFactor": 1
+  },
+  "fonts": ["Geist Variable", "ui-sans-serif (fallback)"],
+  "nodes": [
+    {
+      "nodeId": "n_billingmain1",
+      "x": 0,
+      "y": 0,
+      "width": 390,
+      "height": 844,
+      "clientWidth": 390,
+      "clientHeight": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "textOverflow": "clip",
+      "outOfFlow": false,
+      "shown": true
+    },
+    {
+      "nodeId": "n_billingtitle",
+      "parentId": "n_billingmain1",
+      "x": 24,
+      "y": 24,
+      "width": 342,
+      "height": 32,
+      "clientWidth": 342,
+      "clientHeight": 32,
+      "scrollWidth": 342,
+      "scrollHeight": 32,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "textOverflow": "clip",
+      "outOfFlow": false,
+      "shown": true
+    },
+    {
+      "nodeId": "n_invoicenum01",
+      "parentId": "n_billingmain1",
+      "x": 24,
+      "y": 72,
+      "width": 342,
+      "height": 48,
+      "clientWidth": 342,
+      "clientHeight": 48,
+      "scrollWidth": 342,
+      "scrollHeight": 48,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "textOverflow": "clip",
+      "outOfFlow": false,
+      "shown": true
+    }
+  ],
+  "text": [
+    {
+      "nodeId": "n_billingtitle",
+      "text": "Billing",
+      "color": {
+        "r": 10,
+        "g": 10,
+        "b": 10,
+        "a": 1
+      },
+      "background": {
+        "r": 255,
+        "g": 255,
+        "b": 255,
+        "a": 1
+      },
+      "backgroundKnown": true,
+      "fontSize": 24,
+      "fontWeight": 600
+    },
+    {
+      "nodeId": "n_invoicenum01",
+      "text": "Invoice INV 2026 0412 8873 5519 0034 7781 2290",
+      "color": {
+        "r": 10,
+        "g": 10,
+        "b": 10,
+        "a": 1
+      },
+      "background": {
+        "r": 255,
+        "g": 255,
+        "b": 255,
+        "a": 1
+      },
+      "backgroundKnown": true,
+      "fontSize": 16,
+      "fontWeight": 400
+    }
+  ],
+  "accessibility": [],
+  "clip": {
+    "x": 0,
+    "y": 0,
+    "width": 390,
+    "height": 844
+  }
+}
