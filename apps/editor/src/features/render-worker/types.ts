@@ -117,8 +117,7 @@ export interface PageReport {
 }
 
 export type PageAnswer =
-  | ({ status: "rendered" } & PageReport)
-  | { status: "failed"; reason: string };
+  ({ status: "rendered" } & PageReport) | { status: "failed"; reason: string };
 
 declare global {
   interface Window {

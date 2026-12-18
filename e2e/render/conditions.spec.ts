@@ -22,7 +22,9 @@ function pngSize(bytes: Uint8Array): { width: number; height: number } {
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
-test("renders at 390 and 1440 px in Light and Dark record their conditions", async ({ page }) => {
+test("renders at 390 and 1440 px in Light and Dark record their conditions", async ({
+  page,
+}) => {
   const headless = chromiumPath() !== undefined;
   const server = await startServer({ chromium: headless });
   try {

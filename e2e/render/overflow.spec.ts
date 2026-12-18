@@ -23,7 +23,9 @@ function only(renders: RenderResult[]): RenderResult {
 }
 
 for (const renderer of ["headless", "viewer"] as const) {
-  test(`a long invoice number overflows at 390 px and wrapping clears it (${renderer})`, async ({ page }) => {
+  test(`a long invoice number overflows at 390 px and wrapping clears it (${renderer})`, async ({
+    page,
+  }) => {
     test.skip(
       renderer === "headless" && chromiumPath() === undefined,
       "DELIGHT_CHROMIUM isn't set",
