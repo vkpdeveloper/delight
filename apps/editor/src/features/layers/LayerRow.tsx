@@ -266,7 +266,7 @@ function LayerRowView({
         // A row has no room for the badge's name and client mark beside the
         // layer's own name, so it shows the agent's colored initials only.
         // The name and mark stay for screen readers, and hovering or
-        // focusing the badge shows the name, client, model and effort.
+        // focusing the badge shows the name, tool and model.
         <span className="flex shrink-0 items-center text-xs text-muted-foreground [&_[data-actor-name]]:sr-only [&_[data-client-kind]]:sr-only">
           <span className="sr-only">Last edited by </span>
           {renderActor(actor)}

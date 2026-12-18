@@ -2,18 +2,18 @@
 // fixtures: merging changes and checkpoints into one feed, the words each
 // row shows, filters, and which change made a node what it is now.
 
-import {
-  type Actor,
-  type ActorId,
-  type ArtboardId,
-  type Checkpoint,
-  type ClientKind,
-  clientKindLabel,
-  type HistoryEntry,
-  type Node,
-  type NodeId,
+import type {
+  Actor,
+  ActorId,
+  ArtboardId,
+  Checkpoint,
+  ClientKind,
+  HistoryEntry,
+  Node,
+  NodeId,
 } from "@delight/protocol";
-import { reasoningEffortLabel } from "@/features/presence";
+import { agentBrandLabel, agentBrandOf } from "@/components/agent-logo";
+import { actorModelName, actorToolLabel } from "@/features/presence";
 import type { FeedItem, FeedQuery, NodeTouches } from "./types";
 
 /** Changes and checkpoints in one list, newest first. */
@@ -139,24 +139,24 @@ export function clientKindsIn(actors: readonly Actor[]): ClientKind[] {
 }
 
 /**
- * The line under an actor's badge: client name and version, model and
- * reasoning effort for an agent, or what kind of actor it is otherwise.
+ * The line under an actor's badge: the agent's tool and model as a person
+ * would say them, such as `Claude Code · Claude Opus 5.5`, or what kind of
+ * actor it is otherwise. Client versions and reasoning effort stay out.
  */
 export function actorLine(actor: Actor): string {
-  if (actor.kind === "agent" && actor.agent) {
-    const { client, clientKind, model, reasoningEffort } = actor.agent;
-    const clientName = [client.name, client.version]
-      .filter((part) => part !== "")
-      .join(" ");
-    return [
-      `${clientKindLabel(clientKind)} (${clientName})`,
-      model,
-      reasoningEffort === "unknown" || reasoningEffort === ""
-        ? "effort not reported"
-        : `${reasoningEffortLabel(reasoningEffort)} effort`,
-    ].join(" · ");
+  if (actor.kind === "agent") {
+    const tool = actorToolLabel(actor) ?? "Agent";
+    const model = actorModelName(actor);
+    return model === null ? tool : `${tool} · ${model}`;
   }
   return actor.kind === "system" ? "Delight" : "Person";
+}
+
+/** A client kind's name in the feed's filter, such as `GitHub Copilot`. */
+export function clientFilterLabel(kind: ClientKind): string {
+  return kind === "other"
+    ? "Other agents"
+    : agentBrandLabel(agentBrandOf(kind));
 }
 
 function plural(count: number, one: string, many: string): string {

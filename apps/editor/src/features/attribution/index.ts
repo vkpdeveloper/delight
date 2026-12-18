@@ -1,5 +1,5 @@
 // Attribution: who changed what. A feed of every change and checkpoint
-// with the agent, client, model and reasoning effort behind it, filters by
+// with the agent, its tool and its model behind it, filters by
 // agent and client kind, "last changed by" for a layer, and an outline of
 // one agent's changes on the canvas.
 

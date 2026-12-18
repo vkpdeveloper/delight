@@ -4,6 +4,7 @@
 // whether anything the shell shows actually changed.
 
 import type { Activity, Node, NodeId, PresenceState } from "@delight/protocol";
+import { agentBrandLabel, agentBrandOf } from "@/components/agent-logo";
 import type {
   AgentState,
   ArtboardSummary,
@@ -29,15 +30,6 @@ export function emptyShellData(projectId: string): ShellData {
   };
 }
 
-const CLIENT_NAMES: Record<string, string> = {
-  codex: "Codex",
-  claudeCode: "Claude Code",
-  claude: "Claude",
-  cursor: "Cursor",
-  vscode: "VS Code",
-  gemini: "Gemini",
-};
-
 function agentState(activity: Activity): AgentState {
   switch (activity) {
     case "writing":
@@ -62,15 +54,21 @@ function colorSlot(color: string): 1 | 2 | 3 | 4 | 5 | 6 {
 function collaborator(state: PresenceState): Collaborator {
   const actor = state.actor;
   const agent = actor.agent;
+  const brand = agent
+    ? agentBrandOf(agent.clientKind, agent.client.name)
+    : undefined;
   return {
     id: actor.id,
     kind: actor.kind === "agent" ? "agent" : "person",
     name: actor.displayName,
-    client: agent
-      ? (CLIENT_NAMES[agent.clientKind] ?? agent.client.name)
-      : undefined,
+    client:
+      brand === undefined
+        ? undefined
+        : brand === "other" && agent?.client.name
+          ? agent.client.name
+          : agentBrandLabel(brand),
+    brand,
     model: agent?.model,
-    reasoningEffort: agent?.reasoningEffort,
     colorSlot: colorSlot(actor.color),
     state: agentState(state.activity),
     artboardId: state.cursor?.artboardId ?? state.artboardId,

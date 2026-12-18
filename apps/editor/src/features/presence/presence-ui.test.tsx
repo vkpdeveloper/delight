@@ -69,8 +69,9 @@ describe("PresenceList", () => {
     });
     const tip = screen.getByRole("tooltip");
     expect(tip.textContent).toContain("Claude Code");
-    expect(tip.textContent).toContain("claude-sonnet-4-5");
-    expect(tip.textContent).toContain("medium");
+    expect(tip.textContent).toContain("Claude Code");
+    expect(tip.textContent).toContain("Claude Sonnet 4.5");
+    expect(tip.textContent).not.toContain("medium");
   });
 
   test("a person is listed without a follow action", () => {

@@ -102,7 +102,7 @@ test("cursors name the agent and its client", async ({ page }) => {
   expect(new Set(names).size).toBe(2);
 });
 
-test("a focused cursor is reachable, visible and describes model and effort", async ({
+test("a focused cursor is reachable, visible and describes its model", async ({
   page,
 }) => {
   await bothAtWork(page);
@@ -115,12 +115,11 @@ test("a focused cursor is reachable, visible and describes model and effort", as
     await focusIsVisible(page, stop),
     "a visible focus ring on the cursor",
   ).toBe(true);
+  // The model as people say it; the reasoning effort is never shown.
   await expect(cursor).toHaveAccessibleDescription(
-    new RegExp(literal(AMBER.model)),
+    new RegExp(literal(AMBER.modelName)),
   );
-  await expect(cursor).toHaveAccessibleDescription(
-    new RegExp(AMBER.reasoningEffort, "i"),
-  );
+  await expect(cursor).not.toHaveAccessibleDescription(/reasoning|effort/i);
   // Escape hides the details and leaves focus where it was.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);

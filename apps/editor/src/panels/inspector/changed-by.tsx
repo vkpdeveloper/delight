@@ -1,11 +1,11 @@
 import type { ShellData } from "@/data/model";
 import { ancestorIds } from "@/data/stand-in";
 import { formatTime } from "@/panels/time";
-import { Avatar, describeModel } from "@/shell/agent-identity";
+import { Avatar, describeAgent } from "@/shell/agent-identity";
 
 /**
- * Who last changed the selection, with the model and reasoning effort
- * behind it. Every write carries this identity, so a person can always
+ * Who last changed the selection, with the agent's tool and model behind
+ * it. Every write carries this identity, so a person can always
  * tell which agent did what.
  */
 export function ChangedBy({
@@ -23,7 +23,7 @@ export function ChangedBy({
     ? data.collaborators.find((c) => c.id === entry.actorId)
     : undefined;
   if (!entry || !actor) return null;
-  const model = describeModel(actor);
+  const model = describeAgent(actor);
 
   return (
     <section
@@ -39,9 +39,7 @@ export function ChangedBy({
           </span>
         </p>
         {model ? (
-          <p className="truncate font-mono text-2xs text-muted-foreground">
-            {model}
-          </p>
+          <p className="truncate text-2xs text-muted-foreground">{model}</p>
         ) : null}
         <p className="mt-0.5 text-muted-foreground text-xs">{entry.text}</p>
       </div>

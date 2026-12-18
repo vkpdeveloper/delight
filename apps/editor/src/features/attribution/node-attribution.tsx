@@ -1,5 +1,5 @@
 // The selected layer's attribution: who last changed it, with which client,
-// model and reasoning effort, and a popover with its change history.
+// model, and a popover with its change history.
 
 import { Popover } from "@base-ui/react/popover";
 import type {
@@ -52,7 +52,6 @@ export function NodeAttributionCard({
       data-last-actor-id={known?.id}
       data-client-kind={known?.agent?.clientKind}
       data-model={known?.agent?.model}
-      data-effort={known?.agent?.reasoningEffort}
     >
       <div className="flex items-center gap-1 pl-1">
         <h3 className="min-w-0 flex-1 truncate font-medium text-xs">
@@ -76,8 +75,8 @@ export function NodeAttributionCard({
             />
           ) : (
             <div className="flex flex-col gap-0.5">
-              <ActorBadge actor={known} size="full" />
-              <p className="pl-1 font-mono text-2xs text-muted-foreground">
+              <ActorBadge actor={known} size="compact" />
+              <p className="pl-1 text-2xs text-muted-foreground">
                 {actorLine(known)}
               </p>
             </div>
