@@ -35,9 +35,11 @@ import {
 import { PreviewStage } from "@/features/preview";
 import type {
   CanvasController,
+  CanvasInsets,
   CanvasSlotProps,
   EditorTool,
 } from "@/shell/canvas-contract";
+import { useEditor } from "@/shell/context";
 import { canvasCommitToWrite } from "./canvas-edits";
 import { useLiveSession, useLiveVersion } from "./context";
 
@@ -422,6 +424,7 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
           selection={props.selection}
           onSelectionChange={props.onSelectionChange}
           artboards={session.artboardsOnPage(props.pageId, view)}
+          insets={props.insets}
         />
       ) : null}
     </div>
@@ -451,13 +454,23 @@ function LivePreview({
   selection,
   onSelectionChange,
   artboards,
+  insets,
 }: {
   pageId: string;
   selection: readonly string[];
   onSelectionChange: (ids: string[]) => void;
   artboards: readonly { id: ArtboardId }[];
+  insets: CanvasInsets;
 }) {
   const session = useLiveSession();
+  const { actions } = useEditor();
+  // Clear of the shell's bars and sheet, and scrollable for tall artboards.
+  const frame = {
+    paddingTop: insets.top,
+    paddingRight: insets.right,
+    paddingBottom: insets.bottom,
+    paddingLeft: insets.left,
+  };
   const view = session.view();
   const focusId = useMemo(() => {
     for (const id of selection) {
@@ -483,16 +496,26 @@ function LivePreview({
   );
   if (!source) {
     return (
-      <div className="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground">
+      <div
+        className="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground"
+        style={frame}
+      >
         This page has no artboards to preview.
       </div>
     );
   }
   return (
-    <div className="absolute inset-0 bg-background" data-page-id={pageId}>
+    <div
+      className="absolute inset-0 overflow-x-hidden overflow-y-auto bg-background"
+      style={frame}
+      data-page-id={pageId}
+    >
       <PreviewStage
         source={source}
         mode="preview"
+        onModeChange={(mode) => {
+          if (mode === "edit") actions.setMode("edit");
+        }}
         selection={selection}
         onSelectionChange={onSelectionChange}
         className="h-full"
