@@ -1,59 +1,240 @@
-use axum::{
-    Router,
-    http::{StatusCode, Uri},
-    response::{IntoResponse, Response},
-    routing::get,
+use delight_server::{
+    AppState,
+    access::create_signin_link,
+    agents::{AgentStore, connect_examples},
+    config::{self, Command, Config},
 };
+use serde_json::json;
+use std::process::ExitCode;
+use tracing_subscriber::EnvFilter;
 
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
-    let addr = std::env::var("DELIGHT_ADDR").unwrap_or_else(|_| "127.0.0.1:7410".into());
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, app()).await
-}
+fn main() -> ExitCode {
+    let filter = EnvFilter::try_from_env("DELIGHT_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .init();
 
-fn app() -> Router {
-    Router::new()
-        .route("/health", get(|| async { "ok" }))
-        .fallback(editor)
-}
-
-#[cfg(editor_built)]
-async fn editor(uri: Uri) -> Response {
-    #[derive(rust_embed::RustEmbed)]
-    #[folder = "../editor/dist/"]
-    struct Editor;
-
-    let path = uri.path().trim_start_matches('/');
-    match Editor::get(path).or_else(|| Editor::get("index.html")) {
-        Some(file) => (
-            [(axum::http::header::CONTENT_TYPE, file.metadata.mimetype())],
-            file.data,
-        )
-            .into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
-}
-
-#[cfg(not(editor_built))]
-async fn editor(_: Uri) -> Response {
-    (StatusCode::NOT_FOUND, "Editor has not been built").into_response()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use axum::{
-        body::{Body, to_bytes},
-        http::Request,
+    let command = match config::parse(std::env::args().skip(1), &|key| std::env::var(key).ok()) {
+        Ok(command) => command,
+        Err(message) => {
+            eprintln!("{message}\n\nRun `delight --help` for the options.");
+            return ExitCode::from(2);
+        }
     };
-    use tower::ServiceExt;
-
-    #[tokio::test]
-    async fn health() {
-        let request = Request::get("/health").body(Body::empty()).unwrap();
-        let response = app().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(to_bytes(response.into_body(), 2).await.unwrap(), "ok");
+    match command {
+        Command::Help => {
+            print!("{}", config::HELP);
+            ExitCode::SUCCESS
+        }
+        Command::Version => {
+            println!("delight {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Command::Serve(config) => serve(config),
+        Command::Pair {
+            config,
+            name,
+            projects,
+            json,
+        } => pair(&config, &name, projects, json),
+        Command::ListAgents(config) => {
+            let agents = AgentStore::new(config.agents_path()).list();
+            if agents.is_empty() {
+                println!(
+                    "No agents are paired. Pair one with: delight pair --name \"Claude Code\""
+                );
+            }
+            for agent in agents {
+                let state = if agent.revoked_at.is_some() {
+                    "revoked"
+                } else {
+                    "active"
+                };
+                let scope = if agent.projects.is_empty() {
+                    "all projects".to_string()
+                } else {
+                    agent.projects.join(", ")
+                };
+                println!("{}  {}  ({state}, {scope})", agent.id, agent.name);
+            }
+            ExitCode::SUCCESS
+        }
+        Command::RevokeAgent(config, id) => match AgentStore::new(config.agents_path()).revoke(&id)
+        {
+            Ok(agent) => {
+                println!(
+                    "Revoked {} ({}). Its token stops working right away.",
+                    agent.name, agent.id
+                );
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("{}", err.message());
+                ExitCode::FAILURE
+            }
+        },
+        Command::SigninLink(config) => match create_signin_link(&config) {
+            Ok(link) => {
+                println!("Open this link within 15 minutes to sign in. It works once:\n{link}");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("{}", err.message());
+                ExitCode::FAILURE
+            }
+        },
     }
+}
+
+fn pair(config: &Config, name: &str, projects: Vec<String>, as_json: bool) -> ExitCode {
+    let store = AgentStore::new(config.agents_path());
+    let paired = match store.pair(name, projects) {
+        Ok(paired) => paired,
+        Err(err) => {
+            eprintln!("{}", err.message());
+            return ExitCode::FAILURE;
+        }
+    };
+    let mcp_url = config.mcp_url();
+    if as_json {
+        let out = json!({
+            "agent": paired.agent.summary(),
+            "token": paired.token,
+            "mcpUrl": mcp_url,
+            "connect": connect_examples(&mcp_url),
+        });
+        println!("{out}");
+        return ExitCode::SUCCESS;
+    }
+    let examples = connect_examples(&mcp_url);
+    println!("Paired {} ({}).", paired.agent.name, paired.agent.id);
+    println!();
+    println!("Token (shown once, Delight keeps only a hash):");
+    println!("  {}", paired.token);
+    println!();
+    println!("MCP address: {mcp_url}");
+    println!();
+    println!("Put the token in DELIGHT_TOKEN, then connect. For Claude Code:");
+    println!("  {}", examples["claude"].as_str().unwrap_or_default());
+    println!();
+    println!("For Codex, in ~/.codex/config.toml:");
+    for line in examples["codex"].as_str().unwrap_or_default().lines() {
+        println!("  {line}");
+    }
+    ExitCode::SUCCESS
+}
+
+fn serve(mut config: Config) -> ExitCode {
+    if let Err(message) = config.validate() {
+        eprintln!("{message}");
+        return ExitCode::from(2);
+    }
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(err) => {
+            eprintln!("Couldn't start: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    runtime.block_on(async move {
+        let listener = match tokio::net::TcpListener::bind(config.addr).await {
+            Ok(listener) => listener,
+            Err(err) => {
+                eprintln!(
+                    "Couldn't listen on {}: {err}. If another program uses the port, pass --addr 127.0.0.1:<port>.",
+                    config.addr
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        if let Ok(addr) = listener.local_addr() {
+            config.addr = addr;
+        }
+        let state = match AppState::new(config) {
+            Ok(state) => state,
+            Err(err) => {
+                eprintln!("Couldn't use the projects folder: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        banner(&state);
+        match delight_server::serve(listener, state, shutdown_signal()).await {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("The server stopped: {err}");
+                ExitCode::FAILURE
+            }
+        }
+    })
+}
+
+fn banner(state: &AppState) {
+    let config = &state.config;
+    let access = if config.remote {
+        format!(
+            "remote, people sign in with `delight signin-link`{}",
+            config
+                .public_url
+                .as_deref()
+                .map(|u| format!(" at {u}"))
+                .unwrap_or_default()
+        )
+    } else if config.require_signin {
+        "this computer only, sign-in required".into()
+    } else {
+        "this computer only".into()
+    };
+    let agents = state.agents.active_count();
+    let examples = connect_examples(&config.mcp_url());
+    eprintln!();
+    eprintln!("  Delight {}", env!("CARGO_PKG_VERSION"));
+    eprintln!("  Editor    {}", config.editor_url());
+    eprintln!("  MCP       {}", config.mcp_url());
+    eprintln!("  Projects  {}", config.projects_dir.display());
+    eprintln!("  Access    {access}");
+    eprintln!("  Agents    {agents} paired");
+    if !state.lifecycle.durable() {
+        eprintln!(
+            "  Backend   {}: changes are written to the projects folder a moment after each save",
+            state.lifecycle.name()
+        );
+    }
+    if !delight_server::editor::embedded() {
+        eprintln!("  Editor    not built into this binary yet; run `bun run build` in apps/editor");
+    }
+    eprintln!();
+    if agents == 0 {
+        eprintln!("  Pair an agent:  delight pair --name \"Claude Code\"");
+    }
+    eprintln!(
+        "  Connect (reads the token from $DELIGHT_TOKEN):\n    {}",
+        examples["claude"].as_str().unwrap_or_default()
+    );
+    eprintln!();
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => {
+                signal.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        () = ctrl_c => {}
+        () = terminate => {}
+    }
+    tracing::info!("shutting down");
 }

@@ -29,6 +29,18 @@
         "$TURBO_ROOT$/rust-toolchain.toml"
       ]
     },
-    "dev": { "passThroughEnv": ["DELIGHT_ADDR"] }
+    "dev": {
+      "passThroughEnv": [
+        "DELIGHT_ADDR",
+        "DELIGHT_PROJECTS",
+        "DELIGHT_DATA_DIR",
+        "DELIGHT_LOG",
+        "DELIGHT_REMOTE",
+        "DELIGHT_PUBLIC_URL",
+        "DELIGHT_ALLOWED_HOSTS",
+        "DELIGHT_ALLOWED_ORIGINS",
+        "DELIGHT_REQUIRE_SIGNIN"
+      ]
+    }
   }
 }
