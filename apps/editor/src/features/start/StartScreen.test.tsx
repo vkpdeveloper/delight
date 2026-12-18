@@ -396,7 +396,7 @@ describe("projects home", () => {
     );
   });
 
-  it("opens Connect an agent in a dialog with a token and one prompt", async () => {
+  it("makes the token from a link inside the prompt", async () => {
     const { api, calls } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
     await ready();
@@ -410,32 +410,34 @@ describe("projects home", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Connect an agent",
     });
-    // Nothing to pick: one Make token button, and it has focus.
-    expect(within(dialog).queryByRole("tablist")).toBeNull();
+    // Nothing to pick, and no token panel: the link sits where the token
+    // goes, and it has the focus.
     expect(within(dialog).queryByRole("tab")).toBeNull();
-    const make = within(dialog).getByRole("button", { name: "Make token" });
-    await waitFor(() => expect(make).toHaveFocus());
-
-    // The prompt waits for the token.
     const prompt = within(dialog).getByRole("figure", { name: "Prompt" });
     expect(prompt).toHaveTextContent("URL: http://127.0.0.1:7410/mcp");
-    expect(prompt).toHaveTextContent("Bearer YOUR_DELIGHT_TOKEN");
-    expect(
-      within(dialog).getByRole("button", { name: "Copy prompt" }),
-    ).toBeDisabled();
+    expect(prompt).toHaveTextContent(
+      "Header: Authorization: Bearer Make token",
+    );
+    const link = within(prompt).getByRole("button", { name: "Make token" });
+    expect(link.closest("pre")).not.toBeNull();
+    await waitFor(() => expect(link).toHaveFocus());
 
-    await userEvent.click(make);
+    await userEvent.click(link);
     const token = `dlt_${"0123456789abcdef".repeat(4)}`;
     await waitFor(() =>
       expect(prompt).toHaveTextContent(`Authorization: Bearer ${token}`),
     );
+    // The token takes the link's place, marked so it's easy to see.
+    expect(
+      within(prompt).queryByRole("button", { name: "Make token" }),
+    ).toBeNull();
+    expect(prompt.querySelector("[data-token]")).toHaveTextContent(token);
+    expect(prompt).toHaveTextContent(
+      "Delight shows this token only once. It stays here until you reload the page.",
+    );
     const paired = calls.filter((c) => c.method === "pairAgent");
     expect(paired).toHaveLength(1);
     expect(paired[0].args[0]).toMatch(/^Agent, /);
-    expect(
-      within(dialog).queryByRole("button", { name: "Make token" }),
-    ).toBeNull();
-    expect(within(dialog).getByText(/Token ready/)).toBeInTheDocument();
     const copyButton = within(dialog).getByRole("button", {
       name: "Copy prompt",
     });
@@ -446,7 +448,36 @@ describe("projects home", () => {
     expect(writeText).toHaveBeenCalledTimes(1);
     const copied = writeText.mock.calls[0][0] as string;
     expect(copied).toMatch(/^Add the Delight MCP server/);
-    expect(copied).toContain(`Authorization: Bearer ${token}`);
+    expect(copied).toContain(`\n- Header: Authorization: Bearer ${token}\n`);
+    expect(copied).not.toContain("Make token");
+    expect(
+      await within(dialog).findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+  });
+
+  it("makes the token first when Copy prompt is pressed without one", async () => {
+    const { api, calls } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect an agent" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Connect an agent",
+    });
+    const writeText = mockClipboard();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Copy prompt" }),
+    );
+    const token = `dlt_${"0123456789abcdef".repeat(4)}`;
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toContain(
+      `Authorization: Bearer ${token}`,
+    );
+    expect(calls.filter((c) => c.method === "pairAgent")).toHaveLength(1);
+    expect(
+      within(dialog).getByRole("figure", { name: "Prompt" }),
+    ).toHaveTextContent(`Authorization: Bearer ${token}`);
     expect(
       await within(dialog).findByRole("button", { name: "Copied" }),
     ).toBeInTheDocument();
@@ -496,20 +527,26 @@ describe("projects home", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Make token" }),
     );
-    await within(dialog).findByText(/Token ready/);
+    const token = `dlt_${"0123456789abcdef".repeat(4)}`;
+    await within(dialog).findByText(token);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     await userEvent.click(button);
     dialog = await screen.findByRole("dialog", { name: "Connect an agent" });
-    expect(within(dialog).getByText(/Token ready/)).toBeInTheDocument();
+    expect(within(dialog).getByText(token)).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("button", { name: "Copy prompt" }),
-    ).toBeEnabled();
+      within(dialog).queryByRole("button", { name: "Make token" }),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole("button", { name: "Copy prompt" }),
+      ).toHaveFocus(),
+    );
     expect(calls.filter((c) => c.method === "pairAgent")).toHaveLength(1);
   });
 
-  it("says why a token couldn't be made", async () => {
+  it("says why a token couldn't be made, and copies nothing", async () => {
     const { api } = fakeApi();
     api.pairAgent = async () => {
       throw new StartError({
@@ -526,15 +563,19 @@ describe("projects home", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Connect an agent",
     });
+    const writeText = mockClipboard();
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Make token" }),
+      within(dialog).getByRole("button", { name: "Copy prompt" }),
     );
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "Delight couldn't make a token. Your sign-in can't pair or revoke agents.",
     );
+    expect(writeText).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText(/Couldn't copy/)).toBeNull();
+    // The link is still there to try again.
     expect(
-      within(dialog).getByRole("button", { name: "Copy prompt" }),
-    ).toBeDisabled();
+      within(dialog).getByRole("button", { name: "Make token" }),
+    ).toBeInTheDocument();
   });
 
   it("closes the dialog with Escape and gives focus back to the card", async () => {

@@ -1,11 +1,12 @@
-// Connect an agent: make a token, then copy one prompt that has the agent add
-// Delight to its own MCP settings. Agents know how to add their own MCP
-// servers, so there is nothing to pick and no command to run. The agents
-// that can do it are shown below the prompt. The token lives only in this
-// page's memory, because the server shows it once.
+// Connect an agent: one prompt that has the agent add Delight to its own MCP
+// settings. Where the token goes, the prompt has a Make token link; pressing
+// it makes the token and puts it there. Copy prompt makes the token too when
+// there isn't one yet. The agents that can set themselves up are shown below
+// the prompt. The token lives only in this page's memory, because the server
+// shows it once.
 
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import { Check, Copy, KeyRound, X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AgentLogo } from "@/components/agent-logo";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,12 @@ import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
-import { agentPrompt, SUPPORTED_AGENTS, tokenName } from "./agent-setup";
+import {
+  agentPrompt,
+  agentPromptParts,
+  SUPPORTED_AGENTS,
+  tokenName,
+} from "./agent-setup";
 
 export interface ConnectAgentDialogProps {
   open: boolean;
@@ -38,22 +44,51 @@ function defaultDescribe(error: unknown): string {
   return readableError(error, "Try again.");
 }
 
+/** Thrown when there's no token to copy; the token's own error says why. */
+class NoToken extends Error {}
+
+/**
+ * Puts text on the clipboard. Text that is still coming (the prompt waits
+ * for its token) goes through a ClipboardItem, which keeps the press that
+ * asked for it, so Safari allows the copy once the text arrives.
+ */
+async function writeClipboard(text: string | Promise<string>): Promise<void> {
+  const clipboard = navigator.clipboard;
+  if (typeof text !== "string") {
+    if (typeof ClipboardItem !== "undefined" && clipboard.write) {
+      const blob = text.then(
+        (value) => new Blob([value], { type: "text/plain" }),
+      );
+      try {
+        await clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+        return;
+      } catch (failure) {
+        if (failure instanceof NoToken) throw failure;
+        // Some browsers take no pending text; try plain text below.
+      }
+    }
+    text = await text;
+  }
+  await clipboard.writeText(text);
+}
+
 /** Copies text, and says so for a moment. */
 function useCopy() {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = useCallback(async (text: string) => {
+  const copy = useCallback(async (text: string | Promise<string>) => {
+    setFailed(false);
     try {
-      await navigator.clipboard.writeText(text);
-      setFailed(false);
+      await writeClipboard(text);
       setCopied(true);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch {
+    } catch (failure) {
       setCopied(false);
-      setFailed(true);
+      // Without a token the token's error says what went wrong.
+      if (!(failure instanceof NoToken)) setFailed(true);
     }
   }, []);
   return { copied, failed, copy };
@@ -72,30 +107,61 @@ export function ConnectAgentDialog({
   const [pairing, setPairing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { copied, failed, copy } = useCopy();
-  const makeButton = useRef<HTMLButtonElement>(null);
+  const tokenLink = useRef<HTMLButtonElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
+  const pending = useRef<Promise<string | null> | null>(null);
+  // Set when the Make token link is pressed, so the focus can move on once
+  // the link gives way to the token.
+  const focusCopyNext = useRef(false);
   const promptCaption = useId();
   const agentsHeading = useId();
 
   const ready = token !== null;
-  const prompt = agentPrompt({ url: mcpUrl, token });
+  const { before, after } = agentPromptParts(mcpUrl);
 
-  const makeToken = async () => {
-    if (pairing) return;
+  /** Makes the token once, however many presses ask for it. */
+  const makeToken = (): Promise<string | null> => {
+    if (token !== null) return Promise.resolve(token);
+    if (pending.current) return pending.current;
     setPairing(true);
     setError(null);
-    try {
-      setToken(await pair(tokenName(new Date())));
-    } catch (failure) {
-      setError(describeError(failure));
-    } finally {
-      setPairing(false);
-    }
+    const made = pair(tokenName(new Date()))
+      .then((value) => {
+        setToken(value);
+        return value;
+      })
+      .catch((failure: unknown) => {
+        setError(describeError(failure));
+        return null;
+      })
+      .finally(() => {
+        pending.current = null;
+        setPairing(false);
+      });
+    pending.current = made;
+    return made;
   };
 
-  // Once the token is in, the next thing to do is copy the prompt.
+  const copyPrompt = () => {
+    if (token !== null) {
+      void copy(agentPrompt(mcpUrl, token));
+      return;
+    }
+    void copy(
+      makeToken().then((value) => {
+        if (value === null) throw new NoToken();
+        return agentPrompt(mcpUrl, value);
+      }),
+    );
+  };
+
+  // The link goes once the token is in, so the next thing to do, copying
+  // the prompt, takes the focus.
   useEffect(() => {
-    if (ready) copyButton.current?.focus();
+    if (ready && focusCopyNext.current) {
+      focusCopyNext.current = false;
+      copyButton.current?.focus();
+    }
   }, [ready]);
 
   return (
@@ -104,7 +170,7 @@ export function ConnectAgentDialog({
         className="w-[min(600px,calc(100vw-24px))]"
         // Start on the next thing to do: making the token, then copying.
         initialFocus={() =>
-          (ready ? copyButton.current : makeButton.current) ?? true
+          (ready ? copyButton.current : tokenLink.current) ?? true
         }
       >
         <div className="flex items-start gap-3 px-5 pt-5 pb-4">
@@ -113,8 +179,8 @@ export function ConnectAgentDialog({
               Connect an agent
             </DialogTitle>
             <DialogDescription className="text-sm">
-              Make a token, then paste the prompt into your agent. It adds
-              Delight to its own settings.
+              Paste this prompt into your agent. It adds Delight to its own
+              settings.
             </DialogDescription>
           </div>
           <BaseDialog.Close
@@ -123,36 +189,6 @@ export function ConnectAgentDialog({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
-          <div className="flex flex-col gap-2 rounded-lg bg-island p-3 ring-1 ring-border">
-            <div className="flex items-center gap-3">
-              <Icon
-                icon={ready ? Check : KeyRound}
-                className={ready ? "text-iris" : "text-muted-foreground"}
-              />
-              <p className="min-w-0 flex-1 text-sm">
-                {ready
-                  ? "Token ready. It's in the prompt below until you reload this page."
-                  : "Your agent signs in to Delight with a token. Make one to fill in the prompt."}
-              </p>
-              {ready ? null : (
-                <Button
-                  ref={makeButton}
-                  variant="default"
-                  size="md"
-                  onClick={() => void makeToken()}
-                  disabled={pairing}
-                >
-                  {pairing ? "Making token…" : "Make token"}
-                </Button>
-              )}
-            </div>
-            {error !== null ? (
-              <p role="alert" className="text-destructive text-xs">
-                Delight couldn't make a token. {error}
-              </p>
-            ) : null}
-          </div>
-
           <figure
             aria-labelledby={promptCaption}
             className="m-0 flex flex-col gap-1.5"
@@ -168,22 +204,54 @@ export function ConnectAgentDialog({
                 ref={copyButton}
                 variant={copied ? "ghost" : "secondary"}
                 size="sm"
-                disabled={!ready}
-                onClick={() => void copy(prompt)}
+                onClick={copyPrompt}
                 className={cn(copied && "text-iris hover:text-iris")}
               >
                 <Icon icon={copied ? Check : Copy} />
                 {copied ? "Copied" : "Copy prompt"}
               </Button>
             </div>
-            <pre
-              className={cn(
-                "m-0 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-field px-3 py-2.5 font-mono text-2xs text-foreground",
-                !ready && "text-muted-foreground",
-              )}
-            >
-              <code>{prompt}</code>
+            <pre className="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-field px-3 py-2.5 font-mono text-2xs text-foreground">
+              <code>
+                {before}
+                {ready ? (
+                  <span
+                    data-token=""
+                    className="break-all rounded-sm bg-iris-soft px-1 py-px text-iris"
+                  >
+                    {token}
+                  </span>
+                ) : (
+                  <button
+                    ref={tokenLink}
+                    type="button"
+                    onClick={() => {
+                      focusCopyNext.current = true;
+                      void makeToken();
+                    }}
+                    aria-disabled={pairing || undefined}
+                    className="cursor-pointer rounded-sm bg-iris-soft px-1 py-px font-medium text-iris underline decoration-iris/40 underline-offset-2 outline-none transition-colors hover:decoration-iris focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-progress aria-disabled:no-underline"
+                  >
+                    {pairing ? "Making token…" : "Make token"}
+                  </button>
+                )}
+                {after}
+              </code>
             </pre>
+            {error !== null ? (
+              <p role="alert" className="text-destructive text-xs">
+                Delight couldn't make a token. {error}
+              </p>
+            ) : failed ? (
+              <p className="text-destructive text-xs">
+                Couldn't copy. Select the prompt and copy it yourself.
+              </p>
+            ) : ready ? (
+              <p className="text-muted-foreground text-xs">
+                Delight shows this token only once. It stays here until you
+                reload the page.
+              </p>
+            ) : null}
           </figure>
 
           <section
@@ -222,7 +290,9 @@ export function ConnectAgentDialog({
             ? "Couldn't copy. Select the prompt and copy it yourself."
             : copied
               ? "Copied"
-              : ""}
+              : pairing
+                ? "Making token"
+                : ""}
         </span>
       </DialogContent>
     </Dialog>
