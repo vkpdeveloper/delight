@@ -1,0 +1,1 @@
+Check both options at phone and desktop width, in Light and Dark. Fix what the checks find and run them again.

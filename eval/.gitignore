@@ -1,0 +1,4 @@
+# A run's working folder: projects, agent credentials, Codex transcripts.
+.run/
+# Copied from the workspace's lock file by start.sh.
+seed/Cargo.lock

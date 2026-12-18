@@ -1,0 +1,18 @@
+[package]
+name = "delight-eval-seed"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Writes the projects the agent evaluation starts from"
+
+# Its own workspace, so the main workspace's builds, lints and tests stay as
+# they are. `eval/scripts/start.sh` builds it with the main lockfile and
+# target folder.
+[workspace]
+
+[dependencies]
+delight-mcp = { path = "../../crates/mcp" }
+delight-protocol = { path = "../../crates/protocol" }
+delight-runtime = { path = "../../crates/runtime" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
