@@ -1,5 +1,7 @@
-// The details shown on hover or focus wherever an actor appears: the client
-// name and version, the model and the reasoning effort.
+// The details shown on hover or focus wherever an actor appears: the
+// actor's avatar and name and, for an agent, the tool it runs in and its
+// model, named as a person would say them. Client versions and reasoning
+// effort are never shown.
 
 import type { Actor } from "@delight/protocol";
 import { motion } from "motion/react";
@@ -19,6 +21,7 @@ import {
 } from "@/components/ui/floating";
 import { popupSurface } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
+import { ActorAvatar } from "./actor-avatar";
 import { actorDetailRows } from "./actor-text";
 import { durations, useReducedMotion } from "./motion";
 
@@ -71,7 +74,7 @@ export interface ActorDetailsProps {
 }
 
 /**
- * A small tooltip card with the actor's client, model and reasoning effort.
+ * A small tooltip card with the actor's avatar, name, tool and model.
  * It renders into <body> on a solid popover surface, so no panel clips it
  * and no row paints over it, and it stays inside the window: under its
  * anchor when there is room, over it otherwise, slid along so both edges
@@ -97,7 +100,7 @@ export function ActorDetails({
         animate={{ opacity: 1, y: 0 }}
         className={cn(
           popupSurface,
-          "pointer-events-none z-50 w-max max-w-[min(20rem,calc(100vw-16px))] p-2 text-left text-xs",
+          "pointer-events-none z-50 w-max min-w-44 max-w-[min(18rem,calc(100vw-16px))] p-2.5 text-left text-xs",
           className,
         )}
         data-actor-details=""
@@ -114,18 +117,19 @@ export function ActorDetails({
         style={position.style}
         transition={{ duration: reduced ? 0 : durations.fast / 1000 }}
       >
-        <p className="font-medium [overflow-wrap:anywhere]">
-          {actor.displayName}
-        </p>
-        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+        <div className="flex items-center gap-2.5">
+          <ActorAvatar actor={actor} className="m-px" size="lg" />
+          <p className="min-w-0 font-medium text-sm [overflow-wrap:anywhere]">
+            {actor.displayName}
+          </p>
+        </div>
+        <dl className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-border border-t pt-2.5">
           {rows.map((row) => (
             <Fragment key={row.term}>
               <dt className="whitespace-nowrap text-muted-foreground">
                 {row.term}
               </dt>
-              <dd className="min-w-0 font-mono [overflow-wrap:anywhere]">
-                {row.value}
-              </dd>
+              <dd className="min-w-0 [overflow-wrap:anywhere]">{row.value}</dd>
             </Fragment>
           ))}
         </dl>

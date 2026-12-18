@@ -2,7 +2,7 @@
 // label is pushed down below any label it would overlap, in a stable order.
 
 import type { PresenceState } from "@delight/protocol";
-import { actorClientKind } from "./actor-text";
+import { actorBrand, actorModelName } from "./actor-text";
 
 /** Gap between stacked labels, in screen pixels. */
 export const LABEL_GAP = 4;
@@ -74,8 +74,10 @@ export function estimateLabelSize(state: PresenceState): {
   height: number;
 } {
   const nameWidth = state.actor.displayName.length * 7;
-  const markWidth = actorClientKind(state.actor) === undefined ? 0 : 18;
-  let width = 16 + nameWidth + markWidth;
+  const logoWidth = actorBrand(state.actor) === undefined ? 0 : 14;
+  const model = actorModelName(state.actor);
+  const modelWidth = model === null ? 0 : 6 + Math.min(model.length, 28) * 6;
+  let width = 20 + nameWidth + logoWidth + modelWidth;
   let height = LINE_HEIGHT;
   if (showsWriteLabel(state)) {
     const label = state.label ?? "";

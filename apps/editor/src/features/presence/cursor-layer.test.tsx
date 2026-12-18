@@ -281,6 +281,14 @@ describe("CursorLayer", () => {
     expect(
       cobalt.querySelector('[data-client-kind="claudeCode"]'),
     ).not.toBeNull();
+    // The label shows the model as a person would say it.
+    expect(amber.querySelector("[data-cursor-model]")?.textContent).toBe(
+      "GPT-6.3 Astra",
+    );
+    expect(cobalt.querySelector("[data-cursor-model]")?.textContent).toBe(
+      "Claude Sonnet 4.5",
+    );
+    expect(amber.querySelector("[data-cursor-pointer] path")).not.toBeNull();
     // Same spot, so one label stacks below the other.
     expect(amber.dataset.labelOffset).not.toBe(cobalt.dataset.labelOffset);
 
@@ -294,14 +302,14 @@ describe("CursorLayer", () => {
     act(() => {
       amberLabel.focus();
     });
-    expect(screen.getByRole("tooltip").textContent).toContain("gpt-6.3-astra");
+    expect(screen.getByRole("tooltip").textContent).toContain("GPT-6.3 Astra");
     const cobaltLabel = screen.getByRole("button", { name: /Cobalt Heron/ });
     act(() => {
       cobaltLabel.focus();
     });
     const tip = screen.getByRole("tooltip");
-    expect(tip.textContent).toContain("claude-sonnet-4-5");
-    expect(tip.textContent).toContain("medium");
+    expect(tip.textContent).toContain("Claude Sonnet 4.5");
+    expect(tip.textContent).not.toContain("medium");
   });
 
   test("a person's cursor has no client mark", () => {

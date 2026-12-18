@@ -4,14 +4,37 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { AgentLogo } from "@/components/agent-logo";
 import type { AgentColorSlot, Collaborator } from "@/data/model";
 import { cn } from "@/lib/utils";
 import {
   AGENT_BG,
   AGENT_BORDER,
   AGENT_TEXT,
+  describeModel,
   STATE_WORD,
 } from "@/shell/agent-identity";
+
+/** A crisp edge inside a label and a soft two-layer shadow under it. */
+const LABEL_SHADOW =
+  "shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18),0_1px_2px_rgb(0_0_0/0.14),0_6px_16px_-4px_rgb(0_0_0/0.24)]";
+
+/** The agent's tool logo as a small round chip inside a label, if known. */
+function LogoChip({ agent }: { agent: Collaborator }) {
+  const brand = agent.brand;
+  if (brand === undefined || brand === "other") return null;
+  return (
+    <AgentLogo
+      brand={brand}
+      className="size-4 rounded-full shadow-[0_0_0_1px_rgb(0_0_0/0.08)]"
+    />
+  );
+}
+
+/** Whether a label starts with the tool's logo chip. */
+function hasLogo(agent: Collaborator): boolean {
+  return agent.brand !== undefined && agent.brand !== "other";
+}
 
 /**
  * Agent overlays for the canvas, kept in screen size while the world
@@ -114,7 +137,7 @@ export function AgentTag({
         unscale,
       )}
     >
-      {/* The button is 24px tall so it stays easy to hit; the pill inside is 20px. */}
+      {/* The button is 24px tall so it stays easy to hit; the pill inside is 22px. */}
       <button
         type="button"
         onClick={onClick}
@@ -125,11 +148,15 @@ export function AgentTag({
       >
         <span
           className={cn(
-            "flex h-5 animate-agent-in items-center gap-1 whitespace-nowrap rounded-full px-2 font-medium text-2xs text-agent-foreground shadow-raised group-focus-visible/tag:ring-2 group-focus-visible/tag:ring-ring group-focus-visible/tag:ring-offset-1",
+            "flex h-[22px] animate-agent-in items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-2xs text-agent-foreground group-focus-visible/tag:ring-2 group-focus-visible/tag:ring-ring group-focus-visible/tag:ring-offset-1",
+            hasLogo(agent) ? "pl-[3px]" : "pl-2.5",
+            LABEL_SHADOW,
             AGENT_BG[slot],
           )}
         >
-          {label}
+          <LogoChip agent={agent} />
+          <span className="font-semibold">{agent.name}</span>
+          <span className="opacity-85">{state}</span>
           {working ? <WorkingDots /> : null}
         </span>
       </button>
@@ -152,21 +179,29 @@ function WorkingDots() {
 }
 
 /**
- * An agent's cursor with its name underneath. Show it only where the
- * agent really is, such as on the layer it has selected; when that moves,
- * the cursor glides there.
+ * A soft, rounded pointer whose tip sits near (4.2, 4.2) on a 24px grid;
+ * the same shape as the live editor's cursors.
+ */
+const POINTER_PATH =
+  "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z";
+
+/**
+ * An agent's cursor with a label tucked against its tail: the tool's
+ * logo, the agent's name and its model. Show it only where the agent
+ * really is, such as on the layer it has selected; when that moves, the
+ * cursor glides there.
  */
 export function AgentCursor({
-  name,
-  slot,
+  agent,
   x,
   y,
 }: {
-  name: string;
-  slot: AgentColorSlot;
+  agent: Collaborator;
   x: number;
   y: number;
 }) {
+  const slot = agent.colorSlot ?? 1;
+  const model = describeModel(agent);
   return (
     <div
       aria-hidden="true"
@@ -174,29 +209,36 @@ export function AgentCursor({
       className="pointer-events-none absolute top-0 left-0 transition-[translate] duration-500 ease-delight"
       style={{ translate: `${x}px ${y}px` }}
     >
-      <div className={cn("flex origin-top-left flex-col items-start", unscale)}>
+      <div className={cn("relative origin-top-left", unscale)}>
         <svg
           aria-hidden="true"
-          viewBox="0 0 16 16"
-          width={16}
-          height={16}
-          className={cn("drop-shadow-sm", AGENT_TEXT[slot])}
+          viewBox="0 0 24 24"
+          width={24}
+          height={24}
+          className={cn(
+            "absolute -top-[4.2px] -left-[4.2px] overflow-visible [filter:drop-shadow(0_1px_1.5px_rgb(0_0_0/0.3))_drop-shadow(0_4px_10px_rgb(0_0_0/0.16))]",
+            AGENT_TEXT[slot],
+          )}
         >
           <path
-            d="M2.5 1.5 13 8.2l-4.6.9-2.2 4.4z"
+            d={POINTER_PATH}
             fill="currentColor"
             stroke="white"
-            strokeWidth="1.25"
+            strokeWidth="1.75"
             strokeLinejoin="round"
           />
         </svg>
         <span
           className={cn(
-            "mt-0.5 ml-3 rounded-full px-1.5 py-px font-medium text-2xs text-agent-foreground shadow-raised",
+            "absolute top-[16px] left-[12px] flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[4px_11px_11px_11px] pr-2.5 text-2xs text-agent-foreground",
+            hasLogo(agent) ? "pl-[3px]" : "pl-2.5",
+            LABEL_SHADOW,
             AGENT_BG[slot],
           )}
         >
-          {name}
+          <LogoChip agent={agent} />
+          <span className="font-semibold">{agent.name}</span>
+          {model ? <span className="opacity-75">{model}</span> : null}
         </span>
       </div>
     </div>

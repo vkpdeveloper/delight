@@ -133,7 +133,7 @@ Delight has exactly two editor themes, Light and Dark. Changing the editor theme
 
 ### Principles (proposed)
 
-- One family for the whole interface: **Geist** for UI and **Geist Mono** for numbers in code, token names, hex values and agent tool names. Both are open source and self-hosted.
+- One family for the whole interface: **Geist** for UI and **Geist Mono** for numbers in code, token names, hex values and the names of an agent’s Delight tool calls (such as write or lint). Agent tools and models (Claude Code, Claude Opus 5.5) are names, not code, so they use Geist. Both are open source and self-hosted.
 - Sentence case everywhere, including section titles. No uppercase labels.
 - Weight and color do the work; sizes stay close together inside the editor.
 - Tabular numbers in every numeric field, so values do not jump while scrubbing.
@@ -269,9 +269,10 @@ Throughout, the person’s own viewport never moves unless they choose Follow.
 
 ### Delight’s agent rules (spec rules confirmed, visuals proposed)
 
-- **Presence.** Up to six agents at once, each with a name and a color. Agents are rounded squares in the presence row, people are circles. A small dot in the agent’s color shows while it works. Presence is never saved into the file.
-- **Agent tag.** One tag per artboard an agent is writing to, on the artboard’s top-right corner, outside its bounds: a full pill in the agent’s color with its name and a one-word state (Reading, Writing, Checking, Done). Clicking the tag opens that agent’s Activity.
-- **Cursor.** Show a labelled cursor only when the agent has a real position, such as a selected layer. Never invent a moving cursor.
+- **Presence.** Up to six agents at once, each with a name and a color. Agents are rounded squares in the presence row, people are circles. An agent’s square shows the real logo of the tool it runs in (Claude Code, Codex, Cursor and so on), ringed in the agent’s color, so two agents in the same tool still look apart; an agent from a tool Delight doesn’t know shows its initials on its color. A small dot in the agent’s color shows while it works. Presence is never saved into the file.
+- **Tool and model names.** Wherever an agent is named, its tool and model read as a person would say them: “Claude Code · Claude Opus 5.5”, “Codex · GPT-6.3 Astra”, never a raw ID such as claude-opus-5-5 and never a client version. Reasoning effort is stored but never shown. The details card on an agent’s avatar shows its logo, name, tool and model, all in the UI font.
+- **Agent tag.** One tag per artboard an agent is writing to, on the artboard’s top-right corner, outside its bounds: a 22px full pill in the agent’s color with the tool’s logo as a round chip, its name in semibold and a one-word state (Reading, Writing, Checking, Done) after a small breathing dot. Clicking the tag opens that agent’s Activity.
+- **Cursor.** Show a labelled cursor only when the agent has a real position, such as a selected layer. Never invent a moving cursor. The pointer is a soft, rounded arrowhead in the actor’s color with a white edge and a two-layer shadow. Its label sits against the pointer’s tail: a 22px pill in the same color whose corner nearest the pointer stays tight (4px), with the tool’s logo as a round chip, the name in semibold and the model at 75% opacity. While an agent writes, the write’s label shows as a second line and the pill becomes a 12px-radius card. Labels carry a faint inner highlight and the same two-layer shadow, so they read on both light and dark artboards.
 - **Writes.** Outline first, at final bounds, dashed, immediately. Content fades in over 200ms. The outline turns solid and fades out about 600ms after the agent’s last write to that element.
 - **Activity tab.** Plain sentences, newest at the bottom, grouped by agent: “Created artboard Playlist / Desktop”, “Set 12 text layers”, “Lint: 2 raw colors flagged”. Tool names and values in mono, everything else in the UI font. Each line that touched a layer can focus it.
 - **Follow.** Follow on an agent’s avatar menu moves the viewport to where that agent works. A small pill at top center reads “Following Codex” with Stop and an Esc hint. Following ends on any manual pan, zoom or select.
