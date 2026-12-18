@@ -8,7 +8,7 @@
 //!   restore through one set of rules. A restore still needs the
 //!   `expectedGeneration` from `planRestore`, and a stale one fails with
 //!   `stale_generation`.
-//! - `GET /api/projects/{project}/checkpoints/{checkpoint}` answers
+//! - `GET /api/projects/{project_id}/checkpoints/{checkpoint_id}` answers
 //!   [`CheckpointContent`]: the checkpoint and its pages, artboards with
 //!   their nodes, and library, exactly as saved. Checkpoints never change,
 //!   so this reads them from the project file on a short-lived connection of
@@ -63,7 +63,7 @@ pub(super) fn routes(app: Arc<App>) -> Router<Arc<AppState>> {
             ),
         )
         .route(
-            "/api/projects/{project}/checkpoints/{checkpoint}",
+            "/api/projects/{project_id}/checkpoints/{checkpoint_id}",
             get(move |Path((project, checkpoint)): Path<(String, String)>| {
                 let app = for_content.clone();
                 async move { content(app, project, checkpoint).await }
