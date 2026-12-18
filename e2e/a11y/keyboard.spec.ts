@@ -77,15 +77,17 @@ async function expectStillInside(
  * Esc closes the innermost layer first. A button that shows its tooltip
  * on keyboard focus takes the first Esc for that tooltip (WCAG 1.4.13), so
  * this closes such a tooltip, and checks that it closed, before the Esc
- * that the test is about. Menu triggers (aria-haspopup) are left alone.
+ * that the test is about. An open menu is left alone.
  */
 async function dismissFocusTooltip(page: Page): Promise<void> {
   const tooltipOpen = () =>
     page.evaluate(() => {
       const active = document.activeElement;
+      // A menu button shows its tooltip too; its menu is shut while
+      // aria-expanded isn't "true", so an open popup then is the tooltip.
       return (
         active?.hasAttribute("data-popup-open") === true &&
-        !active.hasAttribute("aria-haspopup")
+        active.getAttribute("aria-expanded") !== "true"
       );
     });
   // Past the tooltip's delay, so one that is coming has opened.
