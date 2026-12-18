@@ -3,7 +3,7 @@
 // together stack instead of overlapping; keyboard focus moves between them.
 
 import type { ActorId, PageId } from "@delight/protocol";
-import { useCallback } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { resolveCursorTarget, toScreen } from "./cursor-target";
 import { estimateLabelSize, LABEL_OFFSET, stackLabels } from "./labels";
@@ -38,10 +38,14 @@ export interface CursorLayerProps {
   className?: string;
 }
 
+/** About two seconds of frames spent looking for a node not drawn yet. */
+const MAX_PENDING_LOOKS = 120;
+
 interface VisibleCursor {
   entry: PresenceEntry;
   target: Point;
   key: string;
+  pending: boolean;
 }
 
 export function CursorLayer({
@@ -62,6 +66,7 @@ export function CursorLayer({
     (actorId: ActorId) => store.cursorLanded(actorId),
     [store],
   );
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
 
   const visible: VisibleCursor[] = [];
   for (const entry of entries) {
@@ -82,9 +87,37 @@ export function CursorLayer({
       resolveArtboardBox,
     );
     if (resolved !== undefined) {
-      visible.push({ entry, target: resolved.point, key: resolved.key });
+      visible.push({
+        entry,
+        target: resolved.point,
+        key: resolved.key,
+        pending: resolved.pending,
+      });
     }
   }
+
+  // A cursor waiting on its artboard for a node that is not drawn yet looks
+  // again every frame, so it sets off the moment the node is laid out. It
+  // stops looking after a while (a node on an artboard that is off screen
+  // may never be drawn) and starts again when presence or the camera moves.
+  const waiting = visible.some((cursor) => cursor.pending);
+  const looks = useRef({ entries, transform, count: 0 });
+  if (
+    looks.current.entries !== entries ||
+    looks.current.transform !== transform
+  ) {
+    looks.current = { entries, transform, count: 0 };
+  }
+  useEffect(() => {
+    if (!waiting || looks.current.count >= MAX_PENDING_LOOKS) {
+      return;
+    }
+    const handle = scheduler.requestFrame(() => {
+      looks.current.count += 1;
+      refresh();
+    });
+    return () => scheduler.cancelFrame(handle);
+  });
 
   const offsets = stackLabels(
     visible.map(({ entry, target }) => {
@@ -108,13 +141,14 @@ export function CursorLayer({
       )}
       data-presence-layer="cursors"
     >
-      {visible.map(({ entry, target, key }) => (
+      {visible.map(({ entry, target, key, pending }) => (
         <PresenceCursor
           entry={entry}
           key={entry.state.actor.id}
           labelOffset={offsets.get(entry.state.actor.id) ?? 0}
           onActivate={onActivateActor}
           onLand={onLand}
+          pending={pending}
           reducedMotion={reduced}
           scheduler={scheduler}
           target={target}

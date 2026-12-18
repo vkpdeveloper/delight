@@ -26,13 +26,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { AgentsAtWork } from "@/features/agent-activity";
 import { LiveAttributionOverlay } from "@/features/attribution/live";
-import {
-  ArtboardActivityLayer,
-  type Box,
-  type CanvasTransform,
-  CursorLayer,
-} from "@/features/presence";
+import type { Box, CanvasTransform } from "@/features/presence";
 import { PreviewStage } from "@/features/preview";
 import type {
   CanvasController,
@@ -286,30 +282,7 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
 
   useEffect(() => () => latest.current.onReady(null), []);
 
-  // Follow: keep the followed agent's target in view.
-  const follow = props.followActorId;
-  useEffect(() => {
-    if (!engine || !follow) return;
-    let lastKey = "";
-    const sync = () => {
-      const entry = session.presence.get(follow);
-      if (!entry || entry.leaving) return;
-      const cursor = entry.state.cursor;
-      const target =
-        cursor?.kind === "node"
-          ? cursor.nodeId
-          : (cursor?.artboardId ?? entry.state.artboardId);
-      if (!target) return;
-      const key = `${target}`;
-      if (key === lastKey || !engine.store.has(target)) return;
-      lastKey = key;
-      engine.scrollIntoView([target]);
-    };
-    sync();
-    return session.presence.subscribe(sync);
-  }, [engine, follow, session]);
-
-  // Presence overlay: canvas-space boxes and the camera transform.
+  // The attribution highlight: canvas-space boxes and the camera transform.
   const camera = useSyncExternalStore(
     engine ? engine.subscribeCamera : noopSubscribe,
     engine ? engine.getCamera : defaultCamera,
@@ -322,11 +295,6 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
   const resolveNodeBox = useCallback(
     (_artboardId: string, nodeId: string): Box | undefined =>
       engine?.measure(nodeId) ?? engine?.locate(nodeId) ?? undefined,
-    [engine],
-  );
-  const resolveArtboardBox = useCallback(
-    (artboardId: string): Box | undefined =>
-      engine?.displayFrame(artboardId) ?? undefined,
     [engine],
   );
 
@@ -394,35 +362,29 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
         style={{ position: "absolute", inset: 0 }}
       >
         {engine ? (
-          <div
-            data-presence-ui=""
-            style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-          >
-            <ArtboardActivityLayer
-              store={session.presence}
-              resolveArtboardBox={resolveArtboardBox}
-              transform={transform}
+          <>
+            <AgentsAtWork
+              canvas={engine}
+              presence={session.presence}
               pageId={props.pageId}
               selfActorId={session.selfActorId}
-              onActivateActor={(actorId) => followFromCanvas(actorId)}
+              followActorId={props.followActorId}
+              agentMotion={props.agentMotion}
+              onUserNavigate={() => latest.current.onUserNavigate()}
+              onActivateActor={followFromCanvas}
             />
-            <CursorLayer
-              store={session.presence}
-              resolveNodeBox={resolveNodeBox}
-              resolveArtboardBox={resolveArtboardBox}
-              transform={transform}
-              pageId={props.pageId}
-              selfActorId={session.selfActorId}
-              reducedMotion={props.agentMotion ? undefined : true}
-              onActivateActor={(actorId) => followFromCanvas(actorId)}
-            />
-            <LiveAttributionOverlay
-              pageId={props.pageId}
-              resolveNodeBox={resolveNodeBox}
-              transform={transform}
-              reducedMotion={props.agentMotion ? undefined : true}
-            />
-          </div>
+            <div
+              data-presence-ui=""
+              style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+            >
+              <LiveAttributionOverlay
+                pageId={props.pageId}
+                resolveNodeBox={resolveNodeBox}
+                transform={transform}
+                reducedMotion={props.agentMotion ? undefined : true}
+              />
+            </div>
+          </>
         ) : null}
       </DelightCanvas>
       {preview ? (

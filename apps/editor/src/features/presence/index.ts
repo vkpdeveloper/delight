@@ -54,7 +54,9 @@ export { browserScheduler } from "./scheduler";
 export {
   type AgentWriteSequencer,
   sequenceAgentWrite,
+  WRITE_APPLY_DEADLINE_MS,
   WRITE_ARRIVAL_DELAY_MS,
+  WRITE_REVEAL_DEADLINE_MS,
 } from "./sequence";
 export {
   createPresenceStore,
@@ -63,6 +65,7 @@ export {
   sameCursorTarget,
 } from "./store";
 export type {
+  ArrivalGate,
   Box,
   CanvasTransform,
   FrameScheduler,

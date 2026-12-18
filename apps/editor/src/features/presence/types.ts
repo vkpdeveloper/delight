@@ -68,3 +68,20 @@ export interface PresenceStore {
   /** The cursor layer reports that an actor's cursor reached its target. */
   cursorLanded(actorId: ActorId): void;
 }
+
+/**
+ * Lets an agent's new layer be laid out before its cursor gets there. When an
+ * agent's patch arrives and the node its cursor points at is not drawn yet,
+ * the store applies the patch at once inside a hold: the canvas lays the new
+ * layers out but keeps them hidden, the cursor glides to where they will be,
+ * and they appear when it lands or when the hold runs out.
+ */
+export interface ArrivalGate {
+  /** Whether the node is drawn, so the cursor can find it. */
+  isDrawn(artboardId: ArtboardId, nodeId: NodeId): boolean;
+  /**
+   * Keeps the actor's new layers hidden until the returned release runs or
+   * `maxMs` passes, whichever is first.
+   */
+  hold(actorId: ActorId, maxMs: number): () => void;
+}

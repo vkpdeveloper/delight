@@ -146,9 +146,13 @@ export class Interactions {
       handler: (e: HTMLElementEventMap[K]) => void,
       options?: AddEventListenerOptions,
     ) => {
-      target.addEventListener(type, handler as EventListener, options);
+      // Everything these handlers change is the person's own doing.
+      const wrapped = (e: Event) => {
+        this.engine.asUserInput(() => handler(e as HTMLElementEventMap[K]));
+      };
+      target.addEventListener(type, wrapped, options);
       this.removers.push(() =>
-        target.removeEventListener(type, handler as EventListener, options),
+        target.removeEventListener(type, wrapped, options),
       );
     };
     on(root, "pointerdown", this.onPointerDown);
@@ -254,7 +258,10 @@ export class Interactions {
     const g = this.gesture;
     const p = this.pointer;
     if (!p) return;
-    if (g.kind === "marquee") this.updateMarquee(g, p);
+    // A marquee selects as the frame runs, after the pointer handler has
+    // returned; it is still the person's own selection.
+    if (g.kind === "marquee")
+      this.engine.asUserInput(() => this.updateMarquee(g, p));
     else if (g.kind === "move") this.updateMove(g, p);
     else if (g.kind === "resize") this.updateResize(g, p);
     else if (g.kind === "none" && this.hoverDirty) {

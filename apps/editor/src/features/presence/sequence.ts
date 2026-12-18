@@ -14,6 +14,34 @@ import type { FrameScheduler } from "./types";
 /** The longest a patch waits for its agent's cursor. */
 export const WRITE_ARRIVAL_DELAY_MS = 80;
 
+/**
+ * Time kept back from the 80 ms for drawing: the canvas writes the change on
+ * its next frame and the first frame of the fade-in follows that one. Two
+ * 60 Hz frames, with a little room for a late timer.
+ */
+export const WRITE_PAINT_BUDGET_MS = 36;
+
+/**
+ * When the editor applies a held write at the latest, so the first frame that
+ * shows it lands within 80 ms of the patch arriving.
+ */
+export const WRITE_APPLY_DEADLINE_MS =
+  WRITE_ARRIVAL_DELAY_MS - WRITE_PAINT_BUDGET_MS;
+
+/**
+ * Time kept back for a new layer the canvas lays out hidden: the frame that
+ * lets it go, the fade's first frame (still clear) and the frame that shows
+ * it. Three 60 Hz frames, with a little room for a late timer.
+ */
+export const WRITE_REVEAL_BUDGET_MS = 52;
+
+/**
+ * When a hidden new layer starts to fade in at the latest, so the first frame
+ * that shows it lands within 80 ms of the patch arriving.
+ */
+export const WRITE_REVEAL_DEADLINE_MS =
+  WRITE_ARRIVAL_DELAY_MS - WRITE_REVEAL_BUDGET_MS;
+
 export interface AgentWriteSequencer {
   /** An agent's cursor started moving to a new target. */
   presence(actorId: ActorId): void;
@@ -23,6 +51,8 @@ export interface AgentWriteSequencer {
   patch(actorId: ActorId | undefined, apply: () => void): void;
   /** Whether the agent's cursor is still on its way. */
   isTravelling(actorId: ActorId): boolean;
+  /** Whether no patch is waiting, so a new one cannot jump ahead of any. */
+  idle(): boolean;
   /** Applies everything still held, in order, and stops all timers. */
   flush(): void;
   dispose(): void;
@@ -100,6 +130,9 @@ export function sequenceAgentWrite(
     },
     isTravelling(actorId) {
       return travelling.has(actorId);
+    },
+    idle() {
+      return queue.length === 0;
     },
     flush() {
       for (const item of queue) {

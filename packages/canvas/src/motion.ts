@@ -6,6 +6,17 @@ export const MOVE_MS = 320;
 export const ARRIVE_MS = 200;
 export const LEAVE_MS = 160;
 export const MOVE_EASING = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+/** Arrivals start this much smaller and grow to full size as they fade in. */
+export const ARRIVE_SCALE = 0.96;
+/**
+ * Layers one write adds arrive one after another, this far apart, so a
+ * batch reads as a few quick steps instead of everything flashing at once.
+ */
+export const ARRIVE_STAGGER_MS = 24;
+/** At most this many steps; later layers arrive with the last step. */
+export const ARRIVE_STAGGER_STEPS = 6;
+/** The longest a hold on an actor's arrivals lasts if nobody releases it. */
+export const MAX_HOLD_MS = 1000;
 
 /** Most elements copied for a flight between artboards or a fade-out. */
 const MAX_GHOST_NODES = 400;
@@ -36,8 +47,56 @@ interface ArtboardTween {
   start: number;
 }
 
+interface Arrival {
+  /** When the layer was added. */
+  at: number;
+  /** The actor that added it, when known. */
+  actor: string | undefined;
+  /** How long after the others of its write it starts. */
+  delay: number;
+  /**
+   * The hold on its actor when it came in, if any. A later hold never keeps
+   * it back longer.
+   */
+  hold?: number;
+}
+
+interface HeldArrival {
+  el: HTMLElement;
+  actor: string;
+  /** The hold it waits for. */
+  token: number;
+  delay: number;
+  /** Keeps the layer invisible while it waits. */
+  hiding: Animation | null;
+}
+
+interface Hold {
+  id: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
 function isAgentOrigin(origin: ChangeOrigin): boolean {
   return origin.kind === "remote";
+}
+
+function originActor(origin: ChangeOrigin): string | undefined {
+  return origin.kind === "remote"
+    ? (origin.actorId ?? origin.agentId)
+    : undefined;
+}
+
+/** Arrival keyframes: a fade with a slight grow, on transform-free props. */
+function arriveKeyframes(el: HTMLElement): Keyframe[] {
+  // `scale` is its own property, so it never fights the layer's own
+  // transform. A layer that sets `scale` itself only fades.
+  if (el.style.scale !== "" && el.style.scale !== "none") {
+    return [{ opacity: 0 }, { opacity: 1 }];
+  }
+  return [
+    { opacity: 0, scale: String(ARRIVE_SCALE) },
+    { opacity: 1, scale: "1" },
+  ];
 }
 
 function tooLarge(el: Element, limit: number): boolean {
@@ -55,7 +114,10 @@ function tooLarge(el: Element, limit: number): boolean {
  */
 export class Motion {
   private moves = new Map<NodeId, PendingMove>();
-  private arrivals = new Map<NodeId, number>();
+  private arrivals = new Map<NodeId, Arrival>();
+  private held = new Map<NodeId, HeldArrival>();
+  private holds = new Map<string, Hold[]>();
+  private holdSeq = 0;
   private artboardArrivals = new Map<NodeId, number>();
   private artboardTweens = new Map<NodeId, ArtboardTween>();
   private artboardStarted = new Set<NodeId>();
@@ -111,14 +173,85 @@ export class Motion {
     now: number,
   ): void {
     if (!isAgentOrigin(origin) || this.host.reducedMotion()) return;
+    const actor = originActor(origin);
+    let step = 0;
     for (const id of insertedRoots) {
       if (this.host.frameOf(id)) {
         this.artboardArrivals.set(id, now);
       } else {
-        this.arrivals.set(id, now);
+        const delay = Math.min(step, ARRIVE_STAGGER_STEPS) * ARRIVE_STAGGER_MS;
+        step++;
+        const hold =
+          actor === undefined ? undefined : this.holds.get(actor)?.at(-1)?.id;
+        this.arrivals.set(id, { at: now, actor, delay, hold });
       }
     }
     if (insertedRoots.length > 0) this.host.requestFrame();
+  }
+
+  /**
+   * Keeps the layers `actor` adds invisible until the returned function is
+   * called, or `maxMs` passes. The editor uses this to let an agent's
+   * cursor reach a new layer before the layer arrives: the change is
+   * already laid out, so the cursor knows where to go, but nobody sees it
+   * until the cursor lands. With reduced motion nothing is held.
+   */
+  hold(actor: string, maxMs = MAX_HOLD_MS): () => void {
+    if (this.host.reducedMotion()) return () => {};
+    const token: Hold = { id: ++this.holdSeq, timer: null };
+    const tokens = this.holds.get(actor) ?? [];
+    tokens.push(token);
+    this.holds.set(actor, tokens);
+    const release = () => this.releaseHold(actor, token);
+    if (typeof setTimeout === "function") {
+      token.timer = setTimeout(
+        release,
+        Math.max(0, Math.min(maxMs, MAX_HOLD_MS)),
+      );
+    }
+    return release;
+  }
+
+  /** Whether anything `actor` adds is being held back right now. */
+  isHolding(actor: string): boolean {
+    return this.holds.has(actor);
+  }
+
+  private releaseHold(actor: string, token: Hold): void {
+    if (token.timer !== null) clearTimeout(token.timer);
+    token.timer = null;
+    const tokens = this.holds.get(actor);
+    if (!tokens) return;
+    const index = tokens.indexOf(token);
+    if (index < 0) return;
+    tokens.splice(index, 1);
+    if (tokens.length === 0) this.holds.delete(actor);
+    for (const [id, item] of this.held) {
+      if (item.actor !== actor || item.token !== token.id) continue;
+      this.held.delete(id);
+      item.hiding?.cancel();
+      if (item.el.isConnected) this.arrive(item.el, item.delay);
+    }
+    this.host.requestFrame();
+  }
+
+  private arrive(el: HTMLElement, delay: number): void {
+    this.run(el, arriveKeyframes(el), ARRIVE_MS, "ease-out", undefined, {
+      delay,
+      fill: delay > 0 ? "backwards" : "none",
+    });
+  }
+
+  private hide(el: HTMLElement): Animation | null {
+    if (typeof el.animate !== "function") return null;
+    try {
+      return el.animate([{ opacity: 0 }, { opacity: 0 }], {
+        duration: MAX_HOLD_MS + ARRIVE_MS,
+        fill: "both",
+      });
+    } catch {
+      return null;
+    }
   }
 
   private captureMove(
@@ -185,12 +318,28 @@ export class Motion {
    * fades out where it is instead of hanging there.
    */
   settle(flushedAt: number, now: number): void {
-    for (const [id, at] of this.arrivals) {
-      if (at > flushedAt) continue;
+    for (const [id, arrival] of this.arrivals) {
+      if (arrival.at > flushedAt) continue;
       this.arrivals.delete(id);
       const el = this.host.nodeElement(id);
-      if (el)
-        this.run(el, [{ opacity: 0 }, { opacity: 1 }], ARRIVE_MS, "ease-out");
+      if (!el) continue;
+      const actor = arrival.actor;
+      const token =
+        actor === undefined || arrival.hold === undefined
+          ? undefined
+          : this.holds.get(actor)?.find((held) => held.id === arrival.hold);
+      if (actor !== undefined && token !== undefined) {
+        this.held.get(id)?.hiding?.cancel();
+        this.held.set(id, {
+          el,
+          actor,
+          token: token.id,
+          delay: arrival.delay,
+          hiding: this.hide(el),
+        });
+        continue;
+      }
+      this.arrive(el, arrival.delay);
     }
     for (const [id, at] of this.artboardArrivals) {
       if (at > flushedAt || this.artboardStarted.has(id)) continue;
@@ -306,14 +455,20 @@ export class Motion {
     duration: number,
     easing: string,
     done?: () => void,
-    composite?: CompositeOperation,
+    composite?: CompositeOperation | KeyframeAnimationOptions,
   ): void {
     if (typeof el.animate !== "function") {
       done?.();
       return;
     }
+    const extra: KeyframeAnimationOptions =
+      typeof composite === "string" ? { composite } : (composite ?? {});
     try {
-      const animation = el.animate(keyframes, { duration, easing, composite });
+      const animation = el.animate(keyframes, {
+        duration,
+        easing,
+        ...extra,
+      });
       this.animations++;
       const finish = () => {
         this.animations--;
@@ -330,6 +485,14 @@ export class Motion {
     for (const move of this.moves.values()) move.ghost?.remove();
     this.moves.clear();
     this.arrivals.clear();
+    for (const item of this.held.values()) item.hiding?.cancel();
+    this.held.clear();
+    for (const tokens of this.holds.values()) {
+      for (const token of tokens) {
+        if (token.timer !== null) clearTimeout(token.timer);
+      }
+    }
+    this.holds.clear();
     this.artboardArrivals.clear();
     this.artboardTweens.clear();
     this.artboardStarted.clear();

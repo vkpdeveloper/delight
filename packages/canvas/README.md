@@ -89,6 +89,22 @@ Everything moves with transforms and opacity only. With reduced motion
 (the system setting, or `motion="reduced"`), changes appear at once, cursors
 jump, and the dots hold still.
 
+Changes from other people and agents animate: a new layer fades in while it
+grows from 96% to full size, a moved one glides from where it was, and a
+removed one fades out. A batch that adds several layers brings them in one
+after another, 24 ms apart, so it reads as steps instead of a flicker.
+
+A host that draws its own agent cursors (the editor does) can let a cursor
+reach a new layer before the layer appears: `engine.holdArrivals(actorId,
+maxMs)` keeps the layers that actor's next changes add laid out but hidden,
+so `engine.measure` can already find them, until the function it returns is
+called or `maxMs` passes. `engine.isDrawn(id)` says whether a layer is drawn.
+
+`engine.subscribeUserNavigation(listener)` hears every pan, zoom and
+selection the person makes, by pointer, wheel, keyboard or the zoom and fit
+commands, and never the moves the canvas or the host makes; hosts end
+"follow agent" on it.
+
 `runFakeAgents({ store, onPresence })` is a stand-in driver until live sync
 lands: two demo agents build an artboard each, hand a card from one to the
 other, reorder, and nudge.
@@ -111,7 +127,9 @@ other, reorder, and nudge.
   layer, scaled as a picture while the zoom moves. Once it settles, the
   engine has the browser redraw the layers at the new scale, the biggest on
   screen first and about half a screen per frame, so no frame redraws the
-  whole page.
+  whole page. When every mounted artboard has been redrawn at the current
+  zoom, the canvas root carries `data-sharp-zoom` with that zoom; tests wait
+  for it before checking that text is sharp.
 - **Paint at frame boundaries.** Store writes apply at once but listeners hear
   about them once per frame, so a burst of patches costs one paint.
 

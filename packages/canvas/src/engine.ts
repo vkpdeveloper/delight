@@ -62,6 +62,9 @@ import type {
   Size,
 } from "./types";
 
+/** What the person did to the view: moved it, zoomed it, or selected. */
+export type UserNavigation = "pan" | "zoom" | "select";
+
 export type MotionPreference = "auto" | "full" | "reduced";
 
 /** Which edge or center `alignSelection` lines layers up on. */
@@ -279,6 +282,10 @@ export class CanvasEngine {
   private modeListeners = new Set<() => void>();
   private detailListeners = new Set<() => void>();
   private followListeners = new Set<() => void>();
+  private navigationListeners = new Set<(kind: UserNavigation) => void>();
+  /** Above zero while one of the person's own inputs is being handled. */
+  private userInputDepth = 0;
+  private quietNavigation = 0;
 
   private notes: FrameNote[] = [];
   private noteIndex = 0;
@@ -548,8 +555,15 @@ export class CanvasEngine {
     if (this.initialFit && width > 0 && height > 0) {
       const initial = this.initialFit;
       this.initialFit = null;
-      if (initial === "fit") this.fitPage({ animate: false });
-      else this.setCamera(initial, { animate: false });
+      if (initial === "fit") {
+        // The canvas's own first fit, not the person's.
+        this.quietNavigation++;
+        try {
+          this.fitPage({ animate: false });
+        } finally {
+          this.quietNavigation--;
+        }
+      } else this.setCamera(initial, { animate: false });
     }
     this.cameraDirty = true;
     this.lodDirty = true;
@@ -607,8 +621,44 @@ export class CanvasEngine {
   /** Called by direct manipulation: no animation, and following stops. */
   moveCameraDirectly(camera: Camera): void {
     this.cameraAnimation = null;
+    const zoom = clampZoom(camera.zoom);
+    const kind: UserNavigation =
+      zoom === this.cameraValue.zoom ? "pan" : "zoom";
     this.stopFollowing();
-    this.writeCamera({ ...camera, zoom: clampZoom(camera.zoom) });
+    this.writeCamera({ ...camera, zoom });
+    this.emitNavigation(kind);
+  }
+
+  /**
+   * Hears every pan, zoom and selection the person makes, by pointer,
+   * wheel, keyboard or the zoom and fit commands, but never the camera
+   * moves the canvas makes on its own or that the host asks for with
+   * `setCamera` or `scrollIntoView`. Hosts end "follow agent" on it.
+   */
+  subscribeUserNavigation = (
+    listener: (kind: UserNavigation) => void,
+  ): (() => void) => {
+    this.navigationListeners.add(listener);
+    return () => this.navigationListeners.delete(listener);
+  };
+
+  private emitNavigation(kind: UserNavigation): void {
+    if (this.quietNavigation > 0) return;
+    for (const listener of [...this.navigationListeners]) listener(kind);
+  }
+
+  /**
+   * Marks the person's own input while `run` handles it, so selection
+   * changes it makes count as theirs. Used by the canvas's own event
+   * handlers.
+   */
+  asUserInput<T>(run: () => T): T {
+    this.userInputDepth++;
+    try {
+      return run();
+    } finally {
+      this.userInputDepth--;
+    }
   }
 
   private writeCamera(camera: Camera): void {
@@ -616,6 +666,10 @@ export class CanvasEngine {
     if (camera.zoom !== this.cameraValue.zoom) {
       this.zoomChangedAt = now();
       this.redrawDirty = true;
+      const root = this.dom?.root;
+      if (root && root.dataset.sharpZoom !== undefined) {
+        delete root.dataset.sharpZoom;
+      }
     }
     this.cameraValue = camera;
     this.lastCameraChange = now();
@@ -646,6 +700,7 @@ export class CanvasEngine {
     this.stopFollowing();
     this.setCamera(target, { animate: options.animate ?? true });
     this.announce(`Zoom ${Math.round(clampZoom(zoom) * 100)}%`);
+    this.emitNavigation("zoom");
   }
 
   zoomIn(at?: Point): void {
@@ -697,6 +752,7 @@ export class CanvasEngine {
     this.stopFollowing();
     this.setCamera(camera, { animate: options.animate ?? true });
     this.announce(`Zoom ${Math.round(camera.zoom * 100)}%`);
+    this.emitNavigation("zoom");
   }
 
   /** Pan the least needed to bring these nodes into view. */
@@ -813,6 +869,9 @@ export class CanvasEngine {
       batch = offScreen;
     } else {
       this.redrawDirty = false;
+      // Every mounted artboard is now drawn at this zoom. Tests wait for
+      // this before checking that text is sharp.
+      this.dom.root.dataset.sharpZoom = String(zoom);
       return false;
     }
     for (const el of batch) {
@@ -916,6 +975,7 @@ export class CanvasEngine {
     if (options.announce !== false) this.announceSelection();
     this.options.onSelectionChange?.(next);
     for (const listener of [...this.selectionListeners]) listener();
+    if (this.userInputDepth > 0) this.emitNavigation("select");
   }
 
   clearSelection(): void {
@@ -1315,6 +1375,27 @@ export class CanvasEngine {
     }
   }
 
+  // ------------------------------------------------------- remote arrivals
+
+  /**
+   * Keeps the layers that `actorId`'s next changes add hidden until the
+   * returned function is called, or `maxMs` passes. The layers are laid out
+   * at once, so `measure` can find them, but they only fade in on release.
+   * Hosts use it to let an agent's cursor reach a new layer before the
+   * layer appears. Does nothing with reduced motion.
+   */
+  holdArrivals(actorId: string, maxMs?: number): () => void {
+    return this.motionFx.hold(actorId, maxMs);
+  }
+
+  /** Whether a node is drawn in full on the canvas right now. */
+  isDrawn(id: NodeId): boolean {
+    const node = this.store.getNode(id);
+    if (!node) return false;
+    if (node.parentId === null) return this.artboardEls.has(id);
+    return this.nodeEls.get(id)?.isConnected ?? false;
+  }
+
   // ------------------------------------------------------------ geometry
 
   /** An artboard's frame as drawn now, mid-slide or not. */
@@ -1556,8 +1637,11 @@ export class CanvasEngine {
     // SVG shapes share the HTML element API the engine uses (style, dataset,
     // animate); measuring checks the real type.
     this.nodeEls.set(id, el as HTMLElement);
+    // A layer measured before it mounted must be measured again.
+    this.layoutVersion++;
     return () => {
       if (this.nodeEls.get(id) === el) this.nodeEls.delete(id);
+      this.layoutVersion++;
     };
   }
 
