@@ -160,13 +160,19 @@ export function ProjectCollection({
             "group relative",
             firstKeys.has(row.key) && "animate-rise-in",
             layout === "grid"
-              ? "flex flex-col rounded-2xl bg-island p-1.5 ring-1 ring-border transition-[box-shadow,translate] duration-200 ease-delight hover:-translate-y-0.5 hover:shadow-island hover:ring-foreground/12 has-data-popup-open:shadow-island motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              ? cn(
+                  "flex flex-col rounded-2xl bg-island p-1.5 ring-1 ring-border transition-[box-shadow,translate] duration-200 ease-delight hover:shadow-island hover:ring-foreground/12 has-data-popup-open:shadow-island",
+                  // No lift with reduced motion, from the system or the
+                  // editor's own setting.
+                  !reduced && "hover:-translate-y-0.5",
+                )
               : "flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-accent",
           )}
         >
           <ProjectItem
             row={row}
             layout={layout}
+            reduced={reduced}
             now={now}
             busy={busy}
             tabbable={row.key === activeKey}
@@ -183,6 +189,7 @@ export function ProjectCollection({
 function ProjectItem({
   row,
   layout,
+  reduced,
   now,
   busy,
   tabbable,
@@ -192,6 +199,8 @@ function ProjectItem({
 }: {
   row: StartRow;
   layout: HomeLayout;
+  /** Reduced motion, from the system or the editor's own setting. */
+  reduced: boolean;
   now: Date;
   busy: boolean;
   tabbable: boolean;
@@ -319,7 +328,12 @@ function ProjectItem({
       {/* The cover sits in a tinted well inside the card, and leans in a
           little when the card is hovered. */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-canvas ring-1 ring-border/60 ring-inset">
-        <div className="absolute inset-0 transition-[scale] duration-400 ease-delight group-hover:scale-103 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+        <div
+          className={cn(
+            "absolute inset-0 transition-[scale] duration-400 ease-delight",
+            !reduced && "group-hover:scale-103",
+          )}
+        >
           <ProjectCover row={row} />
         </div>
         {row.open ? (

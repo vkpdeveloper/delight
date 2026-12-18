@@ -43,7 +43,7 @@ export function Tip({
             className={cn(
               tipSurface,
               tipMotion,
-              "flex h-6.5 items-center gap-1.5 px-2 font-medium text-xs",
+              "flex min-h-6.5 max-w-xs items-center gap-1.5 px-2 py-1 font-medium text-xs",
             )}
           >
             {label}

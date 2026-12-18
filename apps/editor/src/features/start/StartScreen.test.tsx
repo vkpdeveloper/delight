@@ -665,6 +665,31 @@ describe("projects home", () => {
     expect(card("atom.delight")).toBeVisible();
   });
 
+  it("lifts cards and leans their covers in on hover, unless the editor's own setting reduces motion", async () => {
+    const { api } = fakeApi();
+    const { unmount } = render(
+      <StartScreen api={api} onOpenProject={() => {}} />,
+    );
+    await ready();
+    expect(card("atom.delight")).toHaveClass("hover:-translate-y-0.5");
+    expect(
+      card("atom.delight").querySelector(".group-hover\\:scale-103"),
+    ).not.toBeNull();
+    unmount();
+
+    document.documentElement.dataset.motion = "reduced";
+    try {
+      render(<StartScreen api={api} onOpenProject={() => {}} />);
+      await ready();
+      expect(card("atom.delight")).not.toHaveClass("hover:-translate-y-0.5");
+      expect(
+        card("atom.delight").querySelector(".group-hover\\:scale-103"),
+      ).toBeNull();
+    } finally {
+      delete document.documentElement.dataset.motion;
+    }
+  });
+
   it("puts the frame probe on the page", async () => {
     const { api } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
