@@ -1,13 +1,11 @@
 // How this person likes the projects home laid out, kept in this browser.
 
-import { type AgentTool, DEFAULT_AGENT_TOOL, isAgentTool } from "./agent-setup";
 import type { HomeSort } from "./model";
 
 export type HomeLayout = "grid" | "list";
 
 const LAYOUT_KEY = "delight.home-layout";
 const SORT_KEY = "delight.home-sort";
-const AGENT_TOOL_KEY = "delight.agent-tool";
 
 function read(key: string): string | null {
   try {
@@ -40,14 +38,4 @@ export function initialSort(): HomeSort {
 
 export function saveSort(sort: HomeSort): void {
   write(SORT_KEY, sort);
-}
-
-/** The agent tool picked last in Connect an agent. */
-export function initialAgentTool(): AgentTool {
-  const stored = read(AGENT_TOOL_KEY);
-  return isAgentTool(stored) ? stored : DEFAULT_AGENT_TOOL;
-}
-
-export function saveAgentTool(tool: AgentTool): void {
-  write(AGENT_TOOL_KEY, tool);
 }
