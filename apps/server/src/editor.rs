@@ -25,6 +25,21 @@ fn is_asset_path(path: &str) -> bool {
         .is_some_and(|last| last.contains('.'))
 }
 
+/// With `--dev`, people open the editor from Vite's dev server, which always
+/// has the current code; the copy in `apps/editor/dist` may be an old build.
+/// The render page is the exception: the runtime's own headless browser
+/// opens it, so it stays here and never waits on Vite.
+pub fn to_dev_editor(dev: &str, uri: &Uri) -> Response {
+    let rest = uri.path_and_query().map_or("/", |pq| pq.as_str());
+    let mut response =
+        axum::response::Redirect::temporary(&format!("{}{rest}", dev.trim_end_matches('/')))
+            .into_response();
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
 pub async fn serve(method: Method, uri: Uri, headers: HeaderMap) -> Response {
     if method != Method::GET && method != Method::HEAD {
         return (

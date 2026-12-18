@@ -3,6 +3,7 @@ import {
   Command,
   History,
   Keyboard,
+  LayoutGrid,
   Link as LinkIcon,
   PanelLeft,
   Presentation,
@@ -14,19 +15,24 @@ import {
   MenuContent,
   MenuItem,
   MenuLabel,
+  MenuLinkItem,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tooltip";
+import { HOME_PATH } from "@/routes/match";
 import { SHORTCUTS } from "@/shell/commands";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { Theme } from "@/shell/editor-store";
 import { DelightMark } from "@/shell/glyphs";
 import { formatShortcut } from "@/shell/shortcuts";
 
-/** The Delight mark opens the editor menu: commands, theme and help. */
+/**
+ * The Delight mark opens the editor menu: the way back to all projects,
+ * commands, theme and help.
+ */
 export function MainMenu() {
   const { actions } = useEditor();
   const theme = useEditorState((s) => s.theme);
@@ -46,6 +52,11 @@ export function MainMenu() {
         </MenuTrigger>
       </Tip>
       <MenuContent className="w-60">
+        <MenuLinkItem href={HOME_PATH}>
+          <Icon icon={LayoutGrid} />
+          All projects
+        </MenuLinkItem>
+        <MenuSeparator />
         <MenuItem
           onClick={() => actions.setCommandOpen(true)}
           shortcut={formatShortcut(SHORTCUTS.commandMenu)}

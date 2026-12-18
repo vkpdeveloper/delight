@@ -68,6 +68,19 @@ export function MenuItem({
   );
 }
 
+/** A menu item that is a real link, so it also opens in a new tab. */
+export function MenuLinkItem({
+  className,
+  children,
+  ...props
+}: WithClassName<BaseMenu.LinkItem.Props>) {
+  return (
+    <BaseMenu.LinkItem className={cn(itemClass, className)} {...props}>
+      {children}
+    </BaseMenu.LinkItem>
+  );
+}
+
 export function MenuRadioItem({
   className,
   children,

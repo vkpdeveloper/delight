@@ -226,7 +226,7 @@ fn banner(state: &AppState) {
             state.lifecycle.name()
         );
     }
-    if !delight_server::editor::embedded() {
+    if !delight_server::editor::embedded() && config.dev_editor.is_none() {
         eprintln!("  Editor    not built into this binary yet; run `bun run build` in apps/editor");
     }
     eprintln!();

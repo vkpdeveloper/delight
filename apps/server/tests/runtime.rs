@@ -47,6 +47,35 @@ async fn serves_health_and_the_editor() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn dev_mode_sends_people_to_the_vite_editor() {
+    let server = TestServer::with(|config| {
+        config.dev_editor = Some("http://localhost:5173".into());
+    })
+    .await;
+    let home = server.get("/").await;
+    assert_eq!(home.status, 307);
+    assert_eq!(home.header("location"), Some("http://localhost:5173/"));
+    assert_eq!(home.header("cache-control"), Some("no-store"));
+    let link = server.get("/p/prj_123?artboard=ab_1").await;
+    assert_eq!(
+        link.header("location"),
+        Some("http://localhost:5173/p/prj_123?artboard=ab_1")
+    );
+    let start = server.get("/start").await;
+    assert_eq!(
+        start.header("location"),
+        Some("http://localhost:5173/start")
+    );
+    // The runtime's headless browser keeps its render page here.
+    assert_eq!(server.get("/render").await.status, 200);
+    assert_eq!(server.get("/health").await.status, 200);
+    let runtime = server.get("/api/runtime").await;
+    assert_eq!(runtime.status, 200);
+    assert_eq!(runtime.json()["editorUrl"], "http://localhost:5173/");
+    server.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn binds_to_loopback_and_prints_addresses_without_secrets() {
     let server = TestServer::start().await;
     assert!(server.addr.ip().is_loopback());

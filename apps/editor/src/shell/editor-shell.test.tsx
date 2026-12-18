@@ -90,6 +90,16 @@ describe("EditorShell", () => {
     ).toBeInTheDocument();
   });
 
+  it("links back to all projects from the Delight menu", async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(
+      screen.getAllByRole("button", { name: "Delight menu" })[0] as HTMLElement,
+    );
+    const home = await screen.findByRole("menuitem", { name: "All projects" });
+    expect(home).toHaveAttribute("href", "/");
+  });
+
   it("hides both panels in focus mode and keeps the dock", () => {
     renderShell();
     press("Backslash", { ctrlKey: true });

@@ -1,7 +1,7 @@
-// Which screen an address opens. `/p/<project>` with an optional design
-// link query opens that live project; `/start` opens the start screen, and
-// `/` opens it too in the built app; anything else opens the stand-in
-// editor, which needs no runtime. `/render` is the render page.
+// Which screen an address opens. `/` and `/start` open the projects home;
+// `/p/<project>` with an optional design link query opens that live
+// project; `/stand-in` and anything else open the stand-in editor, which
+// needs no runtime. `/render` is the render page.
 
 import { parseDesignLink } from "@delight/protocol";
 
@@ -11,21 +11,17 @@ export type Route =
   | { kind: "stand-in" }
   | { kind: "start" };
 
-/** What `/` opens: the start screen in the built app, the stand-in in dev. */
-export type Home = "start" | "stand-in";
+/** The projects home. The editor's menu links back to it. */
+export const HOME_PATH = "/";
 
-export function matchRoute(
-  pathname: string,
-  search = "",
-  home: Home = "stand-in",
-): Route {
+export function matchRoute(pathname: string, search = ""): Route {
   // The page the runtime's headless browser draws renders in.
   if (pathname === "/render") return { kind: "render" };
   if (pathname === "/start" || pathname === "/start/") return { kind: "start" };
   if (pathname === "/stand-in" || pathname === "/stand-in/") {
     return { kind: "stand-in" };
   }
-  if (pathname === "/" || pathname === "") return { kind: home };
+  if (pathname === HOME_PATH || pathname === "") return { kind: "start" };
   if (!pathname.startsWith("/p/")) return { kind: "stand-in" };
   const link = parseDesignLink(pathname + search);
   if (link) return { kind: "project", projectId: link.projectId };

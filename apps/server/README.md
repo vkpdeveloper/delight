@@ -6,7 +6,7 @@ needs no Node, Bun, database server or cloud account.
 
 ```sh
 cargo run -p delight-server            # http://127.0.0.1:7410
-cargo run -p delight-server -- --dev   # also accepts the Vite dev server at localhost:5173
+cargo run -p delight-server -- --dev   # works with the Vite editor at localhost:5173 and sends people there
 ```
 
 ## Addresses
