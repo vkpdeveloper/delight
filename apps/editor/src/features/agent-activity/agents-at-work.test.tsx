@@ -166,7 +166,7 @@ describe("AgentsAtWork", () => {
       presence.receivePatch(patch("n_card00000001"), apply);
     });
     expect(apply).toHaveBeenCalledTimes(1);
-    expect(canvas.holdArrivals).toHaveBeenCalledWith(amberFalcon.id, 44);
+    expect(canvas.holdArrivals).toHaveBeenCalledWith(amberFalcon.id, 28);
     act(() => {
       scheduler.advance(400);
     });

@@ -34,10 +34,16 @@ async function settledTransform(page: Page): Promise<string> {
   return last;
 }
 
-/** Starts following an agent from its avatar in the top bar. */
+/**
+ * Starts following an agent from its avatar in the top bar's Here now list.
+ * Matched on the agent's name anywhere in the button's name, so wording
+ * around it ("Follow …, Codex") can change.
+ */
 async function follow(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: new RegExp(`^${name},`) }).click();
-  await page.getByRole("menuitem", { name: `Follow ${name}` }).click();
+  await page
+    .getByRole("list", { name: "Here now" })
+    .getByRole("button", { name: new RegExp(`\\b${name}\\b`) })
+    .click();
 }
 
 /** Whether a layer's box is inside the canvas's visible area. */

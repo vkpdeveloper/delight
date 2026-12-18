@@ -128,7 +128,7 @@ describe("createPresenceStore", () => {
     const apply = vi.fn();
     store.receivePatch(patchFrom(amberFalcon.id), apply);
     expect(apply).toHaveBeenCalledTimes(1);
-    expect(hold).toHaveBeenCalledWith(amberFalcon.id, 44);
+    expect(hold).toHaveBeenCalledWith(amberFalcon.id, 28);
     expect(release).not.toHaveBeenCalled();
     store.cursorLanded(amberFalcon.id);
     expect(release).toHaveBeenCalledTimes(1);

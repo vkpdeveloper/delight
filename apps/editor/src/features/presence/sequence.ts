@@ -28,6 +28,20 @@ export const WRITE_PAINT_BUDGET_MS = 36;
 export const WRITE_APPLY_DEADLINE_MS =
   WRITE_ARRIVAL_DELAY_MS - WRITE_PAINT_BUDGET_MS;
 
+/**
+ * Time kept back for a new layer the canvas lays out hidden: the frame that
+ * lets it go, the fade's first frame (still clear) and the frame that shows
+ * it. Three 60 Hz frames, with a little room for a late timer.
+ */
+export const WRITE_REVEAL_BUDGET_MS = 52;
+
+/**
+ * When a hidden new layer starts to fade in at the latest, so the first frame
+ * that shows it lands within 80 ms of the patch arriving.
+ */
+export const WRITE_REVEAL_DEADLINE_MS =
+  WRITE_ARRIVAL_DELAY_MS - WRITE_REVEAL_BUDGET_MS;
+
 export interface AgentWriteSequencer {
   /** An agent's cursor started moving to a new target. */
   presence(actorId: ActorId): void;
