@@ -197,6 +197,24 @@ pub trait Backend: Send + Sync {
     /// Remembers an agent actor so its name and color stay taken and its
     /// attribution resolves.
     fn register_agent(&self, project: &ProjectId, actor: &Actor) -> BackendResult<()>;
+    /// Picks an agent's actor and registers it in one step: `assign` gets
+    /// the project's registered agents and returns the actor, which is
+    /// registered unless it equals `previous`. A backend that serves several
+    /// sessions at once overrides this so that two sessions declaring at the
+    /// same moment can't both take the same name.
+    fn claim_agent(
+        &self,
+        project: &ProjectId,
+        previous: Option<&Actor>,
+        assign: &dyn Fn(&[Actor]) -> Actor,
+    ) -> BackendResult<Actor> {
+        let others = self.agents(project)?;
+        let actor = assign(&others);
+        if previous != Some(&actor) {
+            self.register_agent(project, &actor)?;
+        }
+        Ok(actor)
+    }
 
     // ---- Writes ----
 

@@ -4,7 +4,7 @@ use crate::{
     AppState,
     access::Viewer,
     agents::connect_examples,
-    error::{Error, Result},
+    error::{Error, ErrorCode, Result},
     metrics::resident_bytes,
 };
 use axum::{
@@ -13,6 +13,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
+use delight_auth::Permissions;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -69,6 +70,22 @@ pub struct NewAgent {
     name: String,
     #[serde(default)]
     projects: Vec<String>,
+    /// What the token may do. Every permission when left out.
+    #[serde(default)]
+    permissions: Permissions,
+}
+
+/// Pairing and revoking agents hand out or take away access, so only someone
+/// whose own sign-in holds every permission may do it.
+fn manages_agents(viewer: &Viewer) -> Result<()> {
+    if viewer.permissions.is_all() {
+        return Ok(());
+    }
+    Err(Error::new(
+        ErrorCode::PermissionDenied,
+        "Your sign-in can't pair or revoke agents: that needs a sign-in with every permission.",
+    )
+    .next("Ask the person who runs Delight to pair the agent, or for a sign-in link with every permission."))
 }
 
 /// Pairs an agent from the editor. The token is in this response only.
@@ -77,10 +94,13 @@ pub async fn pair_agent(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<NewAgent>,
 ) -> Result<Response> {
+    manages_agents(&viewer)?;
     let store = state.agents.clone();
-    let paired = tokio::task::spawn_blocking(move || store.pair(&body.name, body.projects))
-        .await
-        .map_err(|_| Error::internal("Pairing failed."))??;
+    let paired = tokio::task::spawn_blocking(move || {
+        store.pair_with(&body.name, body.projects, body.permissions)
+    })
+    .await
+    .map_err(|_| Error::internal("Pairing failed."))??;
     tracing::info!(agent = %paired.agent.name, by = %viewer.name, "paired an agent");
     Ok((
         StatusCode::CREATED,
@@ -97,8 +117,10 @@ pub async fn pair_agent(
 
 pub async fn revoke_agent(
     State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
+    manages_agents(&viewer)?;
     let store = state.agents.clone();
     let agent = tokio::task::spawn_blocking(move || store.revoke(&id))
         .await

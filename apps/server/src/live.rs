@@ -130,6 +130,15 @@ fn invalid(request_id: Option<String>, message: &str) -> ServerMessage {
     )
 }
 
+/// The request a reply answers, for messages that carry one.
+fn request_id(message: &ClientMessage) -> Option<String> {
+    match message {
+        ClientMessage::Subscribe(subscribe) => Some(subscribe.request_id.clone()),
+        ClientMessage::Write(write) => Some(write.request_id.clone()),
+        _ => None,
+    }
+}
+
 /// Parses a client message, or explains what was wrong with it.
 fn parse(text: &str) -> Result<ClientMessage, ServerMessage> {
     serde_json::from_str(text).map_err(|err| {
@@ -288,6 +297,10 @@ async fn run(mut socket: WebSocket, state: Arc<AppState>, viewer: Viewer) {
                         outbox.send(invalid(None, "This connection already said hello."));
                     }
                     Ok(message) => {
+                        if let Err(denied) = delight_auth::check_sync(viewer.permissions, &message) {
+                            outbox.send(error(request_id(&message), denied));
+                            continue;
+                        }
                         let Ok(permit) = calls.clone().acquire_owned().await else { break };
                         let task = state.hub.message(id, message);
                         tokio::spawn(async move {

@@ -1,0 +1,468 @@
+// What the issue list shows, worked out from the findings alone: filters,
+// grouping by root cause, where a finding is, the conditions it was found
+// under, what a fix does, the exception it records and the reference an
+// agent gets. Nothing here draws or writes.
+
+import {
+  type Actor,
+  type CheckStatus,
+  type CheckSummary,
+  designLinkToPath,
+  type Issue,
+  type IssueStatus,
+  type Op,
+  type PropValue,
+  type Severity,
+  type SuggestedFix,
+} from "@delight/protocol";
+import type {
+  CheckLine,
+  ExceptionReach,
+  FilterOption,
+  IssueFilters,
+  IssueGroup,
+  IssuePlaces,
+} from "./types";
+
+/** Suggestions that start with this are alternatives to pick between. */
+export const ALTERNATIVE_PREFIX = "Alternative: ";
+
+const SEVERITY_RANK: Record<Severity, number> = {
+  blocking: 0,
+  warning: 1,
+  suggestion: 2,
+};
+
+const STATUS_RANK: Record<IssueStatus, number> = {
+  open: 0,
+  stale: 1,
+  excepted: 2,
+  resolved: 3,
+};
+
+export const SEVERITY_WORD: Record<Severity, string> = {
+  blocking: "Blocking",
+  warning: "Warning",
+  suggestion: "Suggestion",
+};
+
+export const STATUS_WORD: Record<IssueStatus, string> = {
+  open: "Open",
+  stale: "Stale",
+  excepted: "Excepted",
+  resolved: "Resolved",
+};
+
+/** Whether a finding still asks for work. */
+export function isUnresolved(issue: Issue): boolean {
+  return issue.status === "open" || issue.status === "stale";
+}
+
+/** Whether a finding passes the filters. */
+export function matchesFilters(issue: Issue, filters: IssueFilters): boolean {
+  const status = filters.status ?? "unresolved";
+  if (status === "unresolved" ? !isUnresolved(issue) : issue.status !== status)
+    return false;
+  if (filters.pageId !== undefined && issue.pageId !== filters.pageId)
+    return false;
+  if (
+    filters.artboardId !== undefined &&
+    issue.artboardId !== filters.artboardId
+  )
+    return false;
+  if (
+    filters.componentId !== undefined &&
+    issue.componentId !== filters.componentId
+  )
+    return false;
+  if (filters.rule !== undefined && issue.rule !== filters.rule) return false;
+  if (filters.severity !== undefined && issue.severity !== filters.severity)
+    return false;
+  if (filters.actorId !== undefined && issue.changeAuthor !== filters.actorId)
+    return false;
+  return true;
+}
+
+/** Most pressing first: status, then severity, then oldest first. */
+export function compareIssues(a: Issue, b: Issue): number {
+  return (
+    STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+    SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+    a.createdAt.localeCompare(b.createdAt) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+/** The findings that pass the filters, most pressing first. */
+export function filterIssues(
+  issues: readonly Issue[],
+  filters: IssueFilters,
+): Issue[] {
+  return issues
+    .filter((issue) => matchesFilters(issue, filters))
+    .sort(compareIssues);
+}
+
+/**
+ * Findings that share a root cause become one row, shown once with the
+ * elements it affects. Order follows the most pressing finding of each row.
+ */
+export function groupIssues(issues: readonly Issue[]): IssueGroup[] {
+  const groups: IssueGroup[] = [];
+  const byCause = new Map<string, IssueGroup>();
+  for (const issue of [...issues].sort(compareIssues)) {
+    const cause =
+      issue.rootCause === undefined
+        ? undefined
+        : `${issue.status}\u001f${issue.rootCause}`;
+    const existing = cause === undefined ? undefined : byCause.get(cause);
+    if (existing !== undefined) {
+      existing.issues.push(issue);
+      continue;
+    }
+    const group: IssueGroup = { key: issue.id, lead: issue, issues: [issue] };
+    if (cause !== undefined) byCause.set(cause, group);
+    groups.push(group);
+  }
+  return groups;
+}
+
+/** How many findings each status has, for the status tabs. */
+export function statusCounts(
+  issues: readonly Issue[],
+): Record<IssueStatus | "unresolved", number> {
+  const counts = { unresolved: 0, open: 0, stale: 0, excepted: 0, resolved: 0 };
+  for (const issue of issues) {
+    counts[issue.status] += 1;
+    if (isUnresolved(issue)) counts.unresolved += 1;
+  }
+  return counts;
+}
+
+function options(
+  issues: readonly Issue[],
+  value: (issue: Issue) => string | undefined,
+  label: (value: string) => string,
+): FilterOption[] {
+  const counts = new Map<string, number>();
+  for (const issue of issues) {
+    const key = value(issue);
+    if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([key, count]) => ({ value: key, label: label(key), count }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** The entries of each filter menu, from the findings the status shows. */
+export function filterOptions(
+  issues: readonly Issue[],
+  places: IssuePlaces,
+  actor: (id: string) => Actor | undefined,
+) {
+  return {
+    pages: options(
+      issues,
+      (issue) => issue.pageId,
+      (id) => places.pageName(id) ?? "Page",
+    ),
+    artboards: options(
+      issues,
+      (issue) => issue.artboardId,
+      (id) => places.artboardName(id) ?? "Artboard",
+    ),
+    components: options(
+      issues,
+      (issue) => issue.componentId,
+      (id) => places.componentName(id) ?? "Component",
+    ),
+    rules: options(
+      issues,
+      (issue) => issue.rule,
+      (rule) => rule,
+    ),
+    severities: options(
+      issues,
+      (issue) => issue.severity,
+      (severity) => SEVERITY_WORD[severity as Severity],
+    ).sort(
+      (a, b) =>
+        SEVERITY_RANK[a.value as Severity] - SEVERITY_RANK[b.value as Severity],
+    ),
+    authors: options(
+      issues,
+      (issue) => issue.changeAuthor,
+      (id) => actor(id)?.displayName ?? "Unknown",
+    ),
+  };
+}
+
+/** Where a finding is, as "Page · Artboard · Layer". */
+export function locationText(issue: Issue, places: IssuePlaces): string {
+  const parts = [
+    issue.pageId === undefined ? undefined : places.pageName(issue.pageId),
+    issue.artboardId === undefined
+      ? undefined
+      : places.artboardName(issue.artboardId),
+    issue.nodeId === undefined ? undefined : places.nodeName(issue.nodeId),
+  ].filter((part): part is string => part !== undefined && part !== "");
+  if (parts.length === 0 && issue.componentId !== undefined) {
+    const name = places.componentName(issue.componentId);
+    if (name !== undefined) parts.push(`${name} definition`);
+  }
+  return parts.join(" · ");
+}
+
+/** The preview conditions a finding was made under, one chip each. */
+export function conditionChips(issue: Issue, places: IssuePlaces): string[] {
+  const conditions = issue.conditions;
+  if (conditions === undefined) return [];
+  const chips: string[] = [];
+  if (conditions.width !== undefined)
+    chips.push(`${Math.round(conditions.width)} px wide`);
+  for (const [collectionId, modeId] of Object.entries(conditions.modes)) {
+    chips.push(places.modeName(collectionId, modeId) ?? modeId);
+  }
+  if (conditions.state !== undefined && conditions.state !== "")
+    chips.push(conditions.state);
+  return chips;
+}
+
+/** The fix the list may apply in one step, unless the fixes are choices. */
+export function safeFix(issue: Issue): SuggestedFix | undefined {
+  const first = issue.suggestions[0];
+  if (first === undefined || first.description.startsWith(ALTERNATIVE_PREFIX))
+    return undefined;
+  return first;
+}
+
+/** A fix's description without the alternative marker. */
+export function fixLabel(fix: SuggestedFix): string {
+  return fix.description.startsWith(ALTERNATIVE_PREFIX)
+    ? fix.description.slice(ALTERNATIVE_PREFIX.length)
+    : fix.description;
+}
+
+const NUMBER_UNIT: Partial<Record<string, string>> = {
+  none: "",
+  px: " px",
+  percent: "%",
+};
+
+function valueText(value: PropValue, places: IssuePlaces): string {
+  switch (value.kind) {
+    case "token":
+      return places.variableName(value.variableId) ?? "a token";
+    case "color":
+      return value.value;
+    case "number": {
+      const unit = NUMBER_UNIT[value.unit] ?? ` ${value.unit}`;
+      return `${value.value}${unit}`;
+    }
+    case "string":
+      return `"${value.value}"`;
+    case "bool":
+      return value.value ? "on" : "off";
+    case "shadows":
+      return "a shadow";
+  }
+}
+
+/** What one op of a fix will change, in words, for the preview. */
+export function describeOp(op: Op, places: IssuePlaces): string {
+  switch (op.op) {
+    case "patchNode": {
+      const layer = places.nodeName(op.nodeId) ?? "the layer";
+      const sets = Object.entries(op.set).map(
+        ([key, value]) => `${key} to ${valueText(value, places)}`,
+      );
+      const unsets = op.unset.map((key) => `clear ${key}`);
+      const changes = [...sets, ...unsets];
+      if (op.name !== undefined) changes.push(`rename to "${op.name}"`);
+      return changes.length === 0
+        ? `Update ${layer}`
+        : `Set ${changes.join(", ")} on ${layer}`;
+    }
+    case "setInstance": {
+      const layer = places.nodeName(op.nodeId) ?? "the instance";
+      const variants = Object.entries(op.variants).map(
+        ([axis, option]) => `${axis} ${option}`,
+      );
+      if (op.componentId !== undefined) {
+        const name =
+          places.componentName(op.componentId) ?? "another component";
+        return `Swap ${layer} to ${name}`;
+      }
+      return variants.length === 0
+        ? `Update ${layer}`
+        : `Use ${variants.join(", ")} on ${layer}`;
+    }
+    case "replaceTsx":
+      return `Replace the markup of ${places.nodeName(op.nodeId) ?? "the layer"}`;
+    case "deleteNodes":
+      return `Delete ${op.nodeIds.length === 1 ? (places.nodeName(op.nodeIds[0] ?? "") ?? "a layer") : `${op.nodeIds.length} layers`}`;
+    default:
+      return op.op.replace(/([A-Z])/g, " $1").toLowerCase();
+  }
+}
+
+export type RecordExceptionOp = Extract<Op, { op: "recordException" }>;
+
+/** The reaches an exception can have for this finding. */
+export function exceptionReaches(issue: Issue): ExceptionReach[] {
+  const reaches: ExceptionReach[] = [];
+  if (issue.nodeId !== undefined) reaches.push("layer");
+  if (issue.artboardId !== undefined) reaches.push("artboard");
+  if (issue.componentId !== undefined) reaches.push("component");
+  return reaches;
+}
+
+export const REACH_WORD: Record<ExceptionReach, string> = {
+  layer: "This layer",
+  artboard: "This artboard",
+  component: "This component",
+};
+
+/**
+ * The `recordException` op for a finding, or `undefined` when the reason is
+ * empty or the finding has nothing at that reach.
+ */
+export function exceptionOp(
+  issue: Issue,
+  reach: ExceptionReach,
+  reason: string,
+): RecordExceptionOp | undefined {
+  const why = reason.trim();
+  if (why === "") return undefined;
+  let scope: RecordExceptionOp["scope"];
+  switch (reach) {
+    case "layer":
+      if (issue.nodeId === undefined) return undefined;
+      scope = { artboardId: issue.artboardId, nodeId: issue.nodeId };
+      break;
+    case "artboard":
+      if (issue.artboardId === undefined) return undefined;
+      scope = { artboardId: issue.artboardId };
+      break;
+    case "component":
+      if (issue.componentId === undefined) return undefined;
+      scope = { componentId: issue.componentId };
+      break;
+  }
+  return {
+    op: "recordException",
+    rule: issue.rule,
+    scope,
+    reason: why,
+    issueId: issue.id,
+  };
+}
+
+/**
+ * The reference an agent gets: what is wrong, where to open it, the fix if
+ * there is one, and how to fetch it with the lint tool.
+ */
+export function agentReference(issue: Issue, origin = ""): string {
+  const path = designLinkToPath({
+    projectId: issue.projectId,
+    pageId: issue.pageId,
+    artboardId: issue.artboardId,
+    nodeIds: issue.nodeId === undefined ? [] : [issue.nodeId],
+  });
+  const lines = [
+    `Delight finding ${issue.id} (${issue.rule}, ${issue.severity}): ${issue.message}`,
+    `Open: ${origin.replace(/\/+$/, "")}${path}`,
+  ];
+  const fix = safeFix(issue);
+  if (fix !== undefined) lines.push(`Suggested fix: ${fix.description}`);
+  lines.push(
+    `Fetch it with the lint tool: action "list", projectId "${issue.projectId}", filter {"status": "open"}.`,
+  );
+  return lines.join("\n");
+}
+
+function lintLine(status: CheckStatus): CheckLine | undefined {
+  switch (status.status) {
+    case "pending":
+      return {
+        family: "lint",
+        tone: "pending",
+        text: "shadcn lint is running on this revision",
+      };
+    case "unavailable":
+      return {
+        family: "lint",
+        tone: "unavailable",
+        text:
+          status.reason === "lint_runner_missing"
+            ? "shadcn lint unavailable: no lint runner on this machine"
+            : `shadcn lint unavailable: ${status.reason.replaceAll("_", " ")}`,
+      };
+    case "failed":
+      return {
+        family: "lint",
+        tone: "failed",
+        text: `Lint found ${status.issueCount} ${status.issueCount === 1 ? "finding" : "findings"}`,
+      };
+    case "passed":
+      return { family: "lint", tone: "ok", text: "Lint passed" };
+    case "skipped":
+      return undefined;
+  }
+}
+
+function visualLine(status: CheckStatus): CheckLine | undefined {
+  switch (status.status) {
+    case "pending":
+      return {
+        family: "visual",
+        tone: "pending",
+        text: "Rendered checks are running",
+      };
+    case "unavailable":
+      return {
+        family: "visual",
+        tone: "unavailable",
+        text:
+          status.reason === "render_unavailable"
+            ? "Rendered checks unavailable: no renderer connected"
+            : `Rendered checks unavailable: ${status.reason.replaceAll("_", " ")}`,
+      };
+    case "failed":
+      return {
+        family: "visual",
+        tone: "failed",
+        text: `Rendered checks found ${status.issueCount}`,
+      };
+    case "passed":
+      return { family: "visual", tone: "ok", text: "Rendered checks passed" };
+    case "skipped":
+      return undefined;
+  }
+}
+
+/**
+ * The strip above the list: pending and unavailable checks from the latest
+ * write, and findings whose revision newer edits superseded.
+ */
+export function checkLines(
+  checks: CheckSummary | undefined,
+  issues: readonly Issue[],
+): CheckLine[] {
+  const lines: CheckLine[] = [];
+  if (checks !== undefined) {
+    const lint = lintLine(checks.shadcn);
+    if (lint !== undefined) lines.push(lint);
+    const visual = visualLine(checks.visual);
+    if (visual !== undefined) lines.push(visual);
+  }
+  const stale = issues.filter((issue) => issue.status === "stale").length;
+  if (stale > 0) {
+    lines.push({
+      family: "stale",
+      tone: "pending",
+      text: `${stale} ${stale === 1 ? "finding is" : "findings are"} from an older revision and will be checked again`,
+    });
+  }
+  return lines;
+}
