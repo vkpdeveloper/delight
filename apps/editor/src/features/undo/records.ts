@@ -119,7 +119,7 @@ export function fieldOf(record: EntityRecord, name: string): unknown {
 }
 
 /** "the layer Card", "the artboard Desktop", "the page Settings". */
-export function describe(record: EntityRecord): string {
+export function nameOf(record: EntityRecord): string {
   const word =
     record.kind === "node"
       ? "layer"

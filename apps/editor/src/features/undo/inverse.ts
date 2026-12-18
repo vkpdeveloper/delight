@@ -20,10 +20,10 @@ import {
   asNode,
   asPage,
   changedFields,
-  describe,
   fieldOf,
   findNode,
   lookup,
+  nameOf,
   nodeKey,
   pageKey,
   same,
@@ -155,7 +155,7 @@ export function plan(touches: readonly Touch[], world: UndoWorld): Plan {
   for (const touch of touches) {
     const now = current(touch);
     const record = (touch.after ?? touch.before) as EntityRecord;
-    const what = describe(record);
+    const what = nameOf(record);
     const node = asNode(record);
     if (
       node &&
@@ -233,11 +233,11 @@ function foreignChild(
   world: UndoWorld,
   created: Set<EntityKey>,
 ): Blocked | undefined {
-  const what = describe(record);
+  const what = nameOf(record);
   const found = (child: EntityRecord): Blocked => ({
     reason: "addedInside",
     what,
-    child: describe(child),
+    child: nameOf(child),
     by: editorOf(child),
   });
   if (record.kind === "page") {

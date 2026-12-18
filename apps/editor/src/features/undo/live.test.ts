@@ -5,9 +5,9 @@ import { color, FakeProject, flush, maya, patchNode } from "./fixtures";
 import {
   connectUndo,
   sessionHost,
+  UNKNOWN_PERSON,
   type UndoSentWrite,
   type UndoSession,
-  UNKNOWN_PERSON,
 } from "./live";
 import type { WriteHandle } from "./types";
 

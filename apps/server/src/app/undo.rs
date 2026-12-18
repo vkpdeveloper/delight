@@ -524,7 +524,7 @@ mod tests {
                     "generation": generation(env),
                     "artboards": { (atom::ARTBOARD_PROFILE): revision(env) },
                 },
-                "ops": [{ "op": "patchNode", "nodeId": node, "set": { "name": name } }],
+                "ops": [{ "op": "patchNode", "nodeId": node, "name": name }],
                 "label": format!("Renaming to {name}"),
             }),
         );
@@ -545,7 +545,7 @@ mod tests {
                 "generation": generation(env),
                 "artboards": { (atom::ARTBOARD_PROFILE): revision(env) },
             },
-            "ops": [{ "op": "patchNode", "nodeId": node, "set": { "name": name } }],
+            "ops": [{ "op": "patchNode", "nodeId": node, "name": name }],
             "label": "Renaming",
         }))
         .expect("request");

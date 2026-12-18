@@ -459,12 +459,12 @@ impl World {
 
     fn children(&self, parent: &NodeId) -> Vec<NodeId> {
         let artboard = self.node(parent).unwrap().artboard_id;
-        self.writer.read(|doc| {
-            doc.children(&artboard, Some(parent))
-                .into_iter()
-                .map(|node| node.id)
-                .collect()
-        })
+        // The document lists children by ID; the canvas shows them by order.
+        let mut children = self
+            .writer
+            .read(|doc| doc.children(&artboard, Some(parent)));
+        children.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+        children.into_iter().map(|node| node.id).collect()
     }
 
     fn undo_count(&self, owner: &str) -> usize {

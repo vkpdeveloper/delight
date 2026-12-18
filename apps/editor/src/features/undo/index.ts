@@ -9,13 +9,13 @@ export {
   type UndoOptions,
   type UndoResult,
 } from "./controller";
-export { plan, type Plan } from "./inverse";
+export { type Plan, plan } from "./inverse";
 export {
   connectUndo,
   sessionHost,
+  UNKNOWN_PERSON,
   type UndoSentWrite,
   type UndoSession,
-  UNKNOWN_PERSON,
 } from "./live";
 export { LiveUndo } from "./live-undo";
 export {

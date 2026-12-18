@@ -14,8 +14,8 @@ import {
   artboardKey,
   asArtboard,
   changedFields,
-  describe,
   lookup,
+  nameOf,
   nodeKey,
   pageKey,
 } from "./records";
@@ -101,7 +101,7 @@ function removeArtboard(write: WriteRecord, id: ArtboardId): void {
   if (!artboard) return;
   const nodes = write.before.nodes.get(id);
   if (!nodes) {
-    write.refused ??= `Undo can't bring back ${describe({ kind: "artboard", value: artboard })}: its layers weren't loaded when it was deleted.`;
+    write.refused ??= `Undo can't bring back ${nameOf({ kind: "artboard", value: artboard })}: its layers weren't loaded when it was deleted.`;
     return;
   }
   for (const node of nodes.values()) {

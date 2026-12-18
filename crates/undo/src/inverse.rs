@@ -290,12 +290,6 @@ impl<'a> Builder<'a> {
             .is_some_and(|touch| touch.created())
     }
 
-    fn deleted(&self, entity: &Entity) -> bool {
-        self.touches
-            .get(entity)
-            .is_some_and(|touch| touch.deleted())
-    }
-
     /// Whether the entity exists once the undo is done.
     fn exists_after_undo(&self, entity: &Entity) -> bool {
         match self.touches.get(entity) {
