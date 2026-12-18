@@ -5,8 +5,9 @@
 #   eval/scripts/turn.sh <path> <n>           # the scripted prompt eval/prompts/<path>-<n>.txt
 #   eval/scripts/turn.sh <path> say "<text>"  # anything else said to the agent: an intervention
 #
-# The agent runs in an empty folder with a read-only sandbox, so all it has
-# is the prompt and Delight's MCP. Each turn's Codex events go to
+# The agent runs in an empty folder with a read-only sandbox and its own
+# Codex home (eval/.run/<path>/codex-home) holding only Delight's MCP, so all
+# it has is the prompt and Delight's tools. Each turn's Codex events go to
 # eval/.run/<path>/<turn>.jsonl and a line in turns.tsv records its kind,
 # start time, duration and exit status. Set EVAL_NODE_LINK before the turn
 # whose prompt names {{NODE_LINK}} (see eval/README.md).
@@ -44,6 +45,71 @@ else
   kind=scripted
   name="turn-$what"
 fi
+
+# The agent gets its own Codex home, so it sees Delight's MCP and nothing
+# else from the person's own Codex setup: no other MCP servers, plugins,
+# apps, skills, shell, web search or memories. Delight's tools are approved
+# here, because `codex exec` with approval_policy "never" refuses any MCP
+# tool that would ask. The login is linked from the person's Codex home,
+# never copied; eval/.run is ignored by git.
+home="$run/codex-home"
+source_home=${EVAL_CODEX_SOURCE_HOME:-$HOME/.codex}
+mkdir -p "$home"
+cat >"$home/config.toml" <<TOML
+# Written by eval/scripts/turn.sh for the agent under test.
+model = "$model"
+model_reasoning_effort = "$effort"
+approval_policy = "never"
+sandbox_mode = "read-only"
+web_search = "disabled"
+
+[features]
+shell_tool = false
+unified_exec = false
+multi_agent = false
+view_image = false
+apps = false
+remote_plugin = false
+memories = false
+hooks = false
+skill_mcp_dependency_install = false
+
+[agents]
+enabled = false
+
+[apps._default]
+enabled = false
+
+[plugins._default]
+enabled = false
+
+[skills.bundled]
+enabled = false
+
+[mcp_servers.delight]
+url = "${EVAL_URL}/mcp"
+bearer_token_env_var = "DELIGHT_AGENT_TOKEN"
+default_tools_approval_mode = "approve"
+TOML
+for tool in project context selection find read canvas write tokens components \
+  assets inspect lint history checkpoint export; do
+  printf '\n[mcp_servers.delight.tools.%s]\napproval_mode = "approve"\n' "$tool" >>"$home/config.toml"
+done
+store=$(grep -E '^[[:space:]]*cli_auth_credentials_store[[:space:]]*=' "$source_home/config.toml" 2>/dev/null | head -1 || true)
+if [[ -n $store ]]; then
+  # Before any table, so it stays a top-level key.
+  printf '%s\n%s\n' "$store" "$(cat "$home/config.toml")" >"$home/config.toml"
+fi
+if [[ -f $source_home/auth.json && ! -e $home/auth.json ]]; then
+  ln -s "$source_home/auth.json" "$home/auth.json"
+fi
+export CODEX_HOME="$home"
+{
+  echo "CODEX_HOME=$home"
+  codex mcp list 2>&1 || true
+} >"$run/$name.codex-mcp.txt"
+echo "---- MCP servers the agent can see ($run/$name.codex-mcp.txt) ----"
+cat "$run/$name.codex-mcp.txt"
 
 options=(--json --skip-git-repo-check -m "$model"
   -c "model_reasoning_effort=\"$effort\"" -c 'approval_policy="never"'

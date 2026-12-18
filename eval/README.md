@@ -33,6 +33,13 @@ then confirm with `codex mcp list`. The token comes from each run's
 `env.sh`, so a Codex session without it set sees the server but cannot
 authenticate; that is expected outside an evaluation run.
 
+The agent under test doesn't use that global setup: `turn.sh` gives it its
+own Codex home in `eval/.run/<path>/codex-home` with only Delight's MCP, its
+tools approved, and the shell, web search, plugins and apps turned off. It
+links the login from `~/.codex/auth.json` (or `EVAL_CODEX_SOURCE_HOME`)
+rather than copying it, and writes `codex mcp list` for that home next to
+each turn's log.
+
 Playwright's Chromium (`bunx playwright install chromium`) is used both for
 Delight's renders and for the screenshots.
 

@@ -2,8 +2,10 @@
 
 The agent under test gets only the project link and the spec's brief. It has
 no access to this repository, the spec or this folder: it runs in an empty
-folder with a read-only sandbox, and Delight's MCP is its only tool for the
-design.
+folder with a read-only sandbox and its own Codex home, which holds only
+Delight's MCP. Shell commands, web search, other MCP servers, plugins, apps,
+skills, sub-agents and memories are all off, so Delight's tools are the only
+tools it has. Each turn's log records `codex mcp list` for that home.
 
 ## Agent
 
