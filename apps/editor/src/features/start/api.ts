@@ -2,6 +2,7 @@
 
 import type { ProjectSummary, ProtocolError } from "@delight/protocol";
 import {
+  type CoverData,
   type ExportedCopy,
   type ProjectRef,
   type StartApi,
@@ -85,5 +86,11 @@ export function createStartApi(
       post<unknown>("/api/start/locate", { fileName, to }).then(() => {}),
     forget: (fileName) =>
       post<unknown>("/api/start/forget", { fileName }).then(() => {}),
+    // The server tags each cover with its revision, so the browser asks
+    // again cheaply and gets the same cover back until the project changes.
+    cover: (fileName) =>
+      get<CoverData>(`/api/start/cover/${encodeURIComponent(fileName)}`),
+    contentUrl: (fileName, sha256) =>
+      `${base}/api/start/content/${encodeURIComponent(fileName)}/${encodeURIComponent(sha256)}`,
   };
 }

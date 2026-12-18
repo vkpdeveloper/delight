@@ -1,8 +1,11 @@
 // Pure helpers for the start screen: which rows to show, in what order, and
 // what each one can do.
 
+import type { Actor } from "@delight/protocol";
 import type {
+  CoverSummary,
   FileStatus,
+  LastEdit,
   StartFile,
   StartOverview,
   StartRecent,
@@ -22,6 +25,12 @@ export interface StartRow {
   updatedAt?: string;
   /** A recent file, which Forget and Locate apply to. */
   recent: boolean;
+  /** What the projects home shows, from the file in the folder. */
+  revision?: string;
+  pages?: number;
+  artboards?: number;
+  cover?: CoverSummary;
+  lastEdit?: LastEdit;
 }
 
 export function canOpen(status: FileStatus): boolean {
@@ -45,7 +54,33 @@ export function statusMessage(row: Pick<StartRow, "status" | "message">) {
   }
 }
 
-function fromRecent(recent: StartRecent): StartRow {
+/** The summary fields of a file, without the ones that are missing. */
+function summaryOf(file: StartFile | undefined): Partial<StartRow> {
+  if (file === undefined) return {};
+  return {
+    ...(file.updatedAt !== undefined ? { updatedAt: file.updatedAt } : {}),
+    ...(file.revision !== undefined ? { revision: file.revision } : {}),
+    ...(file.pages !== undefined ? { pages: file.pages } : {}),
+    ...(file.artboards !== undefined ? { artboards: file.artboards } : {}),
+    ...(file.cover !== undefined ? { cover: file.cover } : {}),
+    ...(file.lastEdit !== undefined ? { lastEdit: file.lastEdit } : {}),
+  };
+}
+
+/** The folder file that holds a recent's project now, if it is still there. */
+function fileOfRecent(
+  overview: StartOverview,
+  recent: StartRecent,
+): StartFile | undefined {
+  if (recent.status !== "ready") return undefined;
+  return overview.files.find(
+    (file) =>
+      file.fileName === recent.fileName &&
+      file.projectId === recent.projectId,
+  );
+}
+
+function fromRecent(recent: StartRecent, file?: StartFile): StartRow {
   return {
     key: `recent:${recent.fileName}`,
     fileName: recent.fileName,
@@ -56,6 +91,7 @@ function fromRecent(recent: StartRecent): StartRow {
     open: recent.open,
     openedAt: recent.openedAt,
     recent: true,
+    ...summaryOf(file),
   };
 }
 
@@ -68,8 +104,8 @@ function fromFile(file: StartFile): StartRow {
     status: file.status,
     ...(file.message !== undefined ? { message: file.message } : {}),
     open: file.open,
-    ...(file.updatedAt !== undefined ? { updatedAt: file.updatedAt } : {}),
     recent: false,
+    ...summaryOf(file),
   };
 }
 
@@ -88,7 +124,9 @@ export function startRows(overview: StartOverview): {
   recents: StartRow[];
   others: StartRow[];
 } {
-  const recents = overview.recents.map(fromRecent);
+  const recents = overview.recents.map((recent) =>
+    fromRecent(recent, fileOfRecent(overview, recent)),
+  );
   const seen = new Map(recents.map((row) => [row.fileName, row.projectId]));
   const sameAsRecent = (file: StartFile) =>
     seen.has(file.fileName) &&
@@ -149,4 +187,186 @@ export function relativeTime(iso: string | undefined, now: Date): string {
     month: "short",
     day: "numeric",
   });
+}
+
+// ---- the projects home ----
+
+/** The two lists the projects home shows. */
+export type HomeView = "recent" | "all";
+
+/** How a list is ordered. */
+export type HomeSort = "opened" | "edited" | "name";
+
+export const SORT_LABELS: Record<HomeSort, string> = {
+  opened: "Last opened",
+  edited: "Last edited",
+  name: "Name",
+};
+
+/**
+ * Recent: the files this person opened, newest first, each with what the
+ * folder file shows of it. All projects: every file in the projects folder,
+ * with when this person last opened it where they did.
+ */
+export function homeRows(
+  overview: StartOverview,
+): Record<HomeView, StartRow[]> {
+  const recent = overview.recents.map((entry) =>
+    fromRecent(entry, fileOfRecent(overview, entry)),
+  );
+  const all = overview.files.map((file) => {
+    const row = fromFile(file);
+    const opened = overview.recents.find(
+      (entry) =>
+        entry.fileName === file.fileName &&
+        entry.projectId === file.projectId,
+    );
+    return opened === undefined ? row : { ...row, openedAt: opened.openedAt };
+  });
+  return { recent, all };
+}
+
+/** When the project last changed: its last edit, else the file's own time. */
+export function editedAt(row: StartRow): string | undefined {
+  return row.lastEdit?.at ?? row.updatedAt;
+}
+
+function time(iso: string | undefined): number {
+  if (iso === undefined) return Number.NEGATIVE_INFINITY;
+  const value = Date.parse(iso);
+  return Number.isNaN(value) ? Number.NEGATIVE_INFINITY : value;
+}
+
+const byName = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+
+/** Newest first, rows without a time last, then by name. Never mutates. */
+export function sortRows(
+  rows: readonly StartRow[],
+  sort: HomeSort,
+): StartRow[] {
+  const named = (a: StartRow, b: StartRow) =>
+    byName.compare(a.name, b.name) || byName.compare(a.fileName, b.fileName);
+  const newest = (a: number, b: number) => (a === b ? 0 : a > b ? -1 : 1);
+  return [...rows].sort((a, b) => {
+    switch (sort) {
+      case "name":
+        return named(a, b);
+      case "opened":
+        return (
+          newest(time(a.openedAt), time(b.openedAt)) ||
+          newest(time(editedAt(a)), time(editedAt(b))) ||
+          named(a, b)
+        );
+      case "edited":
+        return newest(time(editedAt(a)), time(editedAt(b))) || named(a, b);
+    }
+  });
+}
+
+/**
+ * Rows whose name, file name or last editor holds every word of the query,
+ * ignoring case. An empty query keeps every row.
+ */
+export function filterRows(
+  rows: readonly StartRow[],
+  query: string,
+): StartRow[] {
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const text = [row.name, row.fileName, row.lastEdit?.actor.displayName ?? ""]
+      .join(" ")
+      .toLocaleLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/** "3 artboards", "1 artboard", or nothing when unknown. */
+export function artboardCount(row: StartRow): string | undefined {
+  if (row.artboards === undefined) return undefined;
+  return row.artboards === 1 ? "1 artboard" : `${row.artboards} artboards`;
+}
+
+/**
+ * Who changed a project last and when, for its card: "edited 5 min ago"
+ * beside the person or agent, else when the file changed, else when this
+ * person last opened it.
+ */
+export function editLine(
+  row: StartRow,
+  now: Date,
+): { actor?: Actor; text: string } {
+  if (row.lastEdit !== undefined) {
+    const when = relativeTime(row.lastEdit.at, now);
+    return { actor: row.lastEdit.actor, text: when ? `edited ${when}` : "" };
+  }
+  const edited = relativeTime(row.updatedAt, now);
+  if (edited) return { text: `Edited ${edited}` };
+  const opened = relativeTime(row.openedAt, now);
+  return { text: opened ? `Opened ${opened}` : "" };
+}
+
+/** The keys that move between cards. */
+export type MoveKey =
+  "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Home" | "End";
+
+export function isMoveKey(key: string): key is MoveKey {
+  return (
+    key === "ArrowLeft" ||
+    key === "ArrowRight" ||
+    key === "ArrowUp" ||
+    key === "ArrowDown" ||
+    key === "Home" ||
+    key === "End"
+  );
+}
+
+/**
+ * The card a key moves to in a grid of `count` cards laid out `columns`
+ * wide (one for a list). Down from a row above a shorter last row lands on
+ * the last card; moves past either end stay put.
+ */
+export function moveIndex(
+  index: number,
+  key: MoveKey,
+  count: number,
+  columns: number,
+): number {
+  if (count <= 0) return -1;
+  const last = count - 1;
+  const at = Math.min(Math.max(index, 0), last);
+  const width = Math.max(1, columns);
+  switch (key) {
+    case "Home":
+      return 0;
+    case "End":
+      return last;
+    case "ArrowLeft":
+      return Math.max(0, at - 1);
+    case "ArrowRight":
+      return Math.min(last, at + 1);
+    case "ArrowUp":
+      return at - width >= 0 ? at - width : at;
+    case "ArrowDown": {
+      if (at + width <= last) return at + width;
+      const row = Math.floor(at / width);
+      const lastRow = Math.floor(last / width);
+      return row < lastRow ? last : at;
+    }
+  }
+}
+
+/** How many cards share the first card's row, from where they are drawn. */
+export function columnsOf(tops: readonly number[]): number {
+  if (tops.length === 0) return 1;
+  const first = tops[0] ?? 0;
+  let columns = 0;
+  for (const top of tops) {
+    if (Math.abs(top - first) > 2) break;
+    columns += 1;
+  }
+  return Math.max(1, columns);
 }

@@ -7,11 +7,23 @@ export {
   type ArtboardRendererProps,
   SELECTION_COLOR,
 } from "./artboard-renderer";
+export {
+  ArtboardThumbnail,
+  type ArtboardThumbnailProps,
+} from "./artboard-thumbnail";
 export { componentKind, trustedComponent } from "./components";
 export { PreviewFrame, type PreviewFrameProps } from "./frame";
 export { PreviewStage, type PreviewStageProps } from "./preview-stage";
 export { createPreviewState, type PreviewStateStore } from "./state";
 export { loadBundledTailwind } from "./tailwind";
+export {
+  createDrawQueue,
+  type DrawQueue,
+  FIT_PADDING,
+  type Fit,
+  fitArtboard,
+  PAGE_WIDTH,
+} from "./thumbnail-layout";
 export {
   clampWidth,
   MAX_PREVIEW_WIDTH,

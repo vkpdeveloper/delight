@@ -1,41 +1,120 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { setReducedMotion } from "@/test/media";
-import { fakeApi } from "./fixtures";
+import { coverFixture } from "./cover-fixtures";
+import { fakeApi, overviewFixture } from "./fixtures";
 import { StartScreen } from "./StartScreen";
 
-function row(fileName: string, section: string) {
-  const list = screen.getByRole("region", { name: section });
-  const item = within(list)
+const FOLDER = "/home/kuru/Delight";
+
+function card(fileName: string, list = "Recent projects") {
+  const items = within(screen.getByRole("list", { name: list }))
     .getAllByRole("listitem")
     .find((li) => li.getAttribute("data-file") === fileName);
-  if (!item) throw new Error(`no row for ${fileName} in ${section}`);
-  return item;
+  if (!items) throw new Error(`no card for ${fileName} in ${list}`);
+  return items;
 }
 
-describe("StartScreen", () => {
-  it("lists recent files and the other files in the folder", async () => {
+function cards(list: string) {
+  return within(screen.getByRole("list", { name: list }))
+    .getAllByRole("listitem")
+    .map((li) => li.getAttribute("data-file"));
+}
+
+async function choose(item: HTMLElement, name: string) {
+  await userEvent.click(
+    within(item).getByRole("button", { name: /^More actions for / }),
+  );
+  await userEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
+/** A clipboard that records what is written to it. */
+function mockClipboard() {
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  return writeText;
+}
+
+async function ready() {
+  await screen.findByText(FOLDER);
+}
+
+describe("projects home", () => {
+  it("shows recent projects as cards with who edited them last", async () => {
     const { api } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
-    expect(await screen.findByText("/home/kuru/Delight")).toBeInTheDocument();
-    expect(row("atom.delight", "Recent")).toHaveTextContent("Atom");
-    expect(row("moved-here.delight", "In the projects folder")).toBeTruthy();
-    // A file that is both recent and in the folder shows once.
+    await ready();
     expect(
-      within(
-        screen.getByRole("region", { name: "In the projects folder" }),
-      ).queryByText("atom.delight", { exact: false }),
-    ).toBeNull();
+      screen.getByRole("heading", { level: 1, name: "Recent" }),
+    ).toBeInTheDocument();
+    expect(cards("Recent projects")).toEqual(["atom.delight", "moved.delight"]);
+    const atom = card("atom.delight");
+    expect(
+      within(atom).getByRole("button", { name: "Atom" }),
+    ).toHaveAccessibleDescription(/Amber Falcon.*edited/);
+    expect(
+      screen.getByRole("button", { name: /Recent/, current: "page" }),
+    ).toBeInTheDocument();
   });
 
-  it("opens a ready file and hands the project to the editor", async () => {
+  it("lists every project in the folder under All projects", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "All projects" }),
+    ).toBeInTheDocument();
+    expect(cards("All projects")).toHaveLength(3);
+    expect(card("moved-here.delight", "All projects")).toHaveTextContent(
+      "No artboards yet",
+    );
+  });
+
+  it("starts in All projects when nothing was opened yet", async () => {
+    const overview = overviewFixture();
+    overview.recents = [];
+    const { api } = fakeApi(overview);
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "All projects" }),
+    ).toBeInTheDocument();
+  });
+
+  it("invites a first project when the folder is empty", async () => {
+    const overview = overviewFixture();
+    overview.recents = [];
+    overview.files = [];
+    const { api } = fakeApi(overview);
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    expect(
+      screen.getByRole("heading", { name: "Make your first project" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "New project" })).toHaveLength(
+      2,
+    );
+  });
+
+  it("opens a project from its card", async () => {
     const { api, calls } = fakeApi();
     const opened = vi.fn();
     render(<StartScreen api={api} onOpenProject={opened} />);
-    await screen.findByText("/home/kuru/Delight");
-    const atom = row("atom.delight", "Recent");
-    await userEvent.click(within(atom).getByRole("button", { name: /Atom/ }));
+    await ready();
+    await userEvent.click(
+      within(card("atom.delight")).getByRole("button", { name: "Atom" }),
+    );
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     expect(calls.find((c) => c.method === "open")?.args).toEqual([
       "atom.delight",
@@ -45,12 +124,18 @@ describe("StartScreen", () => {
   it("explains a newer file and never asks the server to open it", async () => {
     const { api, calls } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
-    await screen.findByText("/home/kuru/Delight");
-    const future = row("future.delight", "In the projects folder");
+    await ready();
+    await userEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    const future = card("future.delight", "All projects");
     expect(future).toHaveTextContent(/newer version of Delight/);
-    expect(within(future).queryByRole("button", { name: "Rename" })).toBeNull();
+    expect(future).toHaveTextContent("Newer version");
     await userEvent.click(
-      within(future).getByRole("button", { name: /future/ }),
+      within(future).getByRole("button", { name: /^More actions for / }),
+    );
+    expect(screen.queryByRole("menuitem", { name: "Rename…" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(
+      within(future).getByRole("button", { name: "future" }),
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
       /newer version/,
@@ -61,17 +146,16 @@ describe("StartScreen", () => {
   it("locates a missing recent in the folder", async () => {
     const { api, calls } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
-    await screen.findByText("/home/kuru/Delight");
-    const moved = row("moved.delight", "Recent");
+    await ready();
+    const moved = card("moved.delight");
+    expect(moved).toHaveTextContent("File missing");
     const loads = calls.filter((c) => c.method === "overview").length;
-    await userEvent.click(
-      within(moved).getByRole("button", { name: "Locate" }),
-    );
+    await choose(moved, "Locate…");
     // Opening Locate scans the folder again for a file moved back in.
     await waitFor(() =>
-      expect(calls.filter((c) => c.method === "overview").length).toBe(
-        loads + 1,
-      ),
+      expect(
+        calls.filter((c) => c.method === "overview").length,
+      ).toBeGreaterThan(loads),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "moved-here.delight" }),
@@ -88,7 +172,7 @@ describe("StartScreen", () => {
     const { api, calls } = fakeApi();
     const opened = vi.fn();
     render(<StartScreen api={api} onOpenProject={opened} />);
-    await screen.findByText("/home/kuru/Delight");
+    await ready();
     await userEvent.click(screen.getByRole("button", { name: "New project" }));
     const name = await screen.findByLabelText("Project name");
     expect(name).toHaveValue("Untitled");
@@ -102,18 +186,16 @@ describe("StartScreen", () => {
     ]);
   });
 
-  it("renames, duplicates, exports and closes", async () => {
+  it("renames, duplicates, exports, closes and forgets from the card menu", async () => {
     const { api, calls } = fakeApi();
     const download = vi.fn();
     render(
       <StartScreen api={api} onOpenProject={() => {}} onDownload={download} />,
     );
-    await screen.findByText("/home/kuru/Delight");
-    const atom = () => row("atom.delight", "Recent");
+    await ready();
+    const atom = () => card("atom.delight");
 
-    await userEvent.click(
-      within(atom()).getByRole("button", { name: "Rename" }),
-    );
+    await choose(atom(), "Rename…");
     const name = await screen.findByLabelText("Project name");
     await userEvent.clear(name);
     await userEvent.type(name, "Atom 2{Enter}");
@@ -124,42 +206,228 @@ describe("StartScreen", () => {
       ]),
     );
 
-    await userEvent.click(
-      within(atom()).getByRole("button", { name: "Duplicate" }),
-    );
+    await choose(atom(), "Duplicate");
     await waitFor(() =>
       expect(calls.some((c) => c.method === "duplicate")).toBe(true),
     );
 
-    await userEvent.click(
-      within(atom()).getByRole("button", { name: "Export copy" }),
-    );
+    await choose(atom(), "Export copy");
     await waitFor(() =>
       expect(download).toHaveBeenCalledWith("/api/start/exports/atom.delight"),
     );
 
-    await userEvent.click(
-      within(atom()).getByRole("button", { name: "Close" }),
-    );
+    await choose(atom(), "Close");
     await waitFor(() =>
       expect(calls.find((c) => c.method === "close")?.args).toEqual([
         "prj_atom0000001",
       ]),
     );
+
+    await choose(atom(), "Remove from recent");
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "forget")?.args).toEqual([
+        "atom.delight",
+      ]),
+    );
   });
 
-  it("shows the list at once with reduced motion", async () => {
+  it("copies a project's file path", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      within(card("atom.delight")).getByRole("button", {
+        name: /^More actions for /,
+      }),
+    );
+    const item = await screen.findByRole("menuitem", {
+      name: "Copy file path",
+    });
+    const writeText = mockClipboard();
+    fireEvent.click(item);
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(`${FOLDER}/atom.delight`),
+    );
+    expect(
+      await screen.findByText(`Copied ${FOLDER}/atom.delight`),
+    ).toBeInTheDocument();
+  });
+
+  it("searches every project by name or by who edited it", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    const search = screen.getByRole("searchbox", { name: "Search projects" });
+    await userEvent.type(search, "maya");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Search" }),
+    ).toBeInTheDocument();
+    expect(cards("Search results")).toEqual(["moved-here.delight"]);
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "no such thing");
+    expect(
+      screen.getByRole("heading", { name: /No projects match/ }),
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(search).toHaveValue("");
+    expect(cards("Recent projects")).toHaveLength(2);
+  });
+
+  it("goes to search with Ctrl+K or /", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    const search = screen.getByRole("searchbox", { name: "Search projects" });
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(search).toHaveFocus();
+    search.blur();
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(search).toHaveFocus();
+  });
+
+  it("sorts by name and switches to a list, and remembers both", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Name" }),
+    );
+    await waitFor(() =>
+      expect(cards("All projects")).toEqual([
+        "atom.delight",
+        "future.delight",
+        "moved-here.delight",
+      ]),
+    );
+    expect(window.localStorage.getItem("delight.home-sort")).toBe("name");
+
+    await userEvent.click(screen.getByRole("button", { name: "List" }));
+    expect(screen.getByRole("list", { name: "All projects" })).toHaveAttribute(
+      "data-layout",
+      "list",
+    );
+    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(window.localStorage.getItem("delight.home-layout")).toBe("list");
+  });
+
+  it("moves between cards with the arrow keys, one tab stop for the grid", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    const openers = () =>
+      within(screen.getByRole("list", { name: "All projects" }))
+        .getAllByRole("button")
+        .filter((button) => button.hasAttribute("data-opener"));
+    expect(openers().map((button) => button.tabIndex)).toEqual([0, -1, -1]);
+
+    openers()[0]?.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(openers()[1]).toHaveFocus();
+    expect(openers().map((button) => button.tabIndex)).toEqual([-1, 0, -1]);
+    await userEvent.keyboard("{End}");
+    expect(openers()[2]).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(openers()[0]).toHaveFocus();
+  });
+
+  it("opens a card's menu with Shift+F10", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    within(card("atom.delight")).getByRole("button", { name: "Atom" }).focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    expect(
+      await screen.findByRole("menuitem", { name: "Rename…" }),
+    ).toBeInTheDocument();
+  });
+
+  it("draws each card's cover artboard, and asks again only when it changes", async () => {
+    const { api, calls } = fakeApi(overviewFixture(), {
+      cover: () => coverFixture(),
+    });
+    const { container } = render(
+      <StartScreen api={api} onOpenProject={() => {}} />,
+    );
+    await ready();
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-artboard-thumbnail="ab_billing01"]'),
+      ).not.toBeNull(),
+    );
+    expect(
+      calls.filter((c) => c.method === "cover").map((c) => c.args),
+    ).toEqual([["atom.delight"]]);
+    // The moved recent has no file to draw, so it is never asked for.
+    expect(card("moved.delight")).toHaveTextContent("File missing");
+    // Coming back to the page reads the list again; the cover is unchanged.
+    fireEvent.focus(window);
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "overview").length).toBe(2),
+    );
+    expect(calls.filter((c) => c.method === "cover")).toHaveLength(1);
+  });
+
+  it("shows no preview when a cover can't be read", async () => {
+    const { api } = fakeApi(overviewFixture(), {
+      cover: () => {
+        throw new Error("busy");
+      },
+    });
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await waitFor(() =>
+      expect(card("atom.delight")).toHaveTextContent("No preview"),
+    );
+  });
+
+  it("copies the agent address", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    expect(screen.getByText("http://127.0.0.1:7410/mcp")).toBeInTheDocument();
+    const writeText = mockClipboard();
+    fireEvent.click(screen.getByRole("button", { name: "Copy agent address" }));
+    expect(writeText).toHaveBeenCalledWith("http://127.0.0.1:7410/mcp");
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+  });
+
+  it("switches between the light and dark theme", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Use the dark theme" }),
+    );
+    expect(document.documentElement).toHaveClass("dark");
+    expect(window.localStorage.getItem("delight.editor-theme")).toBe("dark");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Use the light theme" }),
+    );
+    expect(document.documentElement).not.toHaveClass("dark");
+  });
+
+  it("shows the cards at once with reduced motion", async () => {
     setReducedMotion(true);
     const { api } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
-    await screen.findByText("/home/kuru/Delight");
-    expect(row("atom.delight", "Recent")).toBeVisible();
+    await ready();
+    expect(card("atom.delight")).toBeVisible();
   });
 
   it("puts the frame probe on the page", async () => {
     const { api } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
-    await screen.findByText("/home/kuru/Delight");
+    await ready();
     expect(window.__delightFrameProbe).toBeDefined();
   });
 
@@ -172,6 +440,6 @@ describe("StartScreen", () => {
     render(<StartScreen api={api} onOpenProject={() => {}} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("offline");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("/home/kuru/Delight")).toBeInTheDocument();
+    expect(await screen.findByText(FOLDER)).toBeInTheDocument();
   });
 });

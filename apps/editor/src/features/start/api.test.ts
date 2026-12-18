@@ -48,4 +48,20 @@ describe("start api", () => {
     const failure = await api.overview().catch((e) => e);
     expect((failure as StartError).error.code).toBe("internal");
   });
+
+  it("reads a cover by file name and builds image addresses", async () => {
+    const seen: string[] = [];
+    const api = createStartApi(async (url) => {
+      seen.push(url);
+      return respond(200, { projectId: "prj_a", revision: "0.4.2" });
+    }, "http://127.0.0.1:7490");
+    const cover = await api.cover?.("my project.delight");
+    expect(cover?.revision).toBe("0.4.2");
+    expect(seen[0]).toBe(
+      "http://127.0.0.1:7490/api/start/cover/my%20project.delight",
+    );
+    expect(api.contentUrl?.("my project.delight", "ab12")).toBe(
+      "http://127.0.0.1:7490/api/start/content/my%20project.delight/ab12",
+    );
+  });
 });
