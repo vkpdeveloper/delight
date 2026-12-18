@@ -130,10 +130,12 @@ export function PropField({
   const aside = (
     <span className="flex shrink-0 items-center gap-0.5">
       {block === undefined ? null : (
-        <span className="text-2xs text-faint">{BLOCK_HINTS[block]}</span>
+        <span className="text-2xs text-muted-foreground">
+          {BLOCK_HINTS[block]}
+        </span>
       )}
       {field.inheritedFrom !== undefined && breakpoint !== "base" ? (
-        <span className="text-2xs text-faint">
+        <span className="text-2xs text-muted-foreground">
           from {field.inheritedFrom === "base" ? "Base" : field.inheritedFrom}
         </span>
       ) : null}

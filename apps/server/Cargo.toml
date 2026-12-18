@@ -18,10 +18,12 @@ delight-engine = { path = "../../crates/engine" }
 delight-issues = { path = "../../crates/issues" }
 delight-lint = { path = "../../crates/lint" }
 delight-mcp = { path = "../../crates/mcp" }
+delight-render = { path = "../../crates/render" }
 delight-runtime = { path = "../../crates/runtime" }
 delight-sync = { path = "../../crates/sync" }
+delight-undo = { path = "../../crates/undo" }
 axum = { version = "0.8", features = ["ws"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal", "io-util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal", "io-util", "fs"] }
 rust-embed = { version = "8", features = ["mime-guess"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -29,6 +31,9 @@ sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+delight-store = { path = "../../crates/store" }
+rusqlite = { version = "0.44", features = ["bundled"] }
+tokio-util = { version = "0.7", features = ["io"] }
 delight-auth = { path = "../../crates/auth" }
 
 [dev-dependencies]

@@ -8,11 +8,11 @@ import {
   unionRects,
 } from "./geometry";
 import {
+  nextSibling,
   resolveClick,
   resolveDrillIn,
   selectChildren,
   selectParents,
-  selectSibling,
   type TraversalTree,
 } from "./selection";
 import {
@@ -825,16 +825,21 @@ export class Interactions {
       return;
     }
     if (key === "Tab") {
-      e.preventDefault();
+      // Tab steps through siblings and, past the last one (or Shift+Tab
+      // before the first), lets the browser move focus out of the canvas,
+      // so keyboard users are never trapped here.
       if (selection.length === 0) {
+        if (e.shiftKey) return;
         const first = engine.store.getArtboardIds()[0];
-        if (first) engine.setSelection([first], { reveal: true });
+        if (!first) return;
+        e.preventDefault();
+        engine.setSelection([first], { reveal: true });
         return;
       }
-      engine.setSelection(
-        selectSibling(selection, this.tree, e.shiftKey ? -1 : 1),
-        { reveal: true },
-      );
+      const next = nextSibling(selection, this.tree, e.shiftKey ? -1 : 1);
+      if (next === null) return;
+      e.preventDefault();
+      engine.setSelection(next, { reveal: true });
       return;
     }
     // Alt+A, D, W, S, H, V align; Alt+Shift+H and V distribute. Read the

@@ -21,6 +21,7 @@ export {
   actorDetailRows,
   actorInitials,
   formatActivityLine,
+  formatWriteLine,
   readableTextColor,
   reasoningEffortLabel,
 } from "./actor-text";

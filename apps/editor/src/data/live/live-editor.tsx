@@ -17,6 +17,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ShellData } from "@/data/model";
+import { useRenderWorker } from "@/features/render-worker";
+import { LiveUndo } from "@/features/undo";
 import { Presence } from "@/motion";
 import { EditorProvider, useEditor } from "@/shell/context";
 import { EditorShell } from "@/shell/editor-shell";
@@ -35,6 +37,8 @@ export interface LiveEditorProps {
 
 export function LiveEditor({ projectId, socketUrl }: LiveEditorProps) {
   const [session, setSession] = useState<LiveSession | null>(null);
+  // Lend this tab's preview to the runtime's rendered checks.
+  useRenderWorker(projectId);
 
   useEffect(() => {
     const next = new LiveSession(projectId, socketUrl);
@@ -148,6 +152,7 @@ function LiveShell({
     <EditorProvider data={data} initialState={initialState}>
       <LiveBridge session={session} />
       <EditorShell slots={LIVE_SLOTS} />
+      <LiveUndo session={session} />
       <ConnectionBanner session={session} />
       <LinkNote explanation={target.explanation} />
     </EditorProvider>

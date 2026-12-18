@@ -217,12 +217,12 @@ function Slots({
             <span className="min-w-0 truncate">
               {slot.name}
               {slot.required ? (
-                <span className="text-faint"> (required)</span>
+                <span className="text-muted-foreground"> (required)</span>
               ) : null}
             </span>
             <span className="flex min-w-0 shrink items-center gap-1">
               {nodes.length === 0 ? (
-                <span className="text-faint">Empty</span>
+                <span className="text-muted-foreground">Empty</span>
               ) : (
                 nodes.map((child) =>
                   onSelectNode === undefined ? (
@@ -371,7 +371,7 @@ export function InstanceSection({
   const actions =
     onLocateDefinition === undefined ? null : (
       <InlineButton
-        label={`Locate the ${definition.name} definition`}
+        label={`Locate definition of ${definition.name}`}
         onClick={() => onLocateDefinition(definition.id)}
       >
         Locate definition

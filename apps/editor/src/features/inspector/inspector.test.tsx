@@ -284,7 +284,7 @@ describe("Inspector", () => {
     setup([fixtureNodes.upgrade], { onSelectNode, onLocateDefinition });
     fireEvent.click(button("Select Arrow icon in leadingIcon"));
     expect(onSelectNode).toHaveBeenCalledWith(fixtureNodes.icon.id);
-    fireEvent.click(button("Locate the Button definition"));
+    fireEvent.click(button("Locate definition of Button"));
     expect(onLocateDefinition).toHaveBeenCalledWith("cmp_button01");
   });
 
