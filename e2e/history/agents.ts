@@ -108,10 +108,16 @@ export async function tryCompactLayout(
   return { nodeId, result };
 }
 
-/** Opens the editor's version history. */
+/**
+ * Opens the editor's version history, or returns its list when the sheet is
+ * already open. The sheet stays open after a restore, and while it is open
+ * the rest of the editor is hidden from the accessibility tree.
+ */
 export async function openHistory(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Version history" }).first().click();
   const list = page.getByRole("list", { name: "Versions" });
+  if (!(await list.isVisible())) {
+    await page.getByRole("button", { name: "Version history" }).first().click();
+  }
   await list.waitFor();
   return list;
 }
