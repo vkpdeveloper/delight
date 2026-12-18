@@ -41,6 +41,7 @@ import {
   hsvToRgb,
   hsvToValue,
   opaqueText,
+  type ParsedColor,
   readColor,
   rgbToHsv,
   swatchCss,
@@ -94,8 +95,12 @@ export function ColorSwatch({
 
 // ---- hex and alpha fields
 
-/** A hex part of pasted text short enough to be meant as a partial edit. */
-const FRAGMENT = /^#?[0-9a-f]{1,5}$/i;
+/**
+ * Bare hex digits too few to be a color on their own, pasted to edit part
+ * of the code. Anything with its own `#`, or six or more digits, is a whole
+ * color.
+ */
+const FRAGMENT = /^[0-9a-f]{1,5}$/i;
 
 export interface ColorCodeInputProps {
   id?: string;
@@ -106,7 +111,8 @@ export interface ColorCodeInputProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
-  onCommit: (value: string) => void;
+  /** The value to store, and the color as typed. */
+  onCommit: (value: string, typed: ParsedColor) => void;
 }
 
 /**
@@ -141,7 +147,7 @@ export function ColorCodeInput({
     if (typed === undefined) return;
     const next = applyTypedColor(typed, currentAlpha);
     if (!mixed && next === value) return;
-    onCommit(next);
+    onCommit(next, typed);
   };
 
   const field = useFieldDraft({ display, commit: apply });
@@ -263,6 +269,8 @@ export interface ColorPickerProps {
   disabled?: boolean;
   /** Each change; `final` is false while a drag is still moving. */
   onChange: (value: string, final: boolean) => void;
+  /** A drag was called off by the browser; nothing it showed applies. */
+  onCancel?: () => void;
 }
 
 export function ColorPicker({
@@ -270,6 +278,7 @@ export function ColorPicker({
   label,
   disabled = false,
   onChange,
+  onCancel,
 }: ColorPickerProps) {
   const parsed = value === undefined ? undefined : readColor(value);
   const space = parsed?.space ?? "srgb";
@@ -281,18 +290,38 @@ export function ColorPicker({
 
   // Follow the value when something else changes it (typing, undo, an
   // agent), keeping the hue of greys so the hue slider doesn't jump.
-  useEffect(() => {
-    if (value === emitted.current) return;
-    emitted.current = value;
-    const read = value === undefined ? undefined : readColor(value);
+  const follow = (next: string | undefined) => {
+    emitted.current = next;
+    const read = next === undefined ? undefined : readColor(next);
     if (read === undefined) return;
-    const next = rgbToHsv(read.rgba, {
+    const hsv = rgbToHsv(read.rgba, {
       hue: latest.current.h,
       saturation: latest.current.s,
     });
+    latest.current = hsv;
+    setHsva(hsv);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the value only
+  useEffect(() => {
+    if (value !== emitted.current) follow(value);
+  }, [value]);
+
+  /** Changes only the opacity, keeping the color's own channels exactly. */
+  const emitAlpha = (alpha: number, final: boolean) => {
+    const base = value === undefined ? undefined : readColor(value);
+    if (base === undefined || disabled) {
+      emit({ ...latest.current, a: alpha }, final);
+      return;
+    }
+    const next = { ...latest.current, a: alpha };
+    const changed = !sameColor(next, latest.current);
     latest.current = next;
     setHsva(next);
-  }, [value]);
+    if (!changed && !final) return;
+    const out = withAlpha(base, alpha);
+    emitted.current = out;
+    onChange(out, final);
+  };
 
   const emit = (next: Hsva, final: boolean) => {
     if (disabled) return;
@@ -418,7 +447,10 @@ export function ColorPicker({
         onPointerMove={onAreaPointerMove}
         onPointerUp={onAreaPointerUp}
         onPointerCancel={() => {
+          if (!dragging.current) return;
           dragging.current = false;
+          follow(value);
+          onCancel?.();
         }}
         onKeyDown={onAreaKeyDown}
       >
@@ -470,9 +502,7 @@ export function ColorPicker({
             }}
             thumb={`rgb(${Math.round(opaque.r)} ${Math.round(opaque.g)} ${Math.round(opaque.b)} / ${hsva.a})`}
             valueText={(percent) => `${percent}%`}
-            onChange={(percent, final) =>
-              emit({ ...latest.current, a: percent / 100 }, final)
-            }
+            onChange={(percent, final) => emitAlpha(percent / 100, final)}
           />
         </div>
       </div>
@@ -575,6 +605,7 @@ export interface ColorPopoverProps {
   label: string;
   disabled?: boolean;
   onChange: (value: string, final: boolean) => void;
+  onCancel?: () => void;
   /** A Tokens tab next to Custom; `close` shuts the popover. */
   tokens?: (close: () => void) => ReactNode;
   side?: "left" | "right" | "top" | "bottom";
@@ -591,6 +622,7 @@ export function ColorPopover({
   label,
   disabled = false,
   onChange,
+  onCancel,
   tokens,
   side = "left",
   className,
@@ -602,6 +634,7 @@ export function ColorPopover({
       label={label}
       disabled={disabled}
       onChange={onChange}
+      onCancel={onCancel}
     />
   );
   return (
@@ -656,6 +689,11 @@ export interface ColorFieldProps {
   disabled?: boolean;
   placeholder?: string;
   onCommit: (value: string) => void;
+  /**
+   * A code typed over colors that differ and naming no opacity of its own;
+   * each layer should keep its opacity. Without it the code is applied as is.
+   */
+  onMixedColor?: (typed: ParsedColor) => void;
   /** Sets the opacity of colors that differ, keeping each color. */
   onMixedAlpha?: (alpha: number) => void;
   /** A Tokens tab in the picker; `close` shuts it. */
@@ -676,6 +714,7 @@ export function ColorField({
   disabled = false,
   placeholder,
   onCommit,
+  onMixedColor,
   onMixedAlpha,
   tokens,
   className,
@@ -715,6 +754,7 @@ export function ColorField({
           disabled={disabled}
           tokens={tokens}
           onChange={change}
+          onCancel={() => setPreview(undefined)}
         />
         <ColorCodeInput
           id={id}
@@ -723,7 +763,13 @@ export function ColorField({
           mixed={showMixed}
           disabled={disabled}
           placeholder={placeholder}
-          onCommit={(next) => change(next, true)}
+          onCommit={(next, typed) => {
+            if (showMixed && !typed.explicitAlpha && onMixedColor) {
+              onMixedColor(typed);
+            } else {
+              change(next, true);
+            }
+          }}
         />
       </div>
       <div

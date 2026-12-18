@@ -270,16 +270,19 @@ function readHue(text: string): number | undefined {
   const digits = match?.[1] ?? "";
   if (!NUMBER.test(digits)) return undefined;
   const value = Number(digits);
+  let degrees = value;
   switch (match?.[2]) {
     case "grad":
-      return value * 0.9;
+      degrees = value * 0.9;
+      break;
     case "rad":
-      return (value * 180) / Math.PI;
+      degrees = (value * 180) / Math.PI;
+      break;
     case "turn":
-      return value * 360;
-    default:
-      return value;
+      degrees = value * 360;
+      break;
   }
+  return Number.isFinite(degrees) ? degrees : undefined;
 }
 
 function readAlpha(text: string | undefined): number | undefined {
@@ -527,8 +530,8 @@ const NAMED: Record<string, string> = {
 function clean(text: string): string {
   let value = text.trim().toLowerCase();
   value = value.replace(/^["'`]+|["'`]+$/g, "").trim();
-  value = value.replace(/\s*!important\s*$/, "");
   value = value.replace(/[;,]+$/, "").trim();
+  value = value.replace(/\s*!important\s*$/, "");
   const declaration = /^[a-z-]+\s*:\s*(.+)$/.exec(value);
   if (declaration?.[1] !== undefined) value = declaration[1].trim();
   return value.replace(/[;,]+$/, "").trim();
@@ -573,6 +576,11 @@ export function readColor(text: string): ParsedColor | undefined {
   if (functional) {
     const read = readFunctional(functional[1] ?? "", functional[2] ?? "");
     if (read === undefined) return undefined;
+    const numbers = [
+      ...Object.values(read.rgba),
+      ...(read.oklch ? Object.values(read.oklch) : []),
+    ];
+    if (!numbers.every(Number.isFinite)) return undefined;
     if (read.oklch) {
       return {
         value: formatOklch(read.oklch),

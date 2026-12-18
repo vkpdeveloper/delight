@@ -382,7 +382,10 @@ function ColorEditor({
         value={parsed.ok ? parsed.value : undefined}
         side="bottom"
         className="mb-1"
-        onChange={(next) => report(next)}
+        onChange={(next, final) => {
+          // The picker shows a drag itself; the draft changes on release.
+          if (final) report(next);
+        }}
       />
       <TextField
         label="Color"
@@ -758,13 +761,14 @@ function ShadowEditor({
                 value={parseColorOrUndefined(draft.color)}
                 side="bottom"
                 className="mb-1"
-                onChange={(color) =>
+                onChange={(color, final) => {
+                  if (!final) return;
                   update(
                     drafts.map((d) =>
                       d.key === draft.key ? { ...d, color } : d,
                     ),
-                  )
-                }
+                  );
+                }}
               />
               <TextField
                 label="Color"

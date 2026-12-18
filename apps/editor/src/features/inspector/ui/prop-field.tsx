@@ -238,6 +238,15 @@ export function PropField({
         placeholder="Not set"
         disabled={disabled}
         onCommit={(color) => set({ kind: "color", value: color })}
+        onMixedColor={(typed) =>
+          setEach((current) => ({
+            kind: "color",
+            value:
+              current?.kind === "color"
+                ? withAlpha(typed, colorAlpha(current.value))
+                : typed.value,
+          }))
+        }
         onMixedAlpha={(alpha) =>
           setEach((current) => {
             if (current?.kind !== "color") return undefined;

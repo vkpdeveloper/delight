@@ -35,9 +35,11 @@ function tokenize(text: string, units: readonly string[]): Token[] | undefined {
     const number = NUMBER.exec(text.slice(at));
     if (number) {
       at += number[0].length;
+      // A unit may follow after a space, as in `16 px`.
       const rest = text.slice(at);
-      const unit = units.find((suffix) => rest.startsWith(suffix));
-      if (unit !== undefined) at += unit.length;
+      const gap = /^\s*/.exec(rest)?.[0].length ?? 0;
+      const unit = units.find((suffix) => rest.slice(gap).startsWith(suffix));
+      if (unit !== undefined) at += gap + unit.length;
       tokens.push({ kind: "number", value: Number(number[0]), unit });
       continue;
     }

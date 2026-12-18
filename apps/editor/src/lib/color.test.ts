@@ -66,6 +66,10 @@ describe("readColor", () => {
       "oklch(0.5 0.1)",
       "wide",
       "#ffda61 #000",
+      "rgb(1e999 0 0)",
+      "hsl(1e999 50% 50%)",
+      "hsl(1e999deg 50% 50%)",
+      "oklch(0.5 0.1 1e999)",
     ]) {
       expect(readColor(text), text).toBeUndefined();
     }
@@ -115,6 +119,8 @@ describe("readColor", () => {
     );
     expect(normalizeColor('"#ffda61"')).toBe("#ffda61");
     expect(normalizeColor("#ffda61 !important")).toBe("#ffda61");
+    expect(normalizeColor("color: #fff !important;")).toBe("#ffffff");
+    expect(normalizeColor("color: #fff !important ;")).toBe("#ffffff");
   });
 
   it("knows whether the text named an alpha", () => {

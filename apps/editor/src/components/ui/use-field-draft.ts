@@ -63,6 +63,9 @@ export function useFieldDraft({ display, commit, step }: FieldDraftOptions) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Keys that confirm or move through an input method's candidates belong
+    // to the input method, not the field.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Enter") {
       event.preventDefault();
       apply();

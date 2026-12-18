@@ -38,6 +38,10 @@ describe("evaluateArithmetic", () => {
       value: 50,
       unit: "%",
     });
+    expect(evaluateArithmetic("16 px", units)).toEqual({
+      value: 16,
+      unit: "px",
+    });
     expect(evaluateArithmetic("1rem + 2px", units)).toBeUndefined();
   });
 

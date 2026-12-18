@@ -86,6 +86,15 @@ describe("color fields", () => {
     expect(setOf(edits)).toEqual({ fill: color("#4f46e5") });
   });
 
+  it("takes a whole pasted code even with the caret after the #", () => {
+    const { edits } = setup([yellowCard]);
+    const fill = textbox("Fill");
+    fireEvent.focus(fill);
+    fill.setSelectionRange(fill.value.length, fill.value.length);
+    paste(fill, "#abc");
+    expect(setOf(edits)).toEqual({ fill: color("#aabbcc") });
+  });
+
   it("reads typed codes without # and in rgb()", () => {
     const first = setup([yellowCard]);
     fireEvent.change(textbox("Fill"), { target: { value: "ABC" } });
@@ -138,6 +147,55 @@ describe("color fields", () => {
     expect(
       edits[0]?.ops.map((op) => (op.op === "patchNode" ? op.set : op)),
     ).toEqual([{ fill: color("#ffda6180") }, { fill: color("#4f46e580") }]);
+  });
+
+  it("keeps each layer's opacity when a code is typed over differing fills", () => {
+    const other = withProps(
+      { ...fixtureNodes.card, id: "n_card0002" as Node["id"] },
+      { fill: color("#4f46e5") },
+    );
+    const { edits } = setup([
+      withProps(yellowCard, { fill: color("#ffda6180") }),
+      other,
+    ]);
+    const fill = textbox("Fill");
+    fireEvent.change(fill, { target: { value: "00ff00" } });
+    fireEvent.keyDown(fill, { key: "Enter" });
+    expect(edits).toHaveLength(1);
+    expect(
+      edits[0]?.ops.map((op) => (op.op === "patchNode" ? op.set : op)),
+    ).toEqual([{ fill: color("#00ff0080") }, { fill: color("#00ff00") }]);
+  });
+
+  it("changes only the opacity from the picker's opacity slider", () => {
+    const { edits } = setup([
+      withProps(yellowCard, { fill: color("oklch(0.7 0.15 90)") }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Pick fill" }));
+    const picker = screen.getByRole("group", { name: "Fill picker" });
+    // Base UI's range input is clipped out of view, so find it directly.
+    const opacity = picker.querySelector<HTMLInputElement>(
+      'input[type="range"][aria-label="Opacity"]',
+    );
+    if (opacity === null) throw new Error("no opacity slider");
+    fireEvent.keyDown(opacity, { key: "PageDown" });
+    expect(setOf(edits)).toEqual({
+      fill: color("oklch(0.7 0.15 90 / 0.9)"),
+    });
+  });
+
+  it("drops a picker drag the browser cancels", () => {
+    const { edits } = setup([yellowCard]);
+    fireEvent.click(screen.getByRole("button", { name: "Pick fill" }));
+    const area = screen.getByRole("slider", {
+      name: "Saturation and brightness",
+    });
+    fireEvent.pointerDown(area, { button: 0, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(area, { clientX: 6, clientY: 6 });
+    expect(textbox("Fill").value).toBe("#ffffff");
+    fireEvent.pointerCancel(area);
+    expect(edits).toHaveLength(0);
+    expect(textbox("Fill").value).toBe("#ffda61");
   });
 
   it("opens the picker from the swatch and sends one edit per change", () => {
@@ -263,6 +321,16 @@ describe("number fields", () => {
     fireEvent.keyDown(opacity, { key: "ArrowDown" });
     expect(setOf(edits)).toEqual({
       opacity: { kind: "number", value: 0.99, unit: "none" },
+    });
+  });
+
+  it("applies a typed value even when an arrow can't move it further", () => {
+    const { edits } = setup([fixtureNodes.card]);
+    const opacity = textbox("Opacity");
+    fireEvent.change(opacity, { target: { value: "100" } });
+    fireEvent.keyDown(opacity, { key: "ArrowUp" });
+    expect(setOf(edits)).toEqual({
+      opacity: { kind: "number", value: 1, unit: "none" },
     });
   });
 

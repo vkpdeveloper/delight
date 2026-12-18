@@ -188,8 +188,12 @@ export function NumberField({
       }
       const start = startFrom(draft);
       const moved = limit(Number((start.value + amount).toFixed(4)));
-      // At a limit the arrow does nothing, and an unset field stays unset.
-      if (moved === start.value) return;
+      // At a limit the arrow moves nothing and an unset field stays unset,
+      // but a value typed just before still applies.
+      if (moved === start.value) {
+        if (read(draft) !== undefined) apply(start);
+        return;
+      }
       apply({ ...start, value: moved });
     },
   });
