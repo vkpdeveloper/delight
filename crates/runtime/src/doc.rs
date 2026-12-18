@@ -107,9 +107,23 @@ impl StoreDoc {
         if let Some(library) = cached.as_ref() {
             return library.clone();
         }
-        let library = self.read(|store| store.library());
-        *cached = Some(library.clone());
-        library
+        match lock(&self.store).library() {
+            Ok(library) => {
+                *cached = Some(library.clone());
+                library
+            }
+            Err(error) => {
+                // Not cached, so the next read tries the store again.
+                tracing::warn!(%error, "reading the library failed");
+                Library {
+                    revision: self.project.library_revision,
+                    collections: Vec::new(),
+                    variables: Vec::new(),
+                    components: Vec::new(),
+                    assets: Vec::new(),
+                }
+            }
+        }
     }
 
     fn refresh(&mut self) {
