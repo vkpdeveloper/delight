@@ -30,6 +30,7 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
+        // biome-ignore lint/suspicious/noUndeclaredEnvVars: read by Playwright, not a turbo task
         channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
       },
     },

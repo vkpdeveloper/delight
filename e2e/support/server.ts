@@ -42,6 +42,7 @@ export class DelightServer {
 
   /** A server on a fresh copy of `DELIGHT_DIR`, started and healthy. */
   static async start(): Promise<DelightServer> {
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: set by the seed step, not a turbo task
     const seeded = process.env.DELIGHT_DIR;
     if (!seeded) {
       throw new Error(
@@ -63,9 +64,9 @@ export class DelightServer {
   }
 
   private binary(): string {
-    return (
-      process.env.DELIGHT_BIN ?? join(ROOT, "target", "release", "delight")
-    );
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: a test override, not a turbo task
+    const override = process.env.DELIGHT_BIN;
+    return override ?? join(ROOT, "target", "release", "delight");
   }
 
   private async launch(): Promise<void> {
