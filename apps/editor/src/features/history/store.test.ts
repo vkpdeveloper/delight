@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BILLING_APPROVED,
   fakeApi,
@@ -87,8 +87,8 @@ describe("history controller", () => {
 
   it("plans again when someone restored first", async () => {
     const api = fakeApi();
-    api.restore.mockRejectedValueOnce(staleGeneration());
-    api.planRestore
+    vi.mocked(api.restore).mockRejectedValueOnce(staleGeneration());
+    vi.mocked(api.planRestore)
       .mockResolvedValueOnce(restorePlan)
       .mockResolvedValueOnce({ ...restorePlan, expectedGeneration: 2 });
     const { host } = fakeHost(api);
