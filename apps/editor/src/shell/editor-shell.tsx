@@ -16,6 +16,7 @@ import {
 import type { CanvasInsets, CanvasSlotProps } from "@/shell/canvas-contract";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { EditorState } from "@/shell/editor-store";
+import { useKeepInView } from "@/shell/keep-in-view";
 import { type ShellLayout, useShellLayout } from "@/shell/layout";
 import { LeftIsland } from "@/shell/left-island";
 import {
@@ -158,6 +159,7 @@ export function EditorShell({ slots }: EditorShellProps) {
 function ShellFrame() {
   const layout = useShellLayout();
   const insets = useCanvasInsets(layout);
+  useKeepInView(insets);
   const { height } = useWindowSize();
   const snap = useEditorState((s) => s.sheetSnap);
   const phone = layout === "phone";
@@ -165,9 +167,11 @@ function ShellFrame() {
 
   return (
     <TooltipProvider>
+      {/* Clip, not hide: closed drawers wait just past the edge, and a
+          clipped box can't be scrolled to them by focus or script. */}
       <div
         data-layout={layout}
-        className="relative isolate h-dvh w-full overflow-hidden bg-canvas"
+        className="relative isolate h-dvh w-full overflow-clip bg-canvas"
       >
         <a
           href="#canvas"
@@ -205,11 +209,33 @@ function ShellFrame() {
         <OnceOpened open={(s) => s.shortcutsOpen}>
           <ShortcutsDialog />
         </OnceOpened>
-        <OnceOpened open={(s) => s.historyOpen}>
-          <HistorySheet />
-        </OnceOpened>
+        <HistorySlot layout={layout} />
       </div>
     </TooltipProvider>
+  );
+}
+
+/**
+ * Version history: the feature in the `history` slot when there is one,
+ * otherwise the stand-in sheet, mounted once it has first opened.
+ */
+function HistorySlot({ layout }: { layout: ShellLayout }) {
+  const Feature = useSlot("history");
+  const { actions } = useEditor();
+  const open = useEditorState((s) => s.historyOpen);
+  if (Feature) {
+    return (
+      <Feature
+        open={open}
+        onOpenChange={actions.setHistoryOpen}
+        layout={layout}
+      />
+    );
+  }
+  return (
+    <OnceOpened open={(s) => s.historyOpen}>
+      <HistorySheet />
+    </OnceOpened>
   );
 }
 

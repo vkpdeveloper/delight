@@ -40,8 +40,17 @@ export function Island({
     if (!element) return;
 
     // A drawer takes focus when it opens, so keyboard users land inside it.
+    // It waits for the slide to finish: a control focused while still past
+    // the window's edge would open its tooltip out there too.
     if (opened && layout === "pane") {
-      element.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      const before = document.activeElement;
+      return afterSlide(element, () => {
+        if (document.activeElement !== before) return;
+        if (element.contains(document.activeElement)) return;
+        element
+          .querySelector<HTMLElement>(FOCUSABLE)
+          ?.focus({ preventScroll: true });
+      });
     }
 
     // Hiding an island that holds focus hands focus back to its opener, or
@@ -54,6 +63,7 @@ export function Island({
       ).find((candidate) => !candidate.closest("[inert]"));
       (opener ?? document.getElementById("canvas"))?.focus();
     }
+    return undefined;
   }, [open, layout, side]);
 
   return (
@@ -80,4 +90,57 @@ export function Island({
       {children}
     </aside>
   );
+}
+
+/** The longest transition on an element, in milliseconds. */
+function longestTransition(element: HTMLElement): number {
+  const { transitionDuration, transitionDelay } = getComputedStyle(element);
+  const times = (value: string) =>
+    (value || "0s")
+      .split(",")
+      .map((part) => part.trim())
+      .map((part) =>
+        part.endsWith("ms")
+          ? Number.parseFloat(part)
+          : Number.parseFloat(part) * 1000,
+      )
+      .map((ms) => (Number.isFinite(ms) ? ms : 0));
+  const durations = times(transitionDuration);
+  const delays = times(transitionDelay);
+  return Math.max(
+    0,
+    ...durations.map((ms, index) => ms + (delays[index % delays.length] ?? 0)),
+  );
+}
+
+/**
+ * Runs once the element's own slide has finished, or straight away when it
+ * doesn't move (reduced motion). Returns a cleanup that cancels it.
+ */
+function afterSlide(element: HTMLElement, run: () => void): () => void {
+  const wait = longestTransition(element);
+  if (wait === 0) {
+    run();
+    return () => {};
+  }
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    element.removeEventListener("transitionend", onEnd);
+    clearTimeout(timer);
+    run();
+  };
+  const onEnd = (event: TransitionEvent) => {
+    if (event.target === element && event.propertyName === "translate") {
+      finish();
+    }
+  };
+  element.addEventListener("transitionend", onEnd);
+  const timer = setTimeout(finish, wait + 50);
+  return () => {
+    done = true;
+    element.removeEventListener("transitionend", onEnd);
+    clearTimeout(timer);
+  };
 }
