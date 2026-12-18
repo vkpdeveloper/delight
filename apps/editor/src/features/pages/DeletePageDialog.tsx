@@ -146,7 +146,7 @@ export function DeletePageDialog({
             type="button"
             onClick={onConfirm}
             onKeyDown={trapTab}
-            className="h-7 rounded-md bg-destructive px-3 text-sm font-medium text-white outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="h-7 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Delete page
           </button>

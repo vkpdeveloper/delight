@@ -132,7 +132,7 @@ export function Inspector({
               options={BREAKPOINT_CHOICES}
               onChange={changeBreakpoint}
             />
-            <p className="truncate text-2xs text-faint">
+            <p className="truncate text-2xs text-muted-foreground">
               {breakpointHint(breakpoint)}
             </p>
           </div>

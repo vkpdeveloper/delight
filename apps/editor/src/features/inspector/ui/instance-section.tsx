@@ -217,12 +217,12 @@ function Slots({
             <span className="min-w-0 truncate">
               {slot.name}
               {slot.required ? (
-                <span className="text-faint"> (required)</span>
+                <span className="text-muted-foreground"> (required)</span>
               ) : null}
             </span>
             <span className="flex min-w-0 shrink items-center gap-1">
               {nodes.length === 0 ? (
-                <span className="text-faint">Empty</span>
+                <span className="text-muted-foreground">Empty</span>
               ) : (
                 nodes.map((child) =>
                   onSelectNode === undefined ? (
