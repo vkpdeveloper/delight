@@ -21,14 +21,17 @@ export interface VersionSource {
   pages: readonly Page[];
   artboards: readonly VersionArtboard[];
   library?: Library;
+  /** The checkpoint this version is, so its assets load as they were saved. */
+  checkpointId?: CheckpointId;
 }
 
 export function fromCheckpoint(
   entry: ContentEntry | undefined,
   label: string,
+  checkpointId?: CheckpointId,
 ): VersionSource {
   if (!entry || entry.status === "loading") {
-    return { status: "loading", label, pages: [], artboards: [] };
+    return { status: "loading", label, pages: [], artboards: [], checkpointId };
   }
   if (entry.status === "failed") {
     return {
@@ -37,12 +40,14 @@ export function fromCheckpoint(
       label,
       pages: [],
       artboards: [],
+      checkpointId,
     };
   }
   const { content } = entry;
   return {
     status: "ready",
     label,
+    checkpointId,
     pages: content.pages,
     artboards: content.artboards.map((snapshot) => ({
       artboard: snapshot.artboard,
@@ -73,7 +78,11 @@ export function versionSource(
 ): VersionSource {
   return ref.kind === "current"
     ? fromCurrent(current)
-    : fromCheckpoint(contents.get(ref.checkpointId), nameOf(ref.checkpointId));
+    : fromCheckpoint(
+        contents.get(ref.checkpointId),
+        nameOf(ref.checkpointId),
+        ref.checkpointId,
+      );
 }
 
 /** Artboards in page order, then in their order on the page. */

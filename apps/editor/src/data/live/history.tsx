@@ -21,6 +21,7 @@ import { compareOrder } from "@/features/preview/tree";
 import { useEditor } from "@/shell/context";
 import { SaveState } from "@/shell/save-state";
 import type { HistorySlotProps } from "@/shell/slots";
+import { assetPath } from "./assets";
 import { useLiveSession } from "./context";
 import type { LiveSession, LiveView } from "./session";
 
@@ -119,6 +120,8 @@ export function LiveHistorySlot({
         actions.setPage(pageId);
         actions.select([artboardId]);
       },
+      assetUrl: (assetId, checkpointId) =>
+        assetPath(session.projectId, assetId, checkpointId),
       saveState: <SaveState />,
     }),
     [session, actions],

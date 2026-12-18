@@ -38,6 +38,7 @@ import type {
   PresenceSlotProps,
   ShellSlots,
 } from "@/shell/slots";
+import { assetPath } from "./assets";
 import { LiveCanvasSlot } from "./canvas-slot";
 import {
   renderActor,
@@ -375,6 +376,7 @@ function AssetsSlot(_props: PanelSlotProps) {
   return (
     <AssetsPanel
       library={view.library}
+      assetUrl={(asset) => assetPath(session.projectId, asset.id)}
       write={session.writeForResult}
       upload={uploadUnavailable}
     />

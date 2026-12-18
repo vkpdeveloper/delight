@@ -191,7 +191,11 @@ function Side({
       library={source.library}
       width={widthFor(conditions.width, found.artboard.width)}
       modes={conditions.modes}
-      assetUrl={host.assetUrl}
+      assetUrl={
+        host.assetUrl
+          ? (assetId) => host.assetUrl?.(assetId, source.checkpointId)
+          : undefined
+      }
     />
   );
 }
@@ -215,6 +219,7 @@ export function HistoricalView({
   const source = fromCheckpoint(
     checkpointId ? state.contents.get(checkpointId) : undefined,
     name,
+    checkpointId,
   );
   const artboards = orderedArtboards(source);
   const [artboardId, setArtboardId] = useState<ArtboardId | undefined>();

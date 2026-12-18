@@ -37,6 +37,7 @@ import type {
   EditorTool,
 } from "@/shell/canvas-contract";
 import { useEditor } from "@/shell/context";
+import { assetPath } from "./assets";
 import { canvasCommitToWrite } from "./canvas-edits";
 import { useLiveSession, useLiveVersion } from "./context";
 
@@ -487,6 +488,7 @@ function LivePreview({
         }}
         selection={selection}
         onSelectionChange={onSelectionChange}
+        assetUrl={(assetId) => assetPath(session.projectId, assetId)}
         className="h-full"
       />
     </div>

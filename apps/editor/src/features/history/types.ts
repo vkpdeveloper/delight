@@ -8,6 +8,7 @@ import type {
   ArtboardSnapshot,
   AssetId,
   Checkpoint,
+  CheckpointId,
   Generation,
   Library,
   Node,
@@ -66,7 +67,8 @@ export interface HistoryHost {
   notify(message: string, tone?: NoticeTone): void;
   /** Opens an artboard on the canvas, after recovering it. */
   openArtboard?(artboardId: ArtboardId, pageId: PageId): void;
-  assetUrl?(assetId: AssetId): string | undefined;
+  /** Where an asset's bytes load from, as saved in `checkpointId` if given. */
+  assetUrl?(assetId: AssetId, checkpointId?: CheckpointId): string | undefined;
   /** The live save state (Saved, Saving… or a failure with Retry). */
   saveState?: ReactNode;
 }
