@@ -71,7 +71,7 @@ describe("PagesPanel", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toBe("PagesHome");
+    expect(toggle.textContent).toBe("Pages, Home");
     expect(screen.queryByRole("list", { name: "Page list" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add page" }));
     expect(toggle.getAttribute("aria-expanded")).toBe("true");

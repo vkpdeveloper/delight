@@ -905,7 +905,9 @@ export function LayersPanel({
             onValueChange={setQuery}
             onClose={() => closeSearch(true)}
             onBlur={() => {
-              if (query === "") {
+              // An empty search folds once focus moves elsewhere in the
+              // editor, but stays open while the window is in the background.
+              if (query === "" && document.hasFocus()) {
                 setSearching(false);
               }
             }}

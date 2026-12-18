@@ -67,9 +67,13 @@ export function PanelSectionHeader({
             />
             <span className="shrink-0">{title}</span>
             {detail ? (
-              <span className="ml-2 min-w-0 truncate font-normal text-muted-foreground">
-                {detail}
-              </span>
+              <>
+                {/* Keeps the title and detail apart for screen readers. */}
+                <span className="sr-only">, </span>
+                <span className="ml-2 min-w-0 truncate font-normal text-muted-foreground">
+                  {detail}
+                </span>
+              </>
             ) : null}
           </button>
         )}

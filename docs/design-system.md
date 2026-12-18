@@ -103,7 +103,7 @@ The mark in `apps/editor/public/favicon.svg` is a tilted selection frame with fo
 | Canvas                   | #161615                          |
 | Island                   | #1F1F1D                          |
 | Popovers, menus          | #262624                          |
-| Active segment           | #3A3934, a step above its track  |
+| Pressed segment, toggle  | #3A3934, a step above its track  |
 | Field                    | #2A2A27                          |
 | Hover                    | #2C2C29                          |
 | Segment track            | #2A2A27                          |

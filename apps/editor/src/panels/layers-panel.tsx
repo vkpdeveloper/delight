@@ -97,9 +97,15 @@ function LayerSearch({ idPrefix }: { idPrefix: string }) {
   const [searching, setSearching] = useState(query !== "");
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // Only opening the search takes focus; a field that mounts open because a
+  // query is already set (switching tabs back, the other layout) leaves it.
+  const focusOnOpen = useRef(false);
 
   useEffect(() => {
-    if (searching) inputRef.current?.focus();
+    if (searching && focusOnOpen.current) {
+      focusOnOpen.current = false;
+      inputRef.current?.focus();
+    }
   }, [searching]);
 
   const close = () => {
@@ -120,7 +126,10 @@ function LayerSearch({ idPrefix }: { idPrefix: string }) {
             shortcut={formatShortcut(SHORTCUTS.findLayer)}
             icon={Search}
             className="size-6"
-            onClick={() => setSearching(true)}
+            onClick={() => {
+              focusOnOpen.current = true;
+              setSearching(true);
+            }}
           />
         }
       />
@@ -138,13 +147,18 @@ function LayerSearch({ idPrefix }: { idPrefix: string }) {
         onValueChange={actions.setLayerQuery}
         onClose={close}
         onBlur={() => {
-          if (query === "") setSearching(false);
+          if (query === "" && document.hasFocus()) setSearching(false);
         }}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();
-          if (query) actions.setLayerQuery("");
-          else close();
+          if (query) {
+            // Clearing keeps the field open, so focus stays in it.
+            actions.setLayerQuery("");
+            setSearching(true);
+          } else {
+            close();
+          }
         }}
         className="flex-1"
       />
