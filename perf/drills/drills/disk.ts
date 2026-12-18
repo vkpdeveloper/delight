@@ -25,7 +25,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type Context, type DrillResult, drillDir, integrity, seedInto, server, token } from "../lib/context.ts";
 import { DiskImage, hdiutilAvailable } from "../lib/disk.ts";
-import { AGENTS, type Json, Mcp, type ToolResult, readArtboard } from "../lib/mcp.ts";
+import { AGENTS, type Json, Mcp, readArtboard, type ToolResult } from "../lib/mcp.ts";
 import { answers } from "../lib/server.ts";
 import { bytes, check, log, now, tag } from "../lib/util.ts";
 import { ATOM, Writer } from "../lib/writer.ts";
@@ -82,9 +82,10 @@ export async function disk(ctx: Context, port: number): Promise<DrillResult[]> {
     // Grow the project so a checkpoint and a copy need real room.
     await srv.start();
     const pairing = await token(srv, "disk-drill");
+    const url = srv.url;
     await Promise.all(
       ATOM.artboards.map(async (target, index) => {
-        const mcp = await Mcp.connect(srv!.url, pairing, AGENTS[index]);
+        const mcp = await Mcp.connect(url, pairing, AGENTS[index]);
         await mcp.declare(ATOM.project);
         const writer = new Writer(mcp, ATOM.project, target.id, target.parent, `dg${runTag}w${index}`, 300);
         await writer.sync();
@@ -156,7 +157,7 @@ export async function disk(ctx: Context, port: number): Promise<DrillResult[]> {
     if (bigWrite.kind === "refused") {
       check(bigWrite.error.code === "disk_full", `a write on a full disk: expected disk_full, got \`${bigWrite.error.code}\``, cp.failures);
       check(
-        bigRetry !== null && bigRetry.ok && bigRetry.value.replayed === false,
+        bigRetry?.ok === true && bigRetry.value.replayed === false,
         `the refused write, retried unchanged, did not commit: ${bigRetry ? describe(bigRetry) : "not retried"}`,
         cp.failures,
       );
@@ -234,7 +235,7 @@ export async function disk(ctx: Context, port: number): Promise<DrillResult[]> {
       check(reopen.ok, `the project did not reopen: ${describe(reopen)}`, part.failures);
       part.details.push(reopenLine);
     }
-    check(cpGet !== null && cpGet.ok, `the checkpoint did not resolve after reopening: ${cpGet ? describe(cpGet) : "no checkpoint"}`, cp.failures);
+    check(cpGet?.ok === true, `the checkpoint did not resolve after reopening: ${cpGet ? describe(cpGet) : "no checkpoint"}`, cp.failures);
     check(missing === 0, `${missing} of ${expectIds.length} nodes of the write made around the full disk are missing after reopening`, cp.failures);
     cp.details.push(
       `- After reopening, checkpoint \`${checkpointId ?? "none"}\` ${cpGet?.ok ? "resolves (compared with the current state)" : "does not resolve"}, and ${expectIds.length - missing} of ${expectIds.length} nodes of the 100-node write are stored.`,

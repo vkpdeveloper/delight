@@ -15,8 +15,8 @@
 import { join } from "node:path";
 import { type Context, type DrillResult, drillDir, integrity, seedInto, server, token } from "../lib/context.ts";
 import { AGENTS, type Json, Mcp, readArtboard } from "../lib/mcp.ts";
-import { ATOM, type Ack, type Unanswered, Writer } from "../lib/writer.ts";
 import { check, log, ms, now, sleep, tag } from "../lib/util.ts";
+import { type Ack, ATOM, type Unanswered, Writer } from "../lib/writer.ts";
 
 const ROUNDS = 3;
 

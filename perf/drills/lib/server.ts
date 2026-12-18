@@ -57,6 +57,7 @@ export class Server {
         "--addr",
         `127.0.0.1:${this.options.port}`,
       ],
+      // biome-ignore lint/suspicious/noUndeclaredEnvVars: passed through to the server, not a turbo task
       env: { ...process.env, DELIGHT_LOG: process.env.DELIGHT_LOG ?? "info" },
       stdin: "ignore",
       stdout: this.logFd,

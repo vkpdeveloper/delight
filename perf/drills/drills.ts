@@ -6,11 +6,11 @@
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { type Context, type DrillResult, seedTemplate } from "./lib/context.ts";
 import { crash } from "./drills/crash.ts";
 import { disk } from "./drills/disk.ts";
 import { start } from "./drills/start.ts";
 import { viewer } from "./drills/viewer.ts";
+import { type Context, type DrillResult, seedTemplate } from "./lib/context.ts";
 import { log, now, sh } from "./lib/util.ts";
 
 const DRILLS = ["crash", "disk", "viewer", "start"] as const;

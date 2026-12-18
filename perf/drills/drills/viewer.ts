@@ -14,7 +14,7 @@ import { closeSync, existsSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { type Context, type DrillResult, drillDir, seedInto, server, token } from "../lib/context.ts";
 import { AGENTS, Mcp } from "../lib/mcp.ts";
-import { type ViewerState, differences, freshRead, nodeCount } from "../lib/sync.ts";
+import { differences, freshRead, nodeCount, type ViewerState } from "../lib/sync.ts";
 import { check, log, median, ms, now, sleep, tag } from "../lib/util.ts";
 import { ATOM, Writer } from "../lib/writer.ts";
 

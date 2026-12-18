@@ -1,8 +1,8 @@
 // What every drill gets: where things are, and how a drill reports.
 
+import { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { Database } from "bun:sqlite";
 import { pair, Server } from "./server.ts";
 import { run } from "./util.ts";
 

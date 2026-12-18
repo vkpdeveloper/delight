@@ -240,7 +240,7 @@ export class SyncViewer {
       case "patch": {
         const artboardId = this.bySubscription.get(message.subscriptionId);
         const mirror = artboardId ? this.mirrors.get(artboardId) : undefined;
-        if (!mirror || !mirror.synced || mirror.resyncPending) return;
+        if (!mirror?.synced || mirror.resyncPending) return;
         if (message.seq <= mirror.seq) {
           this.counters.duplicatePatches += 1;
           return;
