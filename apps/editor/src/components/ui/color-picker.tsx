@@ -338,6 +338,8 @@ export function ColorPicker({
 
   const area = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  /** Where the picker was before a drag, to go back to if it's cancelled. */
+  const beforeDrag = useRef<Hsva>(hsva);
 
   const fromPointer = (event: PointerEvent<HTMLDivElement>): Hsva => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -358,6 +360,7 @@ export function ColorPicker({
       // still works while it stays over the area.
     }
     dragging.current = true;
+    beforeDrag.current = latest.current;
     emit(fromPointer(event), false);
   };
 
@@ -449,7 +452,12 @@ export function ColorPicker({
         onPointerCancel={() => {
           if (!dragging.current) return;
           dragging.current = false;
-          follow(value);
+          // Back to where the drag started. The value may still be the
+          // field's preview of the drag; once the field drops it, the
+          // committed value is followed like any other change.
+          latest.current = beforeDrag.current;
+          setHsva(beforeDrag.current);
+          emitted.current = value;
           onCancel?.();
         }}
         onKeyDown={onAreaKeyDown}

@@ -198,6 +198,36 @@ describe("color fields", () => {
     expect(textbox("Fill").value).toBe("#ffda61");
   });
 
+  it("forgets a cancelled drag over differing fills", () => {
+    const other = withProps(
+      { ...fixtureNodes.card, id: "n_card0002" as Node["id"] },
+      { fill: color("#4f46e5") },
+    );
+    const { edits } = setup([yellowCard, other]);
+    fireEvent.click(screen.getByRole("button", { name: "Pick fill" }));
+    const picker = screen.getByRole("group", { name: "Fill picker" });
+    const area = within(picker).getByRole("slider", {
+      name: "Saturation and brightness",
+    });
+    // Give the area a size so the drag lands on red, not the start's white.
+    area.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    fireEvent.pointerDown(area, { button: 0, clientX: 100, clientY: 0 });
+    expect(textbox("Fill").value).toBe("#ff0000");
+    fireEvent.pointerCancel(area);
+    expect(textbox("Fill").placeholder).toBe("Mixed");
+    const opacity = picker.querySelector<HTMLInputElement>(
+      'input[type="range"][aria-label="Opacity"]',
+    );
+    if (opacity === null) throw new Error("no opacity slider");
+    fireEvent.keyDown(opacity, { key: "PageDown" });
+    for (const op of edits.flatMap((edit) => edit.ops)) {
+      expect(op.op === "patchNode" ? op.set : op).not.toEqual({
+        fill: color("#ff0000e6"),
+      });
+    }
+  });
+
   it("opens the picker from the swatch and sends one edit per change", () => {
     const { edits } = setup([yellowCard]);
     fireEvent.click(screen.getByRole("button", { name: "Pick fill" }));
