@@ -173,10 +173,16 @@ fn integrity_files(dir: &Path) -> Vec<Value> {
 
 /// Writes `summary.md` and `summary.json`; returns the Markdown.
 pub fn write(dir: &Path, profile: &Profile) -> Result<String> {
-    let trace: Value = read_json(&dir.join("trace.json"))?;
     let dataset: Value = read_json(&dir.join("dataset.json")).unwrap_or(Value::Null);
     let run_info = std::fs::read_to_string(dir.join("run-info.txt")).unwrap_or_default();
     let run_info = parse_info(&run_info);
+    // A trace cut short by the server stopping leaves no trace.json; the
+    // summary still reports that run, since the stop is the finding.
+    let trace: Value = match read_json(&dir.join("trace.json")) {
+        Ok(trace) => trace,
+        Err(_) if run_info.contains_key("server_died") => Value::Null,
+        Err(err) => return Err(err),
+    };
     let samples =
         parse_samples(&std::fs::read_to_string(dir.join("samples.csv")).unwrap_or_default());
     let integrity = integrity_files(dir);
@@ -207,9 +213,20 @@ pub fn render(
     integrity: &[Value],
     stores: &[(String, Value)],
 ) -> (String, Value) {
-    let short = trace["shortCheck"].as_bool().unwrap_or(true);
-    let warmup = trace["run"]["warmupMinutes"].as_f64().unwrap_or(0.0);
-    let minutes = trace["run"]["minutes"].as_f64().unwrap_or(0.0);
+    let asked = |key: &str| run_info.get(key).and_then(|v| v.parse::<f64>().ok());
+    let warmup = trace["run"]["warmupMinutes"]
+        .as_f64()
+        .or_else(|| asked("warmup_minutes"))
+        .unwrap_or(profile.full_warmup_minutes);
+    let minutes = trace["run"]["minutes"]
+        .as_f64()
+        .or_else(|| asked("minutes"))
+        .unwrap_or(profile.full_minutes);
+    let short = trace["shortCheck"]
+        .as_bool()
+        .unwrap_or(warmup < profile.full_warmup_minutes || minutes < profile.full_minutes);
+    let died = run_info.get("server_died").filter(|v| !v.is_empty());
+    let exit_code = run_info.get("server_exit_code").filter(|v| !v.is_empty());
     let targets = &profile.targets;
     let mut md = String::new();
     let mut rows: Vec<Row> = Vec::new();
@@ -331,13 +348,26 @@ pub fn render(
     let swap_before = info(run_info, "swap_used_before");
     let swap_after = info(run_info, "swap_used_after");
     let swap_grew = run_info.get("swap_grew").map(String::as_str);
+    let mut result = format!("OOM killed: {oom}");
+    if let Some(when) = died {
+        let _ = write!(result, "; the server stopped {when}");
+        if let Some(code) = exit_code {
+            let _ = write!(result, " with exit code {code}");
+        }
+    }
+    let _ = write!(
+        result,
+        "; swap used before {swap_before}, after {swap_after}"
+    );
     rows.push(Row {
         target: "No out-of-memory kill and no swapping".into(),
-        result: format!("OOM killed: {oom}; swap used before {swap_before}, after {swap_after}"),
-        verdict: match (oom, swap_grew) {
-            ("true", _) | (_, Some("true")) => Verdict::Missed,
-            ("false", Some("false")) => Verdict::Met,
-            _ => Verdict::NotMeasured,
+        result,
+        verdict: if oom == "true" || swap_grew == Some("true") || died.is_some() {
+            Verdict::Missed
+        } else if oom == "false" && swap_grew == Some("false") {
+            Verdict::Met
+        } else {
+            Verdict::NotMeasured
         },
     });
     let bursts: Vec<&Value> = trace["server"]["bursts"]
@@ -365,6 +395,12 @@ pub fn render(
             trace["server"]["error"]
                 .as_str()
                 .map_or_else(|| "no measured bursts".into(), |e| format!("unavailable: {e}"))
+        } else if undrained == bursts.len() {
+            format!(
+                "{} bursts, deepest queue {deepest}, none drained within {} s",
+                bursts.len(),
+                targets.queue_drain_secs
+            )
         } else {
             format!(
                 "{} bursts, deepest queue {deepest}, slowest drain {:.0} ms, {undrained} not drained",
@@ -420,6 +456,14 @@ pub fn render(
             profile.full_warmup_minutes, profile.full_minutes
         );
     }
+    if let Some(when) = died {
+        let _ = writeln!(
+            md,
+            "**The server stopped {when}** (OOM killed: {oom}{}). Measurements stop where it \
+             stopped, and checks that needed a running server didn't run.\n",
+            exit_code.map_or_else(String::new, |code| format!(", exit code {code}"))
+        );
+    }
     let integrity_passed = !integrity.is_empty()
         && integrity
             .iter()
@@ -427,7 +471,13 @@ pub fn render(
     let _ = writeln!(
         md,
         "Integrity: **{}** ({}). Write acknowledgement p50 {}, p95 {}, p99 {}. Peak RSS {}.\n",
-        if integrity_passed { "passed" } else { "FAILED" },
+        if integrity_passed {
+            "passed"
+        } else if integrity.is_empty() {
+            "not run"
+        } else {
+            "FAILED"
+        },
         integrity
             .iter()
             .map(|r| format!(
@@ -490,7 +540,9 @@ pub fn render(
          mix 70% text and property edits, 20% subtree inserts and replacements of 10 to 50 layers, \
          10% moves, duplicates and deletes; write timeout {} ms",
         profile.name,
-        trace["clients"],
+        trace["clients"]
+            .as_u64()
+            .map_or_else(|| "unknown".to_string(), |n| n.to_string()),
         profile.trace.write_every_secs,
         profile.trace.context_every_secs,
         profile.trace.checkpoint_every_secs,
@@ -725,6 +777,8 @@ pub fn render(
         "peakRssMib": if measured.samples == 0 { Value::Null } else { json!(mib(measured.max_rss)) },
         "integrityPassed": integrity_passed,
         "integrity": integrity,
+        "serverStopped": died,
+        "serverExitCode": exit_code,
         "targets": rows.iter().map(|row| json!({
             "target": row.target,
             "result": row.result,
@@ -792,5 +846,73 @@ mod tests {
             outcomes,
             ["met", "met", "met", "met", "met", "met", "notMeasured"]
         );
+    }
+
+    #[test]
+    fn trace_summary_reports_a_server_that_stopped_during_the_trace() {
+        let profile = Profile::parse(include_str!(
+            "../../../../perf/load/profiles/small-server.toml"
+        ))
+        .unwrap();
+        let info = parse_info(
+            "warmup_minutes=1\nminutes=5\noom_killed=true\nserver_exit_code=137\n\
+             server_died=during the trace\n",
+        );
+        let samples = parse_samples("1000,1048576000,98\n");
+        let (md, summary) = render(
+            &profile,
+            &Value::Null,
+            &Value::Null,
+            &info,
+            &samples,
+            &[],
+            &[],
+        );
+        assert!(md.contains("SHORT CHECK: not a performance gate"), "{md}");
+        assert!(md.contains("The server stopped during the trace"), "{md}");
+        assert!(md.contains("exit code 137"), "{md}");
+        assert_eq!(summary["integrityPassed"], false);
+        let oom = summary["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| {
+                t["target"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("No out-of-memory")
+            })
+            .unwrap();
+        assert_eq!(oom["outcome"], "missed", "{oom}");
+    }
+
+    #[test]
+    fn trace_summary_says_when_no_burst_drained() {
+        let profile = Profile::parse(include_str!(
+            "../../../../perf/load/profiles/small-server.toml"
+        ))
+        .unwrap();
+        let trace = json!({
+            "shortCheck": true,
+            "run": { "warmupMinutes": 1.0, "minutes": 5.0 },
+            "server": { "bursts": [
+                { "atSecs": 120.0, "measured": true, "maxDepth": 84, "drainedMs": null },
+                { "atSecs": 180.0, "measured": true, "maxDepth": 86, "drainedMs": null }
+            ] },
+        });
+        let (md, _) = render(
+            &profile,
+            &trace,
+            &Value::Null,
+            &BTreeMap::new(),
+            &[],
+            &[],
+            &[],
+        );
+        assert!(
+            md.contains("2 bursts, deepest queue 86, none drained within"),
+            "{md}"
+        );
+        assert!(!md.contains("slowest drain 0 ms"), "{md}");
     }
 }

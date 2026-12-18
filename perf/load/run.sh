@@ -30,8 +30,9 @@
 #   --out DIR          run folder (default perf-results/<date>-<profile>-<time>);
 #                      it must be new or empty
 #
-# Exit status: 0 when every integrity check passed, 1 when one failed,
-# 2 for bad arguments, 3 when the harness itself failed.
+# Exit status: 0 when every integrity check passed, 1 when one failed or
+# the server stopped during the run (the summary says which), 2 for bad
+# arguments, 3 when the harness itself failed.
 
 set -euo pipefail
 
@@ -143,7 +144,13 @@ if [[ "$MODE" == binary ]]; then
 fi
 if [[ "$MODE" == container && "$BUILD_IMAGE" == 1 ]]; then
   say "Build $IMAGE from this checkout (cached layers make repeat runs quick)"
-  "$DOCKER" build -q -f "$ROOT/packaging/Dockerfile" -t "$IMAGE" "$ROOT" >/dev/null || die "building $IMAGE failed"
+  # packaging/Dockerfile uses BuildKit cache mounts, which the legacy
+  # builder can't build, so the image is built only through buildx.
+  "$DOCKER" buildx version >/dev/null 2>&1 \
+    || die "building $IMAGE needs BuildKit, and '$DOCKER buildx' doesn't answer here. Build the image \
+where BuildKit works and pass --no-image-build --image NAME, or set DOCKER to a docker command that has buildx."
+  "$DOCKER" buildx build --load -q -f "$ROOT/packaging/Dockerfile" -t "$IMAGE" "$ROOT" >/dev/null \
+    || die "building $IMAGE failed"
 fi
 
 # ---- The server ----------------------------------------------------------------
@@ -165,6 +172,31 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+
+server_running() {
+  if [[ "$MODE" == container ]]; then
+    [[ "$("$DOCKER" inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" == true ]]
+  else
+    [[ -n "$SERVER_PID" ]] && kill -0 "$SERVER_PID" 2>/dev/null
+  fi
+}
+
+# Records in run-info.txt how the server this script started stopped.
+record_server_stop() {
+  local code=""
+  info server_died "$1"
+  if [[ "$MODE" == container ]]; then
+    info oom_killed "$("$DOCKER" inspect -f '{{.State.OOMKilled}}' "$NAME" 2>/dev/null || echo unknown)"
+    code=$("$DOCKER" inspect -f '{{.State.ExitCode}}' "$NAME" 2>/dev/null || true)
+  else
+    wait "$SERVER_PID" 2>/dev/null && code=0 || code=$?
+    SERVER_PID=""
+    # The release binary has no memory limit; the computer may still
+    # have killed it, which shows only as exit code 137 (SIGKILL).
+    info oom_killed unknown
+  fi
+  info server_exit_code "$code"
+}
 
 # Waits for /health and sets READY_MS to how long that took.
 READY_MS=""
@@ -323,10 +355,31 @@ LENGTH=()
 [[ -n "$MINUTES" ]] && LENGTH+=(--minutes "$MINUTES")
 
 say "Run the trace: $PROFILE_NAME ${WARMUP:+warmup $WARMUP min }${MINUTES:+for $MINUTES min}"
+[[ -n "$WARMUP" ]] && info warmup_minutes "$WARMUP"
+[[ -n "$MINUTES" ]] && info minutes "$MINUTES"
 info trace_start_ms "$(now_ms)"
+TRACE_STATUS=0
 "$SIM" trace run --profile "$PROFILE" --out "$RUN_DIR" ${LENGTH[@]+"${LENGTH[@]}"} "${ARGS[@]}" \
-  || die "the trace failed (see above)"
+  || TRACE_STATUS=$?
 info trace_end_ms "$(now_ms)"
+if [[ "$TRACE_STATUS" != 0 ]]; then
+  # A server that stopped under load is a result to report, not a harness
+  # failure: write the summary with what was measured and exit 1.
+  if [[ "$MODE" != target ]] && ! server_running; then
+    kill "$SAMPLER_PID" 2>/dev/null || true
+    wait "$SAMPLER_PID" 2>/dev/null || true
+    SAMPLER_PID=""
+    info swap_used_after "$(swap_used_bytes)"
+    record_server_stop "during the trace"
+    say "The server stopped during the trace; summary of what was measured"
+    "$SIM" trace summary --profile "$PROFILE" --out "$RUN_DIR" || die "writing the summary failed"
+    cat "$RUN_DIR/summary.md"
+    echo
+    echo "Run folder: $RUN_DIR"
+    exit 1
+  fi
+  die "the trace failed (see above)"
+fi
 
 INTEGRITY=0
 verify() {

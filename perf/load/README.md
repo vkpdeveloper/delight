@@ -48,6 +48,17 @@ target as "met in the short check" or "missed in the short check". The
    the files once more.
 7. Writes `summary.md` and `summary.json`.
 
+If the server stops during the trace, for example when the container is
+killed for running out of memory, the run still writes its summary: the
+out-of-memory row is missed with the server's exit code, and `run.sh` exits
+with 1 instead of a harness error.
+
+The container image is built with `docker buildx build`, because
+`packaging/Dockerfile` uses BuildKit cache mounts. Where `docker buildx`
+doesn't answer, build the image where BuildKit works and pass
+`--no-image-build --image NAME`, or point `DOCKER` at a docker command that
+has buildx.
+
 With `--target` the trace runs against a server that is already running:
 there is no restart and no process sampling, and the integrity check reads
 the server through MCP.
