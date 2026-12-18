@@ -19,6 +19,7 @@ import {
   Button,
   Collapsible,
   ErrorNotice,
+  Notice,
   SearchField,
   TextField,
 } from "@/features/library/ui";
@@ -167,7 +168,9 @@ function AssetsPanelInner({
       <output className="block px-1 text-xs text-muted-foreground empty:hidden">
         {uploading.length > 0 ? `Uploading ${uploading.join(", ")}…` : message}
       </output>
-      {uploadError ? <ErrorNotice error={{ message: uploadError }} /> : null}
+      {/* Already readable, so a file named like data.json isn't mistaken
+          for a technical error and replaced. */}
+      {uploadError ? <Notice tone="error" title={uploadError} /> : null}
       <ErrorNotice error={runner.error} />
       <Collapsible
         title={`Images (${images.length})`}

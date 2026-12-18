@@ -139,6 +139,19 @@ describe("AssetsPanel", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("keeps the file name when it looks technical", async () => {
+    const upload = vi.fn(async () => {
+      throw new Error("The file is larger than 20 MB.");
+    });
+    setup(upload);
+    chooseFiles("tokens.json");
+    expect(
+      await screen.findByText(
+        "tokens.json couldn't be uploaded. The file is larger than 20 MB.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("renames an asset from the keyboard", async () => {
     const { write } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Rename Hero photo" }));
