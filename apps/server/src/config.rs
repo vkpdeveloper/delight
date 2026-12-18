@@ -1,5 +1,6 @@
 //! Command line and environment configuration.
 
+use delight_auth::Permissions;
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
     path::PathBuf,
@@ -16,13 +17,17 @@ Usage:
   delight pair --name NAME [options] Pair an agent and print its token once
   delight agents [list]              List paired agents
   delight agents revoke ID           Revoke an agent's token
-  delight signin-link                Print a one-time sign-in link (remote access)
+  delight signin-link [--permissions LIST]
+                                     Print a one-time sign-in link (remote access)
   delight --version | --help
 
 Options:
   --projects DIR          Folder holding .delight files (DELIGHT_PROJECTS, default ~/Delight)
   --addr HOST:PORT        Address to listen on (DELIGHT_ADDR, default 127.0.0.1:7410)
-  --remote                Allow access from other machines (DELIGHT_REMOTE=1). Put it behind HTTPS.
+  --remote                Allow access from other machines (DELIGHT_REMOTE=1). Needs HTTPS in
+                          front and an https:// --public-url, or --insecure-http.
+  --insecure-http         Allow remote access over plain HTTP, on a network you trust
+                          (DELIGHT_INSECURE_HTTP=1)
   --public-url URL        The address people and agents use, such as https://delight.example.com
                           (DELIGHT_PUBLIC_URL)
   --allowed-host HOST     Accept another host name, repeatable (DELIGHT_ALLOWED_HOSTS, comma separated)
@@ -38,6 +43,9 @@ Options:
 Pair options:
   --name NAME             How the agent appears in the editor
   --project FILE          Limit the token to one project file, repeatable
+  --permissions LIST      What the token (or sign-in link) may do: read, subscribe, write,
+                          export, inspect, restore. Comma separated; `all` (the default),
+                          `read-only`, and `-name` to leave one out, as in `all,-restore`
   --json                  Print the result as JSON
 
 Logs: set DELIGHT_LOG, for example DELIGHT_LOG=debug.
@@ -96,6 +104,8 @@ pub struct Config {
     pub allowed_hosts: Vec<String>,
     pub allowed_origins: Vec<String>,
     pub require_signin: bool,
+    /// Remote access over plain HTTP was allowed on purpose.
+    pub insecure_http: bool,
     pub person_name: String,
     pub limits: Limits,
 }
@@ -107,11 +117,12 @@ pub enum Command {
         config: Config,
         name: String,
         projects: Vec<String>,
+        permissions: Permissions,
         json: bool,
     },
     ListAgents(Config),
     RevokeAgent(Config, String),
-    SigninLink(Config),
+    SigninLink(Config, Permissions),
     Help,
     Version,
 }
@@ -128,6 +139,7 @@ impl Config {
             allowed_hosts: Vec::new(),
             allowed_origins: Vec::new(),
             require_signin: false,
+            insecure_http: false,
             person_name: "You".into(),
             limits: Limits::default(),
         }
@@ -163,25 +175,18 @@ impl Config {
     }
 
     pub fn secure_cookies(&self) -> bool {
-        self.public_url
-            .as_deref()
-            .is_some_and(|url| url.starts_with("https://"))
+        delight_auth::remote::secure_cookies(self.public_url.as_deref())
     }
 
+    /// Loopback unless `--remote`, and remote access only behind HTTPS
+    /// unless `--insecure-http`.
     pub fn validate(&self) -> Result<(), String> {
-        if !self.remote && !self.addr.ip().is_loopback() {
-            return Err(format!(
-                "Listening on {} would let other machines reach Delight. Pass --remote to allow \
-                 remote access, and put Delight behind HTTPS.",
-                self.addr.ip()
-            ));
-        }
-        if let Some(url) = &self.public_url
-            && !(url.starts_with("http://") || url.starts_with("https://"))
-        {
-            return Err("--public-url must start with http:// or https://".into());
-        }
-        Ok(())
+        delight_auth::remote::check_listen(delight_auth::remote::Listen {
+            ip: self.addr.ip(),
+            remote: self.remote,
+            public_url: self.public_url.as_deref(),
+            insecure_http: self.insecure_http,
+        })
     }
 }
 
@@ -292,6 +297,7 @@ pub fn parse(
             .map(|v| list(&v))
             .unwrap_or_default(),
         require_signin: env("DELIGHT_REQUIRE_SIGNIN").is_some_and(|v| truthy(&v)),
+        insecure_http: env("DELIGHT_INSECURE_HTTP").is_some_and(|v| truthy(&v)),
         person_name: env("USER")
             .or_else(|| env("USERNAME"))
             .filter(|v| !v.is_empty())
@@ -302,6 +308,7 @@ pub fn parse(
     let mut positional = Vec::new();
     let mut name = None;
     let mut projects = Vec::new();
+    let mut permissions = Permissions::all();
     let mut json = false;
     let mut help = false;
     let mut version = false;
@@ -319,6 +326,7 @@ pub fn parse(
             "-V" | "--version" => version = true,
             "--remote" => config.remote = true,
             "--require-signin" => config.require_signin = true,
+            "--insecure-http" => config.insecure_http = true,
             "--json" => json = true,
             "--dev" => {
                 for origin in ["http://localhost:5173", "http://127.0.0.1:5173"] {
@@ -356,6 +364,9 @@ pub fn parse(
             }
             "--name" => name = Some(take_value(&flag, &mut inline, &mut args)?),
             "--project" => projects.push(take_value(&flag, &mut inline, &mut args)?),
+            "--permissions" => {
+                permissions = Permissions::parse(&take_value(&flag, &mut inline, &mut args)?)?;
+            }
             other if other.starts_with('-') => return Err(format!("Unknown option {other}")),
             _ => positional.push(arg),
         }
@@ -378,11 +389,12 @@ pub fn parse(
             config,
             name: name.ok_or("pair needs --name, for example --name \"Claude Code\"")?,
             projects,
+            permissions,
             json,
         },
         ["agents"] | ["agents", "list"] => Command::ListAgents(config),
         ["agents", "revoke", id] => Command::RevokeAgent(config, (*id).to_string()),
-        ["signin-link"] => Command::SigninLink(config),
+        ["signin-link"] => Command::SigninLink(config, permissions),
         ["help"] => Command::Help,
         other => return Err(format!("Unknown command: {}", other.join(" "))),
     };
@@ -415,13 +427,30 @@ mod tests {
     fn refuses_public_address_without_remote() {
         let err = parse(args(&["--addr", "0.0.0.0:7410"]), &no_env).unwrap_err();
         assert!(err.contains("--remote"), "{err}");
-        let Command::Serve(config) =
-            parse(args(&["--addr=0.0.0.0:7410", "--remote"]), &no_env).unwrap()
-        else {
+        let err = parse(args(&["--addr=0.0.0.0:7410", "--remote"]), &no_env).unwrap_err();
+        assert!(err.contains("HTTPS"), "{err}");
+        let Command::Serve(config) = parse(
+            args(&["--addr=0.0.0.0:7410", "--remote", "--insecure-http"]),
+            &no_env,
+        )
+        .unwrap() else {
             panic!("expected serve");
         };
-        assert!(config.remote);
+        assert!(config.remote && config.insecure_http);
         assert_eq!(config.base_url(), "http://127.0.0.1:7410");
+        let Command::Serve(config) = parse(
+            args(&[
+                "--addr=0.0.0.0:7410",
+                "--remote",
+                "--public-url",
+                "https://delight.example.com",
+            ]),
+            &no_env,
+        )
+        .unwrap() else {
+            panic!("expected serve");
+        };
+        assert!(config.secure_cookies());
     }
 
     #[test]
@@ -470,6 +499,26 @@ mod tests {
             Command::RevokeAgent(_, id) if id == "agt_1"
         ));
         assert!(parse(args(&["pair"]), &no_env).is_err());
+        let Command::Pair { permissions, .. } = parse(
+            args(&["pair", "--name", "Reader", "--permissions", "all,-restore"]),
+            &no_env,
+        )
+        .unwrap() else {
+            panic!("expected pair");
+        };
+        assert!(!permissions.contains(delight_auth::Permission::Restore));
+        assert!(permissions.contains(delight_auth::Permission::Write));
+        assert!(matches!(
+            parse(args(&["signin-link", "--permissions=read-only"]), &no_env).unwrap(),
+            Command::SigninLink(_, p) if p == Permissions::read_only()
+        ));
+        assert!(
+            parse(
+                args(&["pair", "--name", "X", "--permissions", "teleport"]),
+                &no_env
+            )
+            .is_err()
+        );
         assert!(parse(args(&["--bogus"]), &no_env).is_err());
     }
 

@@ -243,6 +243,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-auth"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "delight-protocol",
+ "delight-server",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "delight-engine"
 version = "0.1.0"
 dependencies = [
@@ -323,11 +338,14 @@ name = "delight-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "delight-auth",
  "delight-mcp",
  "delight-protocol",
  "delight-runtime",
+ "delight-store",
  "delight-sync",
  "futures-util",
+ "rusqlite",
  "rust-embed",
  "serde",
  "serde_json",
@@ -335,6 +353,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-tungstenite",
+ "tokio-util",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -1768,6 +1787,19 @@ dependencies = [
  "log",
  "tokio",
  "tungstenite",
+]
+
+[[package]]
+name = "tokio-util"
+version = "0.7.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "futures-sink",
+ "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]

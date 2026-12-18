@@ -15,7 +15,10 @@
 //! - duplicating a project into a new file ([`super::duplicate`]);
 //! - downloading an exported copy.
 //!
-//! Every route needs a signed-in person.
+//! Every route needs a signed-in person, and checks what their sign-in may
+//! do the way the `project` tool checks an agent: creating, renaming and
+//! duplicating need `write`, exporting a copy needs `export`, and the rest
+//! need `read`.
 
 use super::{
     duplicate,
@@ -36,6 +39,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use delight_auth::{Holder, Permission};
 use delight_protocol::{
     AgentSessionId, ClientInfo, ProjectId,
     mcp::{ProjectOutput, ProjectSummary},
@@ -74,6 +78,7 @@ async fn blocking<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -
 
 /// Runs the `project` tool for the person at the start screen.
 async fn project_tool(state: &AppState, arguments: Value) -> Result<ProjectSummary> {
+    delight_auth::input::check_tool_input("project", &arguments).map_err(Error)?;
     let call = ToolCall {
         session_id: AgentSessionId(START_SESSION.into()),
         client: ClientInfo {
@@ -92,6 +97,12 @@ async fn project_tool(state: &AppState, arguments: Value) -> Result<ProjectSumma
         .into_iter()
         .next()
         .ok_or_else(|| Error::internal("The project tool returned no project."))
+}
+
+/// Refuses unless the person's sign-in holds `needed`. A local viewer holds
+/// every permission; a sign-in link may hold fewer.
+fn allow(viewer: &Viewer, needed: Permission, what: &str) -> Result<()> {
+    delight_auth::check(viewer.permissions, needed, what, Holder::Person).map_err(Error)
 }
 
 /// Remembers a project the person opened. A failure here never fails the
@@ -246,6 +257,7 @@ async fn overview(
     State(state): State<Arc<AppState>>,
     Extension(viewer): Extension<Viewer>,
 ) -> Result<Json<Overview>> {
+    allow(&viewer, Permission::Read, "start overview")?;
     let out = blocking(move || overview_for(&state, &viewer.id)).await?;
     Ok(Json(out))
 }
@@ -269,6 +281,7 @@ async fn create(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<CreateBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Write, "project create")?;
     let project = project_tool(
         &state,
         json!({"action": "create", "name": body.name, "starter": body.starter}),
@@ -299,6 +312,7 @@ async fn open(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<OpenBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Read, "project open")?;
     let project = open_file(&state, &body.file_name).await?;
     remember(&state, &viewer, &project).await;
     Ok(Json(json!({ "project": project })))
@@ -335,8 +349,10 @@ async fn on_project(
 
 async fn rename(
     State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
     Json(body): Json<ProjectBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Write, "project rename")?;
     let name = body.name.clone().unwrap_or_default();
     let project = on_project(
         &state,
@@ -365,6 +381,7 @@ async fn duplicate_project(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<DuplicateBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Write, "project duplicate")?;
     let file_name = file_name_arg(&body.file_name)?;
     let dir = state.config.projects_dir.clone();
     let requested = body.name.clone();
@@ -387,8 +404,10 @@ async fn duplicate_project(
 
 async fn export_copy(
     State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
     Json(body): Json<ProjectBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Export, "project exportCopy")?;
     let mut arguments = json!({"action": "exportCopy", "projectId": body.project_id});
     if let Some(name) = body
         .name
@@ -414,8 +433,10 @@ async fn export_copy(
 /// Downloads an exported copy from the `exports` folder.
 async fn download(
     State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
     Path(file): Path<String>,
 ) -> Result<Response> {
+    allow(&viewer, Permission::Export, "export download")?;
     let file = file_name_arg(&file)?;
     let path = state.config.projects_dir.join("exports").join(&file);
     let handle = tokio::fs::File::open(&path)
@@ -443,8 +464,10 @@ async fn download(
 
 async fn close(
     State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
     Json(body): Json<ProjectBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Read, "project close")?;
     let project = project_tool(
         &state,
         json!({"action": "close", "projectId": body.project_id}),
@@ -503,6 +526,7 @@ async fn locate(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<LocateBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Read, "recent locate")?;
     let recent =
         blocking(move || locate_for(&state, &viewer.id, &body.file_name, &body.to)).await??;
     Ok(Json(json!({ "recent": recent })))
@@ -519,9 +543,39 @@ async fn forget(
     Extension(viewer): Extension<Viewer>,
     Json(body): Json<ForgetBody>,
 ) -> Result<Json<Value>> {
+    allow(&viewer, Permission::Read, "recent forget")?;
     let recents = recents(&state);
     let removed = blocking(move || recents.forget(&viewer.id, &body.file_name))
         .await?
         .map_err(|err| Error::io(err, "the recent files list"))?;
     Ok(Json(json!({ "removed": removed })))
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::*;
+    use delight_auth::Permissions;
+
+    fn viewer(permissions: Permissions) -> Viewer {
+        Viewer {
+            id: "usr_test".into(),
+            name: "Test".into(),
+            color: "#000000".into(),
+            signed_in: true,
+            permissions,
+            session: None,
+        }
+    }
+
+    #[test]
+    fn read_only_sign_in_can_look_but_not_change() {
+        let reader = viewer(Permissions::read_only());
+        assert!(allow(&reader, Permission::Read, "project open").is_ok());
+        let denied = allow(&reader, Permission::Write, "project rename").unwrap_err();
+        assert_eq!(denied.code(), ErrorCode::PermissionDenied);
+        assert!(allow(&reader, Permission::Export, "project exportCopy").is_err());
+        let everyone = viewer(Permissions::all());
+        assert!(allow(&everyone, Permission::Write, "project rename").is_ok());
+        assert!(allow(&everyone, Permission::Export, "project exportCopy").is_ok());
+    }
 }
