@@ -78,15 +78,36 @@ export function activityWord(activity: Activity): string {
   return ACTIVITY_WORDS[activity];
 }
 
-/** `Amber Falcon · Codex · writing`, or `Maya Chen · writing` for a person. */
-export function formatActivityLine(actor: Actor, activity: Activity): string {
+/**
+ * The name and client as a label for a control that also shows the name on
+ * screen: `Amber Falcon (Codex)`. The client goes in parentheses so the
+ * words a person sees, "Amber Falcon", stay together at the start, which is
+ * what voice control users say to press it (WCAG 2.5.3).
+ */
+function nameWithClient(actor: Actor): string {
   const kind = actorClientKind(actor);
-  const parts = [actor.displayName];
-  if (kind !== undefined) {
-    parts.push(clientKindLabel(kind));
-  }
-  parts.push(activityWord(activity));
-  return parts.join(" · ");
+  return kind === undefined
+    ? actor.displayName
+    : `${actor.displayName} (${clientKindLabel(kind)})`;
+}
+
+/** `Amber Falcon (Codex) · writing`, or `Maya Chen · writing` for a person. */
+export function formatActivityLine(actor: Actor, activity: Activity): string {
+  return `${nameWithClient(actor)} · ${activityWord(activity)}`;
+}
+
+/**
+ * A cursor's label while it shows what it is writing:
+ * `Amber Falcon (Codex): Setting the title (writing)`. The visible name and
+ * write label come first and in order; client and activity are in
+ * parentheses.
+ */
+export function formatWriteLine(
+  actor: Actor,
+  activity: Activity,
+  label: string,
+): string {
+  return `${nameWithClient(actor)}: ${label} (${activityWord(activity)})`;
 }
 
 const DARK_TEXT = "#161615";
