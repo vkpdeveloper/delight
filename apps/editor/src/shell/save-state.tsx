@@ -1,4 +1,6 @@
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { useEditor, useEditorState } from "@/shell/context";
 
@@ -15,15 +17,28 @@ export function SaveState({ className }: { className?: string }) {
       aria-live="polite"
       className={cn("flex shrink-0 items-center gap-1 text-xs", className)}
     >
+      {/* Each state fades in as it replaces the last, so the word never
+          just blinks. */}
       {save.status === "saved" ? (
-        <span className="text-muted-foreground">Saved</span>
+        <span
+          key="saved"
+          className="flex animate-fade-in items-center gap-1 text-muted-foreground"
+        >
+          <Icon icon={Check} className="size-3.5" />
+          Saved
+        </span>
       ) : null}
       {save.status === "saving" ? (
-        <span className="text-muted-foreground">Saving…</span>
+        <span key="saving" className="animate-fade-in text-muted-foreground">
+          Saving…
+        </span>
       ) : null}
       {save.status === "failed" ? (
         <>
-          <span className="text-destructive" title={save.message}>
+          <span
+            className="animate-fade-in text-destructive"
+            title={save.message}
+          >
             Not saved
           </span>
           <Button

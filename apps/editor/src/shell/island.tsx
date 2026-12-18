@@ -113,13 +113,15 @@ export function Island({
           layout === "pane" ? `min(${width}px, calc(100vw - 48px))` : width,
       }}
       className={cn(
-        "absolute top-2 bottom-2 flex flex-col overflow-hidden rounded-xl bg-island text-card-foreground ring-1 ring-border will-change-transform transition-[translate,opacity,box-shadow] duration-220 ease-delight",
+        // Coming back, an island glides in on the emphasized curve; going,
+        // it leaves quicker on the exit curve so the canvas clears at once.
+        "absolute top-2 bottom-2 flex flex-col overflow-hidden rounded-xl bg-island text-card-foreground ring-1 ring-border will-change-transform transition-[translate,opacity,box-shadow] duration-280 ease-emphasized",
         side === "left" ? "left-2" : "right-2",
         layout === "pane" ? "z-30 shadow-popover" : "z-20 shadow-island",
         !open &&
           (side === "left"
-            ? "pointer-events-none -translate-x-full opacity-0"
-            : "pointer-events-none translate-x-full opacity-0"),
+            ? "pointer-events-none -translate-x-[calc(100%+8px)] opacity-0 duration-200 ease-exit"
+            : "pointer-events-none translate-x-[calc(100%+8px)] opacity-0 duration-200 ease-exit"),
       )}
     >
       {/* Menus and cards from this island render into <body>, outside its

@@ -1,6 +1,6 @@
 # Delight design system
 
-Last updated 17 December 2026.
+Last updated 18 December 2026.
 
 ## Overview
 
@@ -15,7 +15,9 @@ This is the design system for **Delight**: its look, tokens, type, spacing, comp
 
 ### Delight’s character
 
-Delight should feel calm, clear and quick: a tool that gets out of the way so the work is the only thing that stands out. It is simple to pick up, pleasant to look at for hours, and never flashy. Reserve gradients for the Delight mark and primary actions. Avoid glows, glassy blur and purely decorative animation.
+Delight should feel calm, clear and quick: a tool that gets out of the way so the work is the only thing that stands out. It is simple to pick up, pleasant to look at for hours, and never flashy. Reserve gradients for the Delight mark and primary actions. Avoid glows, glassy panels and purely decorative animation. The one blur is a dialog’s backdrop, a light 2px softening of the editor behind it so the dialog is plainly the thing to answer.
+
+Motion is part of the feel, not decoration: every surface arrives from where it belongs (a menu grows out of its button, a dialog scales up into place, an island glides in from its edge), every press is felt (buttons and tools press in slightly), and things leave faster than they arrive. Motion explains a change and then gets out of the way; when nothing is changing, nothing moves.
 
 **The five things that define Delight’s look and feel (proposed)**
 
@@ -47,8 +49,9 @@ There is no full-width top bar. The canvas fills the window, and three islands f
 - **Left island (layers)**: its header holds the Delight mark and the project name, with the save state beside it as a quiet word (“Saved”, “Saving…”, or a red “Not saved, retry”). Under it, a segmented control switches Layers, Library and Assets. Then the Pages section and the Layers section, split by a hairline. Pages is collapsible, marks the open page with a check in the gutter and medium weight (never a fill, so it can't be mistaken for a selected layer), and names the open page beside its title while folded. Layers has a Find button in its header that opens the search field in place (⌘F does the same). There is no footer. (Changed in the sidebar redesign: the header's page dropdown repeated the page list, and the component and token counts were developer detail, so both went. The page dropdown stays in the narrow pane layout, which has no page list.)
 - **Left island grid**: everything lines up on three edges. Boxes (row highlights, fields, buttons) sit 8px in from the island edge. A 16px gutter from 12 to 28px holds chevrons, the current page's check and the search glass. Section titles, page names, typed search text and layer icons start at 28px, and layer names start 6px after their 16px icon. The layer tree indents 16px per level, so a child's chevron sits under its parent's icon. Row controls on the right are 24px boxes that end 8px from the edge. Section headers are 32px; page and layer rows are 30px.
 - **Right island (inspector)**: its header holds presence (people as circles, agents as rounded squares), version history, Preview and Share. Then the tabs Design, Activity and Issues. Design holds collapsible sections that follow the selection: Layout, Auto layout, Appearance, Fill, Stroke, Text, Effects, Export. Activity lists what each agent is doing. Issues lists findings.
-- **Tool dock**: a pill centered at the bottom of the canvas with the tools (select, pan, then a divider, artboard, frame, text, rectangle, ellipse, line), and the zoom percentage at its right end. The active tool sits on an iris-tinted rounded square.
-- **Canvas**: warm light stone. Artboards are white with a hairline ring, never a shadow. Artboard names sit just above the top-left corner in 12px muted text, and turn iris when the artboard is selected.
+- **Tool dock**: a pill centered at the bottom of the canvas with the tools (select, pan, then a divider, artboard, frame, text, rectangle, ellipse, line), and the zoom percentage at its right end. Tools are 36px circles. The active tool sits on a solid iris disc with its icon in white, and the disc glides from the old tool to the new one on the layout spring. Tools press in slightly while held.
+- **Canvas**: warm light stone. Artboards are white with a hairline ring, never a shadow. Artboard names sit just above the top-left corner in 12px muted text, and turn iris when the artboard is selected. Selection handles are 8px white squares with a 2px corner and an iris edge; the selection’s size (W × H) sits under it in a small iris pill.
+- **Empty page**: a page with no artboards shows one card in the middle of the visible canvas: “This page is empty”, one line on what to do, an Add an artboard button and its A shortcut. Picking the artboard tool turns the card into “Click to place an artboard”. Only the card takes the pointer, and it goes with the first artboard.
 - **Focus mode**: ⌘\\ hides both islands and leaves the dock, so the whole window is canvas. Presentation hides everything.
 
 This covers every top bar item the spec asks for: project, page and save state in the left island header; version history and preview in the right island header; zoom in the dock.
@@ -61,14 +64,14 @@ This covers every top bar item the spec asks for: project, page and save state i
 | Left island   | 248px, resizable 220 to 360                  | Collapses to a drawer under 1024px                                                          |
 | Right island  | 264px, resizable 240 to 340                  | Collapses to a drawer under 1024px                                                          |
 | Island header | 44px                                         | Project, page and save state on the left; presence, history, preview and share on the right |
-| Tool dock     | 40px tall pill, 32px buttons                 | Bottom center, 12px above the window edge                                                   |
+| Tool dock     | 44px tall pill, 36px round buttons           | Bottom center, 12px above the window edge                                                   |
 | Canvas        | the whole window                             | Never covered by more than one drawer at a time                                             |
 
 Breakpoints for the editor chrome (not for artboards): drawers below 1024px; below 640px the islands become one bottom sheet and the dock stays.
 
 ### Projects home (proposed)
 
-A left sidebar (account, search with ⌘K, Recent, Projects, Archive, Settings) and a grid of project cards on the warm canvas color. Each card is white with a hairline ring, a thumbnail that fills most of it and the name and edit time under it. “New project” is the one iris button at the top right.
+A left sidebar (account, search with ⌘K, Recent, Projects, Archive, Settings) and a grid of project cards on the warm canvas color. Each card is a white 16px-cornered tile with a hairline ring and 6px of padding, so its cover sits in a tinted 10px-cornered well, with the name and edit time under it. On hover a card lifts 2px, takes the island shadow and a slightly darker ring, and its cover leans in to 103%. On the first load the cards rise in one after another, 30ms apart; loading placeholders shimmer. “New project” is the one iris button at the top right, and N starts one from anywhere on the page.
 
 ## Color
 
@@ -172,7 +175,7 @@ A 4px base grid (1 = 4, 2 = 8, 3 = 12, 4 = 16, 5 = 20, 6 = 24, 8 = 32). Inside i
 | Layer row, page row, menu item             | 30px   |
 | Panel section header (Pages, Layers)       | 32px   |
 | Button (editor default)                    | 28px   |
-| Dock button                                | 32px   |
+| Dock button                                | 36px   |
 | Island header                              | 44px   |
 
 ### Radii (proposed)
@@ -180,10 +183,10 @@ A 4px base grid (1 = 4, 2 = 8, 3 = 12, 4 = 16, 5 = 20, 6 = 24, 8 = 32). Inside i
 | Token       | Value  | Use                                                      |
 | ----------- | ------ | -------------------------------------------------------- |
 | radius-sm   | 4px    | Checkboxes, swatches, small badges                       |
-| radius-md   | 6px    | Fields, buttons, menu items, layer rows                  |
-| radius-lg   | 10px   | Popovers, menus, tooltips, cards                         |
-| radius-xl   | 12px   | Islands                                                  |
-| radius-2xl  | 16px   | Dialogs and sheets                                       |
+| radius-md   | 6px    | Fields, buttons, menu items, layer rows, tooltips        |
+| radius-lg   | 10px   | Project card covers, the action card on the home sidebar |
+| radius-xl   | 12px   | Islands, popovers and menus                              |
+| radius-2xl  | 16px   | Dialogs, sheets, project cards, the empty page card      |
 | radius-full | 9999px | Tool dock, people avatars, cursor name pills, agent tags |
 
 Agent avatars use radius-md on a square, so agents and people never look alike.
@@ -194,12 +197,13 @@ One hairline color for everything (#E6E4DF light, #34332F dark). Islands, popove
 
 ### Shadows (proposed)
 
-Shadows are soft and few. Artboards never get one.
+Shadows are soft and few. Artboards never get one. Each is a tight contact shadow under a soft ambient one, so a surface reads as resting on the canvas rather than glued to it.
 
-- shadow-island: 0 1px 2px rgb(28 27 25 / 0.04), 0 4px 16px rgb(28 27 25 / 0.06)
-- shadow-popover: 0 2px 4px rgb(28 27 25 / 0.06), 0 12px 32px rgb(28 27 25 / 0.12)
-- shadow-raised (active segment): 0 1px 2px rgb(28 27 25 / 0.08)
-- In dark, shadows use black at about twice the opacity, and the hairline ring does most of the work.
+- shadow-island: 0 1px 1px rgb(28 27 25 / 0.03), 0 2px 6px rgb(28 27 25 / 0.04), 0 10px 28px rgb(28 27 25 / 0.06)
+- shadow-popover: 0 1px 2px rgb(28 27 25 / 0.05), 0 4px 12px rgb(28 27 25 / 0.07), 0 18px 44px rgb(28 27 25 / 0.12)
+- shadow-dialog: 0 2px 4px rgb(28 27 25 / 0.04), 0 12px 24px rgb(28 27 25 / 0.08), 0 32px 72px rgb(28 27 25 / 0.16)
+- shadow-raised (active segment, buttons): 0 1px 2px rgb(28 27 25 / 0.08)
+- In dark, shadows use black at about twice the opacity, every raised surface adds a faint 1px top highlight (white at 4 to 6%), and the hairline ring does most of the work.
 
 ## Iconography (proposed)
 
@@ -218,11 +222,13 @@ The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui 
 | X, Y, W, H, gap and padding fields                | `Input` with a prefix slot (`InputGroup`)                                 | Prefix letter in muted text; drag the prefix to scrub (Shift ×10, Alt ÷10); tabular numbers; sums like `12*2`; arrows apply at once; focus selects all; Escape leaves the field |
 | Fit or Fixed, blend mode                          | `Select`                                                                  | 28px                                                                        |
 | Layer tree                                        | `Collapsible` rows in a virtualized list                                  | 30px rows; selected row in iris soft; search expands only matching branches |
-| Tool dock                                         | `ToggleGroup` in a pill, `Tooltip` with the shortcut                      | Single select, 32px items, active item iris soft with iris icon             |
+| Tool dock                                         | `ToggleGroup` in a pill, `Tooltip` with the shortcut                      | Single select, 36px round items, active item on a solid iris disc that glides |
 | Alignment grid, direction                         | `ToggleGroup`                                                             |                                                                             |
 | Radius, opacity                                   | `Slider` beside an `Input`                                                |                                                                             |
 | Checkboxes such as Clip content                   | `Checkbox` with a `Kbd` hint                                              |                                                                             |
-| Right-click and layer menus                       | `ContextMenu`, `DropdownMenu` with `Kbd` on the right                     | Highlighted item in hover color, never a solid fill                         |
+| Right-click and layer menus                       | `ContextMenu`, `DropdownMenu` with `Kbd` on the right                     | 12px corner, 6px padding, 30px rows; highlighted item in hover color, never a solid fill; delete and remove rows read red; separators run edge to edge |
+| Tooltips                                          | `Tooltip`                                                                 | The one inverted surface: a near-black chip on light, a lifted grey chip on dark, 26px tall, label and shortcut keycap |
+| Shortcut hints                                    | `Kbd`                                                                     | A small keycap: hairline ring and a heavier bottom edge                     |
 | Color and token picker                            | `Popover` from the swatch, on Base UI `Slider` and `Tabs`                 | Custom tab: color area, hue and opacity sliders, eyedropper, hex and %. Tokens tab. Fields read pasted codes in any form (`ffda61`, `##ffda61`, `rgb()`, CSS names). Token names shown, never raw hex, in Guided and Strict modes |
 | Share, New project                                | `Button` (default = iris)                                                 | One primary button per view                                                 |
 | Secondary actions                                 | `Button variant="secondary"` and `variant="ghost"`                        |                                                                             |
@@ -242,12 +248,13 @@ The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui 
 
 ### Button variants (CVA, proposed)
 
-- `default` uses the blue gradient and white text. One per view.
+- `default` uses the blue gradient and white text, with a faint top highlight and a darker bottom edge so it reads as a raised key. One per view.
 - `secondary`: white with a hairline ring.
 - `ghost`: no fill until hover.
 - `destructive`: red text on ghost; filled red only inside confirm dialogs.
 - `link`: iris text, underline on hover.
 - Sizes: `xs` 24px, `sm` 28px (editor default), `md` 32px, `lg` 36px for the projects home, `icon` 28px square.
+- Every button presses in to 97% while held and springs back on release.
 
 **Accessibility (confirmed).** WCAG 2.2 AA for the editor, axe-core in CI, every action reachable by keyboard, visible focus rings (2px iris with a 2px offset), and reduced motion honored.
 
@@ -290,16 +297,29 @@ Throughout, the person’s own viewport never moves unless they choose Follow.
 
 | Motion                        | Duration                                 | Easing                                       |
 | ----------------------------- | ---------------------------------------- | -------------------------------------------- |
-| Hover and press color changes | 120ms                                    | ease-out                                     |
-| Popover, menu, tooltip open   | 150ms, fade and 4px rise                 | Delight ease; close at 100ms                 |
-| Island or drawer slide        | 220ms                                    | Delight ease, cubic-bezier(0.2, 0.8, 0.2, 1) |
+| Hover and press color changes | 120ms                                    | Delight ease                                 |
+| Button and tool press         | 75ms in to 97% (tools 92%), 120ms back   | Delight ease                                 |
+| Popover and menu open         | 150ms: fade, 4px rise, scale from 96% at the anchor | Delight ease; close at 100ms on the exit curve |
+| Tooltip open                  | 120ms: fade and scale from 95%; instant along a row once one shows | Delight ease; close at 75ms |
+| Dialog open                   | 260ms: fade, 8px rise, scale from 96%; backdrop fades over 200ms | Emphasized, cubic-bezier(0.05, 0.7, 0.1, 1); close at 150ms on the exit curve |
+| Sheet open                    | 280ms slide and fade from the right edge | Emphasized; close at 180ms on the exit curve |
+| Island or drawer slide        | 280ms in, 200ms out                      | Emphasized in, exit curve out, cubic-bezier(0.4, 0, 1, 1) |
+| Active tool disc              | glides between tools                     | Layout spring                                |
+| Toasts                        | rise 12px and scale from 96% in, fade out in 120ms; the rest glide into the gap | Panel spring in, exit curve out |
+| Project cards, first load     | rise 8px and fade, 320ms, 30ms apart (up to 12) | Emphasized                            |
+| Project card hover            | lift 2px; cover leans in to 103% over 400ms | Delight ease                              |
+| Loading placeholders          | a soft band of light sweeps across, 1.6s | ease-in-out                                  |
+| Save state                    | each word fades in over 160ms as it replaces the last | ease-out                         |
+| Home to project and back      | the pages cross-fade (cross-document view transition), 200ms | ease-out                  |
 | Agent outline appears         | immediate                                | none                                         |
 | Agent content fade-in         | 200ms                                    | ease-out                                     |
 | Agent outline fade-out        | 200ms, after about 600ms idle            | ease-in                                      |
 | Agent working dots            | a soft three-dot breathe, 1.4s per cycle | ease-in-out                                  |
 | Selection, handles, guides    | no animation                             | none                                         |
 
-Direct manipulation (drag, resize, pan, zoom) is never animated: it follows the pointer on the next frame. With `prefers-reduced-motion`, fades become instant and the working dots hold still. A preference in the editor also turns agent animation off.
+Direct manipulation (drag, resize, pan, zoom) is never animated: it follows the pointer on the next frame. With `prefers-reduced-motion`, or the editor’s own reduced motion setting, fades become instant, nothing rises, scales or glides, the shimmer and the working dots hold still, and pages swap without a cross-fade. A preference in the editor also turns agent animation off.
+
+Every feature takes its timings, curves and springs from `apps/editor/src/motion` (the motion foundation), so the whole editor moves with one feel. The layers, pages, search, library, presence and preview features re-export those tokens rather than keeping copies of their own.
 
 ## Tailwind v4 tokens
 

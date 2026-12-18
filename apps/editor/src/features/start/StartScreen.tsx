@@ -40,7 +40,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tip, TooltipProvider } from "@/components/ui/tooltip";
 import { createDrawQueue } from "@/features/preview";
 import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
@@ -190,6 +190,13 @@ export function StartScreen({
     };
   }, [refresh]);
 
+  // N starts a new project, as the button's hint says, whenever the list
+  // has loaded, nothing is running and no dialog or menu is open.
+  const canStartNew =
+    overview !== null && busy === null && dialog === null && !agentOpen;
+  const canStartNewRef = useRef(canStartNew);
+  canStartNewRef.current = canStartNew;
+
   // ⌘K or Ctrl+K, and / outside a field, go to search.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -208,6 +215,24 @@ export function StartScreen({
         event.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();
+        return;
+      }
+      const plain =
+        !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+      const inPopup =
+        target instanceof Element &&
+        target.closest('[role="menu"],[role="dialog"],[role="alertdialog"]') !==
+          null;
+      if (
+        plain &&
+        !typing &&
+        !inPopup &&
+        !event.repeat &&
+        event.key.toLowerCase() === "n" &&
+        canStartNewRef.current
+      ) {
+        event.preventDefault();
+        setDialog({ kind: "new" });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -413,7 +438,9 @@ export function StartScreen({
           >
             <header className="flex flex-wrap items-center gap-3">
               <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                <h1 className="truncate font-semibold text-xl">{title}</h1>
+                <h1 className="truncate font-semibold text-xl tracking-tight">
+                  {title}
+                </h1>
                 {lists ? (
                   <span className="text-muted-foreground text-sm tabular-nums">
                     {shown.length === 1
@@ -470,15 +497,18 @@ export function StartScreen({
                   />
                 </fieldset>
               </div>
-              <Button
-                variant="default"
-                size="lg"
-                onClick={() => setDialog({ kind: "new" })}
-                disabled={overview === null || busy !== null}
-              >
-                <Icon icon={Plus} />
-                New project
-              </Button>
+              <Tip label="New project" shortcut="N">
+                <Button
+                  variant="default"
+                  size="lg"
+                  aria-keyshortcuts="N"
+                  onClick={() => setDialog({ kind: "new" })}
+                  disabled={overview === null || busy !== null}
+                >
+                  <Icon icon={Plus} />
+                  New project
+                </Button>
+              </Tip>
             </header>
 
             {loadError !== null ? (
@@ -706,12 +736,12 @@ function Loading() {
         {[0, 1, 2, 3].map((each) => (
           <div
             key={each}
-            className="flex flex-col overflow-hidden rounded-xl bg-island ring-1 ring-border"
+            className="flex flex-col rounded-2xl bg-island p-1.5 ring-1 ring-border"
           >
-            <div className="aspect-[16/10] bg-canvas motion-safe:animate-pulse" />
-            <div className="flex flex-col gap-2 p-3">
-              <div className="h-3 w-2/3 rounded-sm bg-muted" />
-              <div className="h-2.5 w-1/3 rounded-sm bg-muted" />
+            <div className="aspect-[16/10] animate-shimmer rounded-lg bg-skeleton" />
+            <div className="flex flex-col gap-2 px-1.5 pt-3 pb-2">
+              <div className="h-3 w-2/3 animate-shimmer rounded-sm bg-skeleton" />
+              <div className="h-2.5 w-1/3 animate-shimmer rounded-sm bg-skeleton" />
             </div>
           </div>
         ))}
@@ -734,12 +764,14 @@ function Empty({
   return (
     <section
       aria-label={title}
-      className="flex flex-col items-center gap-3 rounded-xl px-6 py-16 text-center"
+      className="flex animate-rise-in flex-col items-center gap-3 rounded-xl px-6 py-16 text-center"
     >
-      <div className="flex size-14 items-center justify-center rounded-2xl bg-island text-muted-foreground ring-1 ring-border">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-island text-muted-foreground shadow-island ring-1 ring-border">
         {icon}
       </div>
-      <h2 className="max-w-md font-semibold text-2xl text-balance">{title}</h2>
+      <h2 className="max-w-md font-semibold text-2xl tracking-tight text-balance">
+        {title}
+      </h2>
       <p className="max-w-md text-muted-foreground text-sm text-balance">
         {body}
       </p>

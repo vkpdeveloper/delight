@@ -49,6 +49,10 @@ import {
 } from "./model";
 import { ProjectCover } from "./project-cover";
 
+/** The first cards rise in this far apart, up to the twelfth. */
+const STAGGER_MS = 30;
+const STAGGER_MAX = 12;
+
 export interface CardActions {
   open(row: StartRow): void;
   rename(row: StartRow): void;
@@ -82,9 +86,13 @@ export function ProjectCollection({
   const preset = arrive({ reduced });
   const listRef = useRef<HTMLUListElement>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
-  // Cards on the first drawing are simply there; only later ones fade in.
+  // Cards on the first drawing rise in one after another, quickly, from
+  // the CSS rise-in animation (none with reduced motion); cards that come
+  // later fade in with the arrive preset. The first set is remembered so a
+  // re-render never restarts their animation.
   const [settled, setSettled] = useState(false);
   useEffect(() => setSettled(true), []);
+  const [firstKeys] = useState(() => new Set(rows.map((row) => row.key)));
   const [active, setActive] = useState<string | null>(null);
   const activeKey = rows.some((row) => row.key === active)
     ? active
@@ -131,7 +139,7 @@ export function ProjectCollection({
     >
       {/* A card that leaves goes at once, so a list never holds a card that
           is on its way out: it would still take focus and be read out. */}
-      {rows.map((row) => (
+      {rows.map((row, index) => (
         <motion.li
           key={row.key}
           layout={reduced ? false : "position"}
@@ -141,10 +149,18 @@ export function ProjectCollection({
           data-row-key={row.key}
           data-file={row.fileName}
           data-status={row.status}
+          style={
+            firstKeys.has(row.key)
+              ? {
+                  animationDelay: `${Math.min(index, STAGGER_MAX) * STAGGER_MS}ms`,
+                }
+              : undefined
+          }
           className={cn(
             "group relative",
+            firstKeys.has(row.key) && "animate-rise-in",
             layout === "grid"
-              ? "flex flex-col rounded-xl bg-island ring-1 ring-border transition-[box-shadow,translate] duration-150 ease-delight hover:-translate-y-0.5 hover:shadow-island motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              ? "flex flex-col rounded-2xl bg-island p-1.5 ring-1 ring-border transition-[box-shadow,translate] duration-200 ease-delight hover:-translate-y-0.5 hover:shadow-island hover:ring-foreground/12 has-data-popup-open:shadow-island motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               : "flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-100 hover:bg-accent",
           )}
         >
@@ -248,7 +264,7 @@ function ProjectItem({
         "block max-w-full truncate rounded-sm text-left outline-none",
         // The button's hit area and focus ring cover the whole card.
         "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-iris focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-canvas",
-        layout === "grid" ? "after:rounded-xl" : "after:rounded-lg",
+        layout === "grid" ? "after:rounded-2xl" : "after:rounded-lg",
       )}
     >
       {row.name}
@@ -300,15 +316,19 @@ function ProjectItem({
 
   return (
     <>
-      <div className="relative aspect-[16/10] overflow-hidden rounded-t-xl border-border border-b bg-canvas">
-        <ProjectCover row={row} />
+      {/* The cover sits in a tinted well inside the card, and leans in a
+          little when the card is hovered. */}
+      <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-canvas ring-1 ring-border/60 ring-inset">
+        <div className="absolute inset-0 transition-[scale] duration-400 ease-delight group-hover:scale-103 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+          <ProjectCover row={row} />
+        </div>
         {row.open ? (
           <span className="absolute top-2 left-2">
             <OpenBadge />
           </span>
         ) : null}
       </div>
-      <div className="flex items-start gap-1 py-2.5 pr-2 pl-3">
+      <div className="flex items-start gap-1 pt-2.5 pr-0.5 pb-1 pl-1.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="min-w-0 font-medium text-sm">{openButton}</h2>
           {meta}
@@ -329,7 +349,7 @@ function OpenBadge() {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-island px-2 font-medium text-2xs text-foreground ring-1 ring-border"
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-island px-2 font-medium text-2xs text-foreground shadow-raised ring-1 ring-border"
     >
       <span className="size-1.5 rounded-full bg-iris" />
       Open
@@ -410,7 +430,11 @@ function ProjectMenu({
         {row.recent ? (
           <>
             <MenuSeparator />
-            <MenuItem disabled={busy} onClick={() => actions.forget(row)}>
+            <MenuItem
+              destructive
+              disabled={busy}
+              onClick={() => actions.forget(row)}
+            >
               <Icon icon={ClockFading} />
               Remove from recent
             </MenuItem>

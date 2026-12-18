@@ -192,6 +192,41 @@ describe("projects home", () => {
     ]);
   });
 
+  it("starts a new project with N, but not while typing a search", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    expect(screen.getByRole("button", { name: "New project" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "N",
+    );
+    const search = screen.getByRole("searchbox", { name: "Search projects" });
+    search.focus();
+    fireEvent.keyDown(search, { key: "n" });
+    expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+    search.blur();
+    fireEvent.keyDown(document.body, { key: "n", metaKey: true });
+    expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(await screen.findByLabelText("Project name")).toHaveValue(
+      "Untitled",
+    );
+  });
+
+  it("marks Remove from recent as a destructive action", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    await userEvent.click(
+      within(card("atom.delight")).getByRole("button", {
+        name: /^More actions for /,
+      }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Remove from recent" }),
+    ).toHaveClass("text-destructive");
+  });
+
   it("renames, duplicates, exports, closes and forgets from the card menu", async () => {
     const { api, calls } = fakeApi();
     const download = vi.fn();

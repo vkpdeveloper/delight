@@ -9,7 +9,13 @@ import {
   useCloseWithHost,
   useFloatingPosition,
 } from "@/components/ui/floating";
-import { popupSurface } from "@/components/ui/motion";
+import { Kbd } from "@/components/ui/kbd";
+import {
+  floatingMenuItemClass,
+  floatingMenuItemDestructiveClass,
+  menuPadding,
+  popupSurface,
+} from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 import { durations, easings, seconds } from "./motion";
 
@@ -94,11 +100,12 @@ export function LayerMenu({ items, x, y, onClose }: LayerMenuProps) {
         aria-label="Layer actions"
         className={cn(
           popupSurface,
-          "z-50 max-h-[calc(100dvh-16px)] min-w-48 overflow-y-auto p-1 text-sm",
+          menuPadding,
+          "z-50 max-h-[calc(100dvh-16px)] min-w-48 origin-top-left overflow-y-auto text-sm",
         )}
         style={position.style}
-        initial={reduced ? false : { opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={reduced ? false : { opacity: 0, y: -4, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{
           duration: seconds(durations.fast),
           ease: easings.standard,
@@ -114,16 +121,13 @@ export function LayerMenu({ items, x, y, onClose }: LayerMenuProps) {
               item.run();
               onClose();
             }}
-            className={`flex h-[30px] w-full items-center gap-6 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
-              item.destructive ? "text-destructive" : ""
-            }`}
+            className={cn(
+              floatingMenuItemClass,
+              item.destructive && floatingMenuItemDestructiveClass,
+            )}
           >
             <span className="flex-1">{item.label}</span>
-            {item.shortcut ? (
-              <kbd className="font-sans text-xs text-muted-foreground">
-                {item.shortcut}
-              </kbd>
-            ) : null}
+            {item.shortcut ? <Kbd>{item.shortcut}</Kbd> : null}
           </button>
         ))}
       </motion.div>

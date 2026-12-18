@@ -306,7 +306,7 @@ function VersionRow({
               <MenuItem onClick={() => controller.startRecover(checkpoint.id)}>
                 Bring back one artboard…
               </MenuItem>
-              <MenuItem onClick={() => setConfirmDelete(true)}>
+              <MenuItem destructive onClick={() => setConfirmDelete(true)}>
                 Delete version…
               </MenuItem>
             </MenuContent>

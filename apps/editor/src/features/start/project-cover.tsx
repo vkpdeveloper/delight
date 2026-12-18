@@ -230,7 +230,7 @@ export function ProjectCover({ row }: { row: StartRow }) {
       {state === "loading" ? (
         <div
           aria-hidden="true"
-          className="absolute inset-3 rounded-md bg-foreground/[0.04] motion-safe:animate-pulse"
+          className="absolute inset-3 animate-shimmer rounded-md bg-skeleton"
         />
       ) : null}
       {still === null

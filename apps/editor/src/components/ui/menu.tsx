@@ -3,7 +3,13 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import { Kbd } from "@/components/ui/kbd";
-import { popupMotion, popupSurface } from "@/components/ui/motion";
+import {
+  menuItemClass,
+  menuItemDestructiveClass,
+  menuPadding,
+  popupMotion,
+  popupSurface,
+} from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
 type WithClassName<P> = Omit<P, "className"> & { className?: string };
@@ -40,7 +46,8 @@ export function MenuContent({
           className={cn(
             popupSurface,
             popupMotion,
-            "max-h-(--available-height) min-w-48 overflow-y-auto p-1",
+            menuPadding,
+            "max-h-(--available-height) min-w-48 overflow-y-auto",
             className,
           )}
         >
@@ -51,19 +58,30 @@ export function MenuContent({
   );
 }
 
-const itemClass =
-  "flex h-7.5 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent [&_svg]:text-muted-foreground";
+const itemClass = menuItemClass;
 
 export function MenuItem({
   className,
   children,
   shortcut,
+  destructive = false,
   ...props
-}: WithClassName<BaseMenu.Item.Props> & { shortcut?: string }) {
+}: WithClassName<BaseMenu.Item.Props> & {
+  shortcut?: string;
+  /** Deletes or removes something: the row reads red. */
+  destructive?: boolean;
+}) {
   return (
-    <BaseMenu.Item className={cn(itemClass, className)} {...props}>
+    <BaseMenu.Item
+      className={cn(
+        itemClass,
+        destructive && menuItemDestructiveClass,
+        className,
+      )}
+      {...props}
+    >
       {children}
-      {shortcut ? <Kbd className="ml-auto pl-1">{shortcut}</Kbd> : null}
+      {shortcut ? <Kbd className="ml-auto">{shortcut}</Kbd> : null}
     </BaseMenu.Item>
   );
 }
@@ -112,12 +130,12 @@ export function MenuCheckboxItem({
 }
 
 export function MenuSeparator() {
-  return <BaseMenu.Separator className="my-1 h-px bg-border" />;
+  return <BaseMenu.Separator className="-mx-1.5 my-1.5 h-px bg-border" />;
 }
 
 export function MenuLabel({ children }: { children: ReactNode }) {
   return (
-    <BaseMenu.GroupLabel className="px-2 pt-1.5 pb-1 text-2xs text-muted-foreground">
+    <BaseMenu.GroupLabel className="px-2 pt-1 pb-1 font-medium text-2xs text-muted-foreground">
       {children}
     </BaseMenu.GroupLabel>
   );
