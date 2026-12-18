@@ -58,6 +58,21 @@ describe("start rows", () => {
     expect(canOpen("newerFormat")).toBe(false);
     expect(statusMessage({ status: "newerFormat" })).toMatch(/newer version/);
     expect(statusMessage({ status: "ready" })).toBeUndefined();
+    // A raw database error stays out of the card.
+    expect(
+      statusMessage({
+        status: "unreadable",
+        message:
+          "Delight couldn't read this file: database disk image is malformed",
+      }),
+    ).toBe("Delight couldn't read this file.");
+    expect(
+      statusMessage({
+        status: "missing",
+        message:
+          "This file now holds another project. Locate where this one went.",
+      }),
+    ).toBe("This file now holds another project. Locate where this one went.");
   });
 });
 

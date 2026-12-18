@@ -8,7 +8,6 @@ import type {
   Issue,
   NodeId,
   Op,
-  ProtocolError,
 } from "@delight/protocol";
 import {
   useCallback,
@@ -21,16 +20,15 @@ import {
   type IssuePlaces,
   IssuesPanel,
   type RevealTarget,
+  ruleName,
 } from "@/features/issues";
+import { readableError } from "@/lib/readable-error";
 import { useEditor } from "@/shell/context";
 import type { PanelSlotProps } from "@/shell/slots";
 import { renderActor, useActors, useLiveSession, useLiveView } from "./context";
 
 function message(error: unknown): string {
-  const known = error as Partial<ProtocolError> | undefined;
-  return typeof known?.message === "string"
-    ? known.message
-    : "The change could not be saved.";
+  return readableError(error, "The change couldn't be saved. Try again.");
 }
 
 export function LiveIssuesSlot(_props: PanelSlotProps) {
@@ -108,9 +106,11 @@ export function LiveIssuesSlot(_props: PanelSlotProps) {
       checks={checks}
       canEdit
       onReveal={onReveal}
-      onApplyFix={(issue: Issue, fix) => write(fix.ops, `Fixing ${issue.rule}`)}
+      onApplyFix={(issue: Issue, fix) =>
+        write(fix.ops, `Fix ${ruleName(issue.rule).toLowerCase()}`)
+      }
       onRecordException={(issue: Issue, op) =>
-        write([op], `Exception for ${issue.rule}`)
+        write([op], `Allow ${ruleName(issue.rule).toLowerCase()}`)
       }
       onSendToAgent={async (_issue, reference) => {
         await navigator.clipboard.writeText(reference);

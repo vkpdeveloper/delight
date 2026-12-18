@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createDrawQueue } from "@/features/preview";
+import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
 import { installFrameProbe } from "@/motion";
 import type { Theme } from "@/shell/editor-store";
@@ -73,7 +74,7 @@ import {
 } from "./model";
 import { type CardActions, ProjectCollection } from "./project-collection";
 import { CoverContext, type CoverContextValue } from "./project-cover";
-import { StartError, type StartOverview, type StartScreenProps } from "./types";
+import type { StartOverview, StartScreenProps } from "./types";
 
 /** How often the list is read again while the page is in view. */
 export const REFRESH_MS = 20_000;
@@ -97,12 +98,9 @@ function followDownload(url: string) {
   window.location.assign(url);
 }
 
+/** A sentence about a failure, without the ids or paths a server sends. */
 function message(error: unknown): string {
-  if (error instanceof StartError) {
-    const next = error.error.nextAction;
-    return next ? `${error.message} ${next}` : error.message;
-  }
-  return error instanceof Error ? error.message : String(error);
+  return readableError(error);
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -165,7 +163,9 @@ export function StartScreen({
         (current) => current ?? (next.recents.length > 0 ? "recent" : "all"),
       );
     } catch (error) {
-      setLoadError(message(error));
+      setLoadError(
+        readableError(error, "Delight couldn't list your projects. Try again."),
+      );
     }
   }, [api]);
 
@@ -278,8 +278,14 @@ export function StartScreen({
     copyPath(row) {
       if (overview === null) return;
       const path = filePath(overview.projectsDir, row.fileName);
+      // The path goes to the clipboard, not the page. Only when the
+      // browser won't copy does the notice spell it out.
       void copyText(path).then((done) =>
-        setNotice(done ? `Copied ${path}` : `The file is at ${path}`),
+        setNotice(
+          done
+            ? `Copied the file path for “${row.name}”.`
+            : `“${row.name}” is saved at ${path}`,
+        ),
       );
     },
   };
@@ -480,7 +486,7 @@ export function StartScreen({
                 role="alert"
                 className="flex items-center justify-between gap-3 rounded-lg bg-destructive/10 p-3 text-sm"
               >
-                <span>Delight couldn't list your projects. {loadError}</span>
+                <span>{loadError}</span>
                 <Button variant="secondary" onClick={() => void refresh()}>
                   Try again
                 </Button>
@@ -542,7 +548,7 @@ export function StartScreen({
                 <Empty
                   icon={<DelightMark className="size-8" />}
                   title="Make your first project"
-                  body={`Projects are .delight files in ${overview?.projectsDir ?? "the projects folder"}. Start one here, or copy a .delight file into that folder.`}
+                  body="Create a project to start designing. Agents you connect can work in it with you."
                   action={
                     <Button
                       variant="default"
@@ -573,8 +579,8 @@ export function StartScreen({
               ) : (
                 <Empty
                   icon={<Icon icon={LayoutGrid} className="size-6" />}
-                  title="No project files in the folder"
-                  body="Press New project, or copy a .delight file into the projects folder."
+                  title="No projects yet"
+                  body="Press New project to start one."
                 />
               )
             ) : null}
@@ -606,26 +612,31 @@ export function StartScreen({
                     </span>
                   </span>
                 </button>
-                <p className="break-all text-muted-foreground">
-                  Projects folder{" "}
-                  <span className="font-mono text-2xs">
-                    {overview.projectsDir}
+                <div className="flex h-8 items-center justify-between gap-2 pl-1">
+                  <span id="home-theme" className="text-muted-foreground">
+                    Theme
                   </span>
-                </p>
-                <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                  <span>Delight {overview.version}</span>
-                  <IconButton
-                    label={
-                      theme === "dark"
-                        ? "Use the light theme"
-                        : "Use the dark theme"
-                    }
-                    icon={theme === "dark" ? Sun : Moon}
-                    tooltipSide="top"
-                    onClick={() =>
-                      chooseTheme(theme === "dark" ? "light" : "dark")
-                    }
-                  />
+                  <fieldset
+                    aria-labelledby="home-theme"
+                    className="m-0 flex min-w-0 items-center gap-0.5 rounded-md border-0 bg-segment p-0.5"
+                  >
+                    <IconButton
+                      label="Light theme"
+                      icon={Sun}
+                      tooltipSide="top"
+                      aria-pressed={theme === "light"}
+                      onClick={() => chooseTheme("light")}
+                      className="size-7 aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-raised"
+                    />
+                    <IconButton
+                      label="Dark theme"
+                      icon={Moon}
+                      tooltipSide="top"
+                      aria-pressed={theme === "dark"}
+                      onClick={() => chooseTheme("dark")}
+                      className="size-7 aria-pressed:bg-raised aria-pressed:text-foreground aria-pressed:shadow-raised"
+                    />
+                  </fieldset>
                 </div>
               </div>
             </footer>
@@ -638,7 +649,7 @@ export function StartScreen({
             onOpenChange={setAgentOpen}
             mcpUrl={overview.mcpUrl}
             pair={(name) => api.pairAgent(name).then((paired) => paired.token)}
-            describeError={message}
+            describeError={(error) => readableError(error, "Try again.")}
           />
         ) : null}
         <NewProjectDialog

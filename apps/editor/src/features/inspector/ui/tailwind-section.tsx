@@ -5,6 +5,7 @@
 import { type Node, propertySpec } from "@delight/protocol";
 import { useId, useState } from "react";
 import { keyAt, propsAtBreakpoint } from "../model/props";
+import { propertyLabel } from "../model/values";
 import { classEdit, type TailwindProblem } from "../tailwind/bridge";
 import { useInspector } from "./context";
 import { fieldClass } from "./controls";
@@ -34,8 +35,9 @@ function TailwindEditor({ node }: { node: Node }) {
         : Object.keys(edit.set)
             .filter((key) => propertySpec(key)?.responsive !== true)
             .map((key) => ({
-              className: key,
-              message: `${key} is the same at every width; edit it at Base`,
+              // The property, not a class, so the line names it in words.
+              className: "",
+              message: `${propertyLabel(key)} is the same at every width. Change it at Base.`,
             }));
     const found = [...edit.problems, ...fixed];
     if (found.length > 0) {
@@ -92,7 +94,11 @@ function TailwindEditor({ node }: { node: Node }) {
           <ul className="flex min-w-0 flex-col gap-0.5 text-2xs text-destructive">
             {problems.map((problem) => (
               <li key={`${problem.className}:${problem.message}`}>
-                <span className="font-mono">{problem.className}</span>:{" "}
+                {problem.className === "" ? null : (
+                  <>
+                    <span className="font-mono">{problem.className}</span>:{" "}
+                  </>
+                )}
                 {problem.message}
               </li>
             ))}

@@ -2,6 +2,7 @@
 // what each one can do.
 
 import type { Actor } from "@delight/protocol";
+import { readableError } from "@/lib/readable-error";
 import type {
   CoverSummary,
   FileStatus,
@@ -37,9 +38,16 @@ export function canOpen(status: FileStatus): boolean {
   return status === "ready";
 }
 
-/** The sentence shown under a row that can't be opened. */
+/**
+ * The sentence shown under a row that can't be opened. The server's own
+ * sentence wins unless it carries details such as a database error, which
+ * only a developer could act on.
+ */
 export function statusMessage(row: Pick<StartRow, "status" | "message">) {
-  if (row.message !== undefined && row.message.length > 0) return row.message;
+  if (row.message !== undefined && row.message.length > 0) {
+    const message = readableError(row.message, "");
+    if (message !== "" && !message.includes(": ")) return message;
+  }
   switch (row.status) {
     case "ready":
       return undefined;

@@ -125,7 +125,7 @@ describe("IssuesPanel", () => {
     const card = row(rawColor.id);
     fireEvent.click(within(card).getByRole("button", { name: "Preview fix" }));
     const preview = within(card).getByRole("group", {
-      name: "Fix for no-raw-colors",
+      name: "Fix for color not from tokens",
     });
     expect(
       within(preview).getByText("Set fill to --primary on Plan card"),
@@ -155,7 +155,7 @@ describe("IssuesPanel", () => {
       within(card).getByRole("button", { name: "Record exception" }),
     );
     const form = within(card).getByRole("form", {
-      name: "Exception for no-raw-colors",
+      name: "Exception for color not from tokens",
     });
     const save = within(form).getByRole("button", { name: "Save exception" });
     expect(save).toBeDisabled();
@@ -232,7 +232,11 @@ describe("IssuesPanel", () => {
       },
     });
     const checks = screen.getByRole("list", { name: "Checks" });
-    expect(within(checks).getByText(/running on this revision/)).toBeTruthy();
-    expect(within(checks).getByText(/no renderer connected/)).toBeTruthy();
+    expect(
+      within(checks).getByText("Component checks are running"),
+    ).toBeTruthy();
+    expect(
+      within(checks).getByText("Visual checks can't run right now"),
+    ).toBeTruthy();
   });
 });

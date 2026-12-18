@@ -29,7 +29,7 @@ import type {
 
 /** Why a step that changed the library can't be undone here. */
 export const LIBRARY_REFUSAL =
-  "Token, component and asset changes can't be undone here yet. Restore a checkpoint to go back.";
+  "Token, component and asset changes can't be undone here yet. Restore a saved version to go back.";
 export const PROJECT_REFUSAL =
   "Renaming the project can't be undone here. Rename it again instead.";
 

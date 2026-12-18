@@ -158,7 +158,7 @@ describe("ComponentEditor", () => {
     expect(previewButton().disabled).toBe(false);
   });
 
-  it("blocks publishing an invalid definition and names the path", () => {
+  it("blocks publishing an invalid definition and names the place", () => {
     const { write } = setup();
     fireEvent.change(screen.getByRole("textbox", { name: "JSX name" }), {
       target: { value: "button" },
@@ -166,13 +166,14 @@ describe("ComponentEditor", () => {
     const problems = screen
       .getByText("Fix these before publishing.")
       .closest("[role=alert]");
-    expect(problems?.textContent).toContain("At name");
+    expect(problems?.textContent).toContain("Component name:");
+    expect(problems?.textContent).not.toContain("At name");
     expect(previewButton().disabled).toBe(true);
     fireEvent.click(previewButton());
     expect(write).not.toHaveBeenCalled();
   });
 
-  it("shows the server's error with its path", async () => {
+  it("shows the server's error without its path", async () => {
     const write = vi.fn(async (_request: LibraryWriteRequest) => {
       throw {
         code: "migration_required",
@@ -194,8 +195,8 @@ describe("ComponentEditor", () => {
     const message = await screen.findByText(
       "Instances still use the ghost option.",
     );
-    expect(message.closest("[role=alert]")?.textContent).toContain(
-      "ops[0].migration.variantOptions.variant",
+    expect(message.closest("[role=alert]")?.textContent).not.toContain(
+      "ops[0]",
     );
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   });

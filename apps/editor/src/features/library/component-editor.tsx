@@ -19,6 +19,7 @@ import {
   type MigrationInputs,
   needsAnswer,
   parsePropertyValue,
+  problemPlace,
   unansweredChanges,
   validateDefinition,
 } from "./breaking";
@@ -279,8 +280,10 @@ function ComponentEditorInner({
             <ul className="flex flex-col gap-0.5">
               {problems.map((problem) => (
                 <li key={`${problem.path}:${problem.message}`}>
-                  {problem.message} At{" "}
-                  <span className="font-mono">{problem.path}</span>
+                  <span className="font-medium">
+                    {problemPlace(problem.path)}:
+                  </span>{" "}
+                  {problem.message}
                 </li>
               ))}
             </ul>
@@ -979,9 +982,12 @@ function AffectedInstances({
   artboards: readonly ArtboardSummary[];
   name: string;
 }) {
-  const names = report.affectedArtboards.map(
-    (id) => artboards.find((artboard) => artboard.id === id)?.name ?? id,
-  );
+  // Artboards this editor hasn't loaded have no name here; they are
+  // counted above rather than listed by id.
+  const names = report.affectedArtboards.flatMap((id) => {
+    const name = artboards.find((artboard) => artboard.id === id)?.name;
+    return name === undefined ? [] : [name];
+  });
   return (
     <section
       aria-label="Affected instances"

@@ -15,6 +15,7 @@ import {
   type Severity,
   type SuggestedFix,
 } from "@delight/protocol";
+import { PROPERTY_LABELS } from "@/features/inspector/model/values";
 import type {
   CheckLine,
   ExceptionReach,
@@ -45,6 +46,43 @@ export const SEVERITY_WORD: Record<Severity, string> = {
   warning: "Warning",
   suggestion: "Suggestion",
 };
+
+/** Delight's rules as people read them, for the list and its filter. */
+export const RULE_NAMES: Readonly<Record<string, string>> = {
+  "valid-structure": "Broken structure",
+  "no-restyle": "Restyled component",
+  "no-raw-colors": "Color not from tokens",
+  "no-arbitrary-values": "Value off the scale",
+  "no-inline-styles": "Inline style",
+  "no-unknown-classes": "Unknown style",
+  "require-static-classes": "Style that can't be checked",
+  "duplicate-control": "Duplicate control",
+  "detached-value": "Value copied from a token",
+  "prefer-library-component": "Library component available",
+  overflow: "Content overflows",
+  contrast: "Low contrast",
+  "accessible-name": "Missing accessible name",
+  "target-size": "Small tap target",
+};
+
+/**
+ * A rule's name for people: Delight's own rules by name, and any other
+ * rule (such as a shadcn lint rule) in words, so "no-empty-button"
+ * reads "No empty button".
+ */
+export function ruleName(rule: string): string {
+  const known = RULE_NAMES[rule];
+  if (known !== undefined) return known;
+  const words = rule
+    .replace(/^@?[\w-]+\//, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .trim()
+    .toLowerCase();
+  return words === ""
+    ? "Other"
+    : words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export const STATUS_WORD: Record<IssueStatus, string> = {
   open: "Open",
@@ -179,7 +217,7 @@ export function filterOptions(
     rules: options(
       issues,
       (issue) => issue.rule,
-      (rule) => rule,
+      (rule) => ruleName(rule),
     ),
     severities: options(
       issues,
@@ -221,7 +259,9 @@ export function conditionChips(issue: Issue, places: IssuePlaces): string[] {
   if (conditions.width !== undefined)
     chips.push(`${Math.round(conditions.width)} px wide`);
   for (const [collectionId, modeId] of Object.entries(conditions.modes)) {
-    chips.push(places.modeName(collectionId, modeId) ?? modeId);
+    // A mode this project no longer has gets no chip rather than its id.
+    const mode = places.modeName(collectionId, modeId);
+    if (mode !== undefined) chips.push(mode);
   }
   if (conditions.state !== undefined && conditions.state !== "")
     chips.push(conditions.state);
@@ -268,15 +308,20 @@ function valueText(value: PropValue, places: IssuePlaces): string {
   }
 }
 
+/** A layer property as the inspector names it, in lowercase for a sentence. */
+function fieldName(key: string): string {
+  return PROPERTY_LABELS[key]?.toLowerCase() ?? key;
+}
+
 /** What one op of a fix will change, in words, for the preview. */
 export function describeOp(op: Op, places: IssuePlaces): string {
   switch (op.op) {
     case "patchNode": {
       const layer = places.nodeName(op.nodeId) ?? "the layer";
       const sets = Object.entries(op.set).map(
-        ([key, value]) => `${key} to ${valueText(value, places)}`,
+        ([key, value]) => `${fieldName(key)} to ${valueText(value, places)}`,
       );
-      const unsets = op.unset.map((key) => `clear ${key}`);
+      const unsets = op.unset.map((key) => `clear ${fieldName(key)}`);
       const changes = [...sets, ...unsets];
       if (op.name !== undefined) changes.push(`rename to "${op.name}"`);
       return changes.length === 0
@@ -298,11 +343,11 @@ export function describeOp(op: Op, places: IssuePlaces): string {
         : `Use ${variants.join(", ")} on ${layer}`;
     }
     case "replaceTsx":
-      return `Replace the markup of ${places.nodeName(op.nodeId) ?? "the layer"}`;
+      return `Rebuild ${places.nodeName(op.nodeId) ?? "the layer"}`;
     case "deleteNodes":
       return `Delete ${op.nodeIds.length === 1 ? (places.nodeName(op.nodeIds[0] ?? "") ?? "a layer") : `${op.nodeIds.length} layers`}`;
     default:
-      return op.op.replace(/([A-Z])/g, " $1").toLowerCase();
+      return "Update the design";
   }
 }
 
@@ -387,7 +432,7 @@ function lintLine(status: CheckStatus): CheckLine | undefined {
       return {
         family: "lint",
         tone: "pending",
-        text: "shadcn lint is running on this revision",
+        text: "Component checks are running",
       };
     case "unavailable":
       return {
@@ -395,17 +440,17 @@ function lintLine(status: CheckStatus): CheckLine | undefined {
         tone: "unavailable",
         text:
           status.reason === "lint_runner_missing"
-            ? "shadcn lint unavailable: no lint runner on this machine"
-            : `shadcn lint unavailable: ${status.reason.replaceAll("_", " ")}`,
+            ? "Component checks can't run on this computer"
+            : "Component checks can't run right now",
       };
     case "failed":
       return {
         family: "lint",
         tone: "failed",
-        text: `Lint found ${status.issueCount} ${status.issueCount === 1 ? "finding" : "findings"}`,
+        text: `Component checks found ${status.issueCount} ${status.issueCount === 1 ? "problem" : "problems"}`,
       };
     case "passed":
-      return { family: "lint", tone: "ok", text: "Lint passed" };
+      return { family: "lint", tone: "ok", text: "Component checks passed" };
     case "skipped":
       return undefined;
   }
@@ -417,25 +462,22 @@ function visualLine(status: CheckStatus): CheckLine | undefined {
       return {
         family: "visual",
         tone: "pending",
-        text: "Rendered checks are running",
+        text: "Visual checks are running",
       };
     case "unavailable":
       return {
         family: "visual",
         tone: "unavailable",
-        text:
-          status.reason === "render_unavailable"
-            ? "Rendered checks unavailable: no renderer connected"
-            : `Rendered checks unavailable: ${status.reason.replaceAll("_", " ")}`,
+        text: "Visual checks can't run right now",
       };
     case "failed":
       return {
         family: "visual",
         tone: "failed",
-        text: `Rendered checks found ${status.issueCount}`,
+        text: `Visual checks found ${status.issueCount} ${status.issueCount === 1 ? "problem" : "problems"}`,
       };
     case "passed":
-      return { family: "visual", tone: "ok", text: "Rendered checks passed" };
+      return { family: "visual", tone: "ok", text: "Visual checks passed" };
     case "skipped":
       return undefined;
   }
@@ -461,7 +503,7 @@ export function checkLines(
     lines.push({
       family: "stale",
       tone: "pending",
-      text: `${stale} ${stale === 1 ? "finding is" : "findings are"} from an older revision and will be checked again`,
+      text: `${stale} ${stale === 1 ? "finding is" : "findings are"} from before your latest edits and will be checked again`,
     });
   }
   return lines;

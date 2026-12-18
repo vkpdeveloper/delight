@@ -139,12 +139,12 @@ describe("AssetsPanel", () => {
     ]);
   });
 
-  it("confirms a delete and shows the server's reason with its path", async () => {
+  it("confirms a delete and shows the server's reason", async () => {
     const write = vi.fn(async (_request: LibraryWriteRequest) => {
       throw {
         code: "referenced_by_others",
         message: "Hero photo is used by 2 layers.",
-        path: "Checkout / Light › Hero › src",
+        path: "assetId",
       };
     });
     render(
@@ -163,8 +163,8 @@ describe("AssetsPanel", () => {
       { op: "deleteAsset", assetId: "ast_heroimage" },
     ]);
     const message = await screen.findByText("Hero photo is used by 2 layers.");
-    expect(message.closest("[role=alert]")?.textContent).toContain(
-      "Checkout / Light › Hero › src",
+    expect(message.closest("[role=alert]")?.textContent).toBe(
+      "Hero photo is used by 2 layers.",
     );
   });
 

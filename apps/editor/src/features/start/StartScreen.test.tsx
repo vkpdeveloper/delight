@@ -47,7 +47,8 @@ function mockClipboard() {
 }
 
 async function ready() {
-  await screen.findByText(FOLDER);
+  // The sidebar's footer appears once the list has loaded.
+  await screen.findByRole("button", { name: "Connect an agent" });
 }
 
 describe("projects home", () => {
@@ -253,9 +254,11 @@ describe("projects home", () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(`${FOLDER}/atom.delight`),
     );
+    // The path goes to the clipboard; the page only says it was copied.
     expect(
-      await screen.findByText(`Copied ${FOLDER}/atom.delight`),
+      await screen.findByText("Copied the file path for “Atom”."),
     ).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(FOLDER))).toBeNull();
   });
 
   it("searches every project by name or by who edited it", async () => {
@@ -643,7 +646,7 @@ describe("projects home", () => {
       within(dialog).getByRole("button", { name: "Make token" }),
     );
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "Delight couldn't make a token. Your sign-in can't pair or revoke agents. Ask the person who runs Delight to pair the agent.",
+      "Delight couldn't make a token. Your sign-in can't pair or revoke agents.",
     );
     expect(
       within(dialog).getByRole("button", { name: "Copy command" }),
@@ -666,19 +669,32 @@ describe("projects home", () => {
     await waitFor(() => expect(button).toHaveFocus());
   });
 
+  it("keeps the projects folder and version out of the sidebar", async () => {
+    const { api } = fakeApi();
+    render(<StartScreen api={api} onOpenProject={() => {}} />);
+    await ready();
+    const sidebar = screen.getByRole("complementary", { name: "Projects home" })
+      .parentElement as HTMLElement;
+    expect(sidebar).not.toHaveTextContent(FOLDER);
+    expect(sidebar).not.toHaveTextContent(/Projects folder/);
+    expect(sidebar).not.toHaveTextContent(/\d+\.\d+\.\d+/);
+  });
+
   it("switches between the light and dark theme", async () => {
     const { api } = fakeApi();
     render(<StartScreen api={api} onOpenProject={() => {}} />);
     await ready();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Use the dark theme" }),
-    );
+    const theme = screen.getByRole("group", { name: "Theme" });
+    const dark = within(theme).getByRole("button", { name: "Dark theme" });
+    const light = within(theme).getByRole("button", { name: "Light theme" });
+    await userEvent.click(dark);
     expect(document.documentElement).toHaveClass("dark");
+    expect(dark).toHaveAttribute("aria-pressed", "true");
+    expect(light).toHaveAttribute("aria-pressed", "false");
     expect(window.localStorage.getItem("delight.editor-theme")).toBe("dark");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Use the light theme" }),
-    );
+    await userEvent.click(light);
     expect(document.documentElement).not.toHaveClass("dark");
+    expect(light).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the cards at once with reduced motion", async () => {
@@ -700,11 +716,13 @@ describe("projects home", () => {
     const { api } = fakeApi();
     api.overview = vi
       .fn()
-      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockImplementation(fakeApi().api.overview);
     render(<StartScreen api={api} onOpenProject={() => {}} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Can't reach Delight. Check that it's running and try again.",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(FOLDER)).toBeInTheDocument();
+    expect(await screen.findByText("Atom")).toBeInTheDocument();
   });
 });

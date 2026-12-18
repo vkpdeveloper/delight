@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
 import {
   agentReference,
@@ -18,6 +19,7 @@ import {
   isUnresolved,
   locationText,
   REACH_WORD,
+  ruleName,
   SEVERITY_WORD,
   STATUS_WORD,
   safeFix,
@@ -54,8 +56,7 @@ export interface IssueRowProps extends Pick<IssuesPanelProps, RowProp> {
 }
 
 function message(error: unknown): string {
-  if (error instanceof Error && error.message !== "") return error.message;
-  return "That didn't go through. Try again.";
+  return readableError(error, "That didn't go through. Try again.");
 }
 
 export function IssueRow({
@@ -133,7 +134,7 @@ export function IssueRow({
             />
           </button>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
-            <code className="font-mono">{issue.rule}</code>
+            <span data-rule-name="">{ruleName(issue.rule)}</span>
             {issue.status !== "open" ? (
               <span data-status-word="">{STATUS_WORD[issue.status]}</span>
             ) : null}
@@ -280,7 +281,7 @@ function FixPreview({
 }) {
   return (
     <fieldset
-      aria-label={`Fix for ${issue.rule}`}
+      aria-label={`Fix for ${ruleName(issue.rule).toLowerCase()}`}
       data-fix-preview=""
       className="flex min-w-0 flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs ring-1 ring-border"
     >
@@ -321,7 +322,7 @@ function ExceptionForm({
   const op = exceptionOp(issue, reach, reason);
   return (
     <form
-      aria-label={`Exception for ${issue.rule}`}
+      aria-label={`Exception for ${ruleName(issue.rule).toLowerCase()}`}
       data-exception-form=""
       className="flex flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs ring-1 ring-border"
       onSubmit={(event) => {

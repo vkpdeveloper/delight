@@ -15,7 +15,8 @@ import type {
   VersionRef,
   WriteResult,
 } from "@delight/protocol";
-import { HistoryError, isStaleGeneration } from "./api";
+import { readableError } from "@/lib/readable-error";
+import { isStaleGeneration } from "./api";
 import type { CheckpointContent, HistoryHost } from "./types";
 
 /** What the canvas area shows. */
@@ -113,9 +114,7 @@ export function versionKey(ref: VersionRef): string {
 }
 
 function messageOf(error: unknown): string {
-  if (error instanceof HistoryError) return error.message;
-  if (error instanceof Error && error.message) return error.message;
-  return "Something went wrong. Try again.";
+  return readableError(error);
 }
 
 /** Whole kibibytes or mebibytes, for "Frees 2.4 MB". */

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
 import {
   AGENT_TOOLS,
@@ -57,7 +58,7 @@ const LOGOS: Record<Exclude<AgentTool, "other">, AgentLogoName> = {
 };
 
 function defaultDescribe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return readableError(error, "Try again.");
 }
 
 /** Copies text and remembers which button did it, for a moment. */
