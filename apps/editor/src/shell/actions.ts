@@ -18,7 +18,6 @@ import {
   type Toast,
 } from "@/shell/editor-store";
 import { getShellLayout } from "@/shell/layout";
-import { selectionReference } from "@/shell/selection-reference";
 import {
   applyAgentMotion,
   applyTheme,
@@ -26,6 +25,7 @@ import {
   saveAgentMotion,
   saveTheme,
 } from "@/shell/preferences";
+import { selectionReference } from "@/shell/selection-reference";
 
 /** A mutable box holding the canvas controller once the canvas is ready. */
 export interface CanvasHandle {
