@@ -193,6 +193,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "delight-mcp"
+version = "0.1.0"
+dependencies = [
+ "delight-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "delight-protocol"
 version = "0.1.0"
 dependencies = [
