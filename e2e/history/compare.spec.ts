@@ -79,6 +79,7 @@ test("save, try a compact layout and compare, by MCP and in the editor", async (
     await expect(compare).toBeVisible();
     await page.waitForTimeout(400);
     const frames = await stopFrames();
+    console.log(`frames, open compare: ${JSON.stringify(frames)}`);
     test.info().annotations.push({
       type: "frames: open compare",
       description: JSON.stringify(frames),

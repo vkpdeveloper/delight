@@ -84,6 +84,7 @@ test("restore with agents connected, then recover one artboard", async ({
       await expect(canvasNode(view, nodeId)).toHaveCount(0);
     }
     const frames = await stopFrames();
+    console.log(`frames, restore: ${JSON.stringify(frames)}`);
     test.info().annotations.push({
       type: "frames: restore",
       description: JSON.stringify(frames),
