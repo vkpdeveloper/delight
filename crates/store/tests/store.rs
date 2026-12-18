@@ -1193,6 +1193,86 @@ fn history_keeps_agent_attribution() {
     assert_eq!(low.agent.unwrap().reasoning_effort, "low");
 }
 
+#[test]
+fn read_only_open_reads_the_cover_and_last_edit_while_the_writer_works() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut store, path) = new_store(dir.path(), &OpenOptions::default());
+    let amber = amber_falcon();
+    let runtime = Actor {
+        id: ActorId::generate(),
+        kind: ActorKind::System,
+        display_name: "Delight".into(),
+        color: "#6b6862".into(),
+        agent: None,
+    };
+    let empty = page(0);
+    let first = page(1);
+    let mut right = artboard(&first, 0);
+    right.x = 900.0;
+    right.y = 0.0;
+    let mut lower = artboard(&first, 1);
+    lower.x = -400.0;
+    lower.y = 1200.0;
+    let mut cover = artboard(&first, 2);
+    cover.x = 0.0;
+    cover.y = 0.0;
+    write(
+        &mut store,
+        &amber,
+        vec![
+            up_page(&empty),
+            up_page(&first),
+            up_artboard(&right),
+            up_artboard(&lower),
+            up_artboard(&cover),
+        ],
+    );
+    write(
+        &mut store,
+        &runtime,
+        vec![up_node(&node(&cover.id, None, 0, NodeKind::Frame))],
+    );
+
+    let reader = Store::open_read_only(&path, Duration::from_secs(2)).unwrap();
+    assert_eq!(reader.cover_artboard().unwrap().unwrap().id, cover.id);
+    assert_eq!(reader.page_and_artboard_counts().unwrap(), (2, 3));
+    let last = reader.last_edit().unwrap().unwrap();
+    assert_eq!(
+        last.actor.id, amber.id,
+        "the runtime's own entry is skipped"
+    );
+    assert_eq!(reader.artboard_nodes(&cover.id).unwrap().len(), 1);
+
+    // The writer keeps going while the reader is open, and the reader sees
+    // each commit.
+    let cobalt = cobalt_heron();
+    write(
+        &mut store,
+        &cobalt,
+        vec![up_node(&node(&cover.id, None, 1, NodeKind::Frame))],
+    );
+    assert_eq!(reader.last_edit().unwrap().unwrap().actor.id, cobalt.id);
+    assert_eq!(
+        reader.project().unwrap().document_revision,
+        store.project().unwrap().document_revision
+    );
+    drop(reader);
+    drop(store);
+
+    // A file with nothing on it yet has no cover and no last edit.
+    let blank = dir.path().join("blank.delight");
+    drop(Store::create(&blank, &project(), &OpenOptions::default()).unwrap());
+    let reader = Store::open_read_only(&blank, Duration::from_secs(2)).unwrap();
+    assert!(reader.cover_artboard().unwrap().is_none());
+    assert!(reader.last_edit().unwrap().is_none());
+
+    // A missing file is refused, and nothing is created in its place.
+    let gone = dir.path().join("gone.delight");
+    let error = Store::open_read_only(&gone, Duration::from_secs(2)).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::NotFound);
+    assert!(!gone.exists());
+}
+
 /// Commit latency with `synchronous=FULL` and `synchronous=NORMAL`.
 #[test]
 fn commit_latency_under_both_durability_settings() {

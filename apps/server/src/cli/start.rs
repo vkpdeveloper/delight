@@ -13,7 +13,9 @@
 //! - recent files per person ([`super::recents`]), with Locate for a file
 //!   that moved;
 //! - duplicating a project into a new file ([`super::duplicate`]);
-//! - downloading an exported copy.
+//! - downloading an exported copy;
+//! - each project's cover artboard and its images, read without opening the
+//!   project ([`super::cover`]), so the projects home can draw a preview.
 //!
 //! Every route needs a signed-in person, and checks what their sign-in may
 //! do the way the `project` tool checks an agent: creating, renaming and
@@ -22,7 +24,7 @@
 //! everyone using it, not just for the person who pressed Close.
 
 use super::{
-    duplicate,
+    cover, duplicate,
     probe::{self, FileInfo, FileStatus},
     recents::{Recent, Recents},
 };
@@ -36,7 +38,7 @@ use axum::{
     Extension, Json, Router,
     body::Body,
     extract::{Path, State},
-    http::{HeaderValue, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -68,6 +70,8 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/start/close", post(close))
         .route("/api/start/locate", post(locate))
         .route("/api/start/forget", post(forget))
+        .route("/api/start/cover/{file}", get(cover_data))
+        .route("/api/start/content/{file}/{sha256}", get(content))
 }
 
 fn recents(state: &AppState) -> Recents {
@@ -558,6 +562,93 @@ async fn forget(
         .await?
         .map_err(|err| Error::io(err, "the recent files list"))?;
     Ok(Json(json!({ "removed": removed })))
+}
+
+// ---- previews ----
+
+/// Whether a conditional request already holds this entity tag.
+fn holds(headers: &HeaderMap, etag: &str) -> bool {
+    headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.split(',').any(|tag| tag.trim() == etag))
+}
+
+/// A project's cover artboard, its nodes and the library, for the preview on
+/// the projects home. Answers `304 Not Modified` while the project's revision
+/// is the one the editor already holds, so an unchanged project is never
+/// read twice.
+async fn cover_data(
+    State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
+    headers: HeaderMap,
+    Path(file): Path<String>,
+) -> Result<Response> {
+    allow(&viewer, Permission::Read, "project cover")?;
+    let file = file_name_arg(&file)?;
+    let dir = state.config.projects_dir.clone();
+    let revision = {
+        let (dir, file) = (dir.clone(), file.clone());
+        blocking(move || cover::revision_of(&dir, &file)).await??
+    };
+    let etag = format!("\"{revision}\"");
+    let mut response = if holds(&headers, &etag) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        let data = blocking(move || cover::cover_for(&dir, &file)).await??;
+        // The revision may have moved between the two reads; tag what was
+        // actually read.
+        let read = format!("\"{}\"", data.revision);
+        let mut response = Json(data).into_response();
+        if let Ok(value) = HeaderValue::from_str(&read) {
+            response.headers_mut().insert(header::ETAG, value);
+        }
+        response
+    };
+    let headers = response.headers_mut();
+    if !headers.contains_key(header::ETAG)
+        && let Ok(value) = HeaderValue::from_str(&etag)
+    {
+        headers.insert(header::ETAG, value);
+    }
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-cache"),
+    );
+    Ok(response)
+}
+
+/// The bytes of an image or font on a project, by content hash. Content is
+/// addressed by its hash, so it never changes and is cached for good.
+async fn content(
+    State(state): State<Arc<AppState>>,
+    Extension(viewer): Extension<Viewer>,
+    Path((file, sha256)): Path<(String, String)>,
+) -> Result<Response> {
+    allow(&viewer, Permission::Read, "project content")?;
+    let file = file_name_arg(&file)?;
+    let dir = state.config.projects_dir.clone();
+    let found = blocking(move || cover::content_for(&dir, &file, &sha256)).await??;
+    let mut response = found.bytes.into_response();
+    let headers = response.headers_mut();
+    if let Ok(mime) = HeaderValue::from_str(&found.mime) {
+        headers.insert(header::CONTENT_TYPE, mime);
+    }
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=31536000, immutable"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    // An image opened on its own, such as an SVG, never runs script or loads
+    // anything from this origin.
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; sandbox"),
+    );
+    Ok(response)
 }
 
 #[cfg(test)]
