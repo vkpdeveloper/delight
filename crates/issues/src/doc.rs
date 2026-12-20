@@ -1,7 +1,25 @@
 //! Reading what lint needs from a project at one revision.
 
 use delight_engine::DocumentRead;
+use delight_lint::PrototypeTargets;
 use delight_protocol::{Artboard, ArtboardId, Library, Node, NodeId};
+
+/// The project's screens and layers as lint's prototype rules look them up,
+/// so a link to a deleted screen or layer is reported.
+#[derive(Clone, Copy)]
+pub struct ViewTargets<'v> {
+    pub view: &'v dyn DocumentRead,
+}
+
+impl PrototypeTargets for ViewTargets<'_> {
+    fn screen_exists(&self, id: &ArtboardId) -> bool {
+        self.view.artboard(id).is_some()
+    }
+
+    fn node(&self, id: &NodeId) -> Option<Node> {
+        self.view.node(id)
+    }
+}
 
 /// The project library as lint reads it, at the view's library revision.
 pub fn library_of(view: &dyn DocumentRead) -> Library {

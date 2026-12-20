@@ -185,8 +185,8 @@ fn parse_cursor(cursor: &str) -> Result<u64> {
 }
 
 /// The property keys that differ between two versions of a node, with plain
-/// fields named `name`, `visible`, `locked`, `parent`, `order`, `slot` and
-/// `instance`. Use it to fill [`TouchedNode::props`]: for a created node pass
+/// fields named `name`, `visible`, `locked`, `parent`, `order`, `slot`,
+/// `instance` and `interactions`. Use it to fill [`TouchedNode::props`]: for a created node pass
 /// `None` as `before`, for a deleted one `None` as `after`.
 pub fn changed_props(before: Option<&Node>, after: Option<&Node>) -> Vec<PropKey> {
     let empty = BTreeMap::new();
@@ -200,7 +200,7 @@ pub fn changed_props(before: Option<&Node>, after: Option<&Node>) -> Vec<PropKey
         .collect();
     keys.sort();
     keys.dedup();
-    let fields: [(&str, bool); 7] = [
+    let fields: [(&str, bool); 8] = [
         ("name", before.map(|n| &n.name) != after.map(|n| &n.name)),
         (
             "visible",
@@ -219,6 +219,10 @@ pub fn changed_props(before: Option<&Node>, after: Option<&Node>) -> Vec<PropKey
         (
             "instance",
             before.map(|n| &n.instance) != after.map(|n| &n.instance),
+        ),
+        (
+            "interactions",
+            before.map(|n| &n.interactions) != after.map(|n| &n.interactions),
         ),
     ];
     for (field, changed) in fields {

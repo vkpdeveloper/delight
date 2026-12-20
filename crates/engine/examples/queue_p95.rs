@@ -44,6 +44,7 @@ fn main() {
             modes: BTreeMap::new(),
             locked: false,
             last_edited_by: None,
+            flow: None,
         });
         doc.seed_node(Node {
             id: root.clone(),
@@ -59,6 +60,7 @@ fn main() {
             slot: None,
             last_edited_by: None,
             last_edited_revision: 1,
+            interactions: Vec::new(),
         });
         targets.push((artboard, root));
     }
@@ -113,6 +115,7 @@ fn main() {
                 )]),
                 instance: None,
                 slot: None,
+                interactions: Vec::new(),
             })
             .map(|node| {
                 Op::InsertNodes(InsertNodes {

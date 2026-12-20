@@ -619,6 +619,17 @@ impl DocumentRead for Staged<'_> {
         })
     }
 
+    fn prototype_links_to(&self, target: &str) -> Vec<NodeId> {
+        merge_ids(self.base.prototype_links_to(target), &self.nodes, |node| {
+            node.interactions.iter().any(|interaction| {
+                interaction
+                    .artboard()
+                    .is_some_and(|id| id.as_str() == target)
+                    || interaction.node().is_some_and(|id| id.as_str() == target)
+            })
+        })
+    }
+
     fn receipt(&self, operation_id: &OperationId) -> Option<Receipt> {
         self.base.receipt(operation_id)
     }

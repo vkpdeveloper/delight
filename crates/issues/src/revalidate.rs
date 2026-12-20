@@ -4,7 +4,7 @@
 //! difference from the stored list as `issueUpserted` and `issueRemoved`
 //! changes.
 
-use crate::doc::{all_artboards, artboard_nodes, author_of, library_of};
+use crate::doc::{ViewTargets, all_artboards, artboard_nodes, author_of, library_of};
 use crate::scope::RecheckScope;
 use delight_engine::DocumentRead;
 use delight_lint::{LintContext, LintRun, reconcile};
@@ -56,15 +56,17 @@ impl Revalidator {
         &self.reporter
     }
 
-    /// A lint context for `view` with the project's policy.
+    /// A lint context for `view` with the project's policy, looking up the
+    /// screens and layers prototype interactions name in `view`.
     pub fn context<'a>(
         &self,
-        view: &dyn DocumentRead,
+        view: &'a dyn DocumentRead,
         library: &'a delight_protocol::Library,
         now: &str,
     ) -> LintContext<'a> {
         LintContext::new(view.project().id, library, self.reporter.clone(), now)
             .with_policy(view.policy())
+            .with_targets(ViewTargets { view })
     }
 
     /// Rechecks `scope` on `view` (the project after the commit), starting

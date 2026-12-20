@@ -35,6 +35,23 @@
           "column": 7,
           "element": "h1"
         }
+      ],
+      "interactions": [
+        {
+          "nodeId": "n_0193f2a4c1d27611",
+          "interaction": {
+            "trigger": {
+              "kind": "click"
+            },
+            "action": {
+              "kind": "navigate",
+              "artboardId": "ab_0193f2a4c1d27202"
+            },
+            "intent": "Change plan"
+          },
+          "summary": "Click “Title” → go to Plans. Means: Change plan",
+          "handler": "onChangePlan"
+        }
       ]
     },
     "openIssues": []

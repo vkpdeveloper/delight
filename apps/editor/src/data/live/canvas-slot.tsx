@@ -28,14 +28,16 @@ import {
 import { AgentsAtWork } from "@/features/agent-activity";
 import { LiveAttributionOverlay } from "@/features/attribution/live";
 import type { Box, CanvasTransform } from "@/features/presence";
-import { PreviewStage } from "@/features/preview";
+import {
+  LivePrototypeConnections,
+  LivePrototypePreview,
+} from "@/features/prototype/live";
 import type {
   CanvasController,
-  CanvasInsets,
   CanvasSlotProps,
   EditorTool,
 } from "@/shell/canvas-contract";
-import { useEditor } from "@/shell/context";
+import { useEditorState } from "@/shell/context";
 import { EmptyPageHint } from "@/shell/empty-page-hint";
 import { assetPath } from "./assets";
 import { canvasCommitToWrite } from "./canvas-edits";
@@ -278,6 +280,16 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
       engine?.measure(nodeId) ?? engine?.locate(nodeId) ?? undefined,
     [engine],
   );
+  const resolveBox = useCallback(
+    (id: string): Box | undefined =>
+      engine?.measure(id) ?? engine?.locate(id) ?? undefined,
+    [engine],
+  );
+
+  // The prototype's lines show while its tab is open and the canvas edits.
+  const rightTab = useEditorState((s) => s.rightTab);
+  const showConnections =
+    rightTab === "prototype" && props.mode === "edit" && !props.presenting;
 
   // Creation tools: a click places a new artboard or layer.
   const onPointerDownCapture = (event: PointerEvent<HTMLDivElement>) => {
@@ -387,6 +399,14 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
                   pointerEvents: "none",
                 }}
               >
+                {showConnections ? (
+                  <LivePrototypeConnections
+                    pageId={props.pageId}
+                    selection={props.selection}
+                    transform={transform}
+                    resolve={resolveBox}
+                  />
+                ) : null}
                 <LiveAttributionOverlay
                   pageId={props.pageId}
                   resolveNodeBox={resolveNodeBox}
@@ -398,10 +418,9 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
           ) : null}
         </DelightCanvas>
         {preview ? (
-          <LivePreview
+          <LivePrototypePreview
             pageId={props.pageId}
             selection={props.selection}
-            onSelectionChange={props.onSelectionChange}
             artboards={session.artboardsOnPage(props.pageId, view)}
             insets={props.insets}
           />
@@ -434,80 +453,3 @@ function defaultCamera() {
 }
 
 const DEFAULT_CAMERA = { x: 0, y: 0, zoom: 1 };
-
-/** Preview: the artboard in focus, drawn as working UI. */
-function LivePreview({
-  pageId,
-  selection,
-  onSelectionChange,
-  artboards,
-  insets,
-}: {
-  pageId: string;
-  selection: readonly string[];
-  onSelectionChange: (ids: string[]) => void;
-  artboards: readonly { id: ArtboardId }[];
-  insets: CanvasInsets;
-}) {
-  const session = useLiveSession();
-  const { actions } = useEditor();
-  // Clear of the shell's bars and sheet, and scrollable for tall artboards.
-  const frame = {
-    paddingTop: insets.top,
-    paddingRight: insets.right,
-    paddingBottom: insets.bottom,
-    paddingLeft: insets.left,
-  };
-  const view = session.view();
-  const focusId = useMemo(() => {
-    for (const id of selection) {
-      if (view.artboards.has(id)) return id;
-      for (const [artboardId, nodes] of view.nodes) {
-        if (nodes.has(id)) return artboardId;
-      }
-    }
-    return artboards[0]?.id;
-  }, [selection, view, artboards]);
-  const artboard = focusId ? view.artboards.get(focusId) : undefined;
-  const nodes = focusId ? view.nodes.get(focusId) : undefined;
-  const source = useMemo(
-    () =>
-      artboard
-        ? {
-            artboard,
-            nodes: nodes ? [...nodes.values()] : [],
-            library: view.library,
-          }
-        : null,
-    [artboard, nodes, view.library],
-  );
-  if (!source) {
-    return (
-      <div
-        className="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground"
-        style={frame}
-      >
-        This page has no artboards to preview.
-      </div>
-    );
-  }
-  return (
-    <div
-      className="scrollbar-quiet absolute inset-0 overflow-x-hidden overflow-y-auto bg-background"
-      style={frame}
-      data-page-id={pageId}
-    >
-      <PreviewStage
-        source={source}
-        mode="preview"
-        onModeChange={(mode) => {
-          if (mode === "edit") actions.setMode("edit");
-        }}
-        selection={selection}
-        onSelectionChange={onSelectionChange}
-        assetUrl={(assetId) => assetPath(session.projectId, assetId)}
-        className="h-full"
-      />
-    </div>
-  );
-}

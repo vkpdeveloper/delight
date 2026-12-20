@@ -191,6 +191,9 @@ pub const RULES: &[&str] = &[
     "duplicate-control",
     "detached-value",
     "prefer-library-component",
+    // Prototypes (Delight rules).
+    "prototype-broken-link",
+    "prototype-keyboard-access",
     // Rendered checks.
     "overflow",
     "contrast",

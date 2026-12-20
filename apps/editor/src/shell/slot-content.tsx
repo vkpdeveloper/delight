@@ -4,6 +4,7 @@ import { DesignPanel } from "@/panels/inspector/design-panel";
 import { IssuesPanel } from "@/panels/issues-panel";
 import { LayersPanel } from "@/panels/layers-panel";
 import { LibraryPanel } from "@/panels/library-panel";
+import { PrototypePanel } from "@/panels/prototype-panel";
 import { Presence } from "@/shell/presence";
 import {
   type PanelSlotProps,
@@ -35,6 +36,12 @@ export function InspectorSlot({ place }: PanelSlotProps) {
   const Feature = useSlot("inspector");
   if (Feature) return <Feature place={place} />;
   return <DesignPanel />;
+}
+
+export function PrototypeSlot({ place }: PanelSlotProps) {
+  const Feature = useSlot("prototype");
+  if (Feature) return <Feature place={place} />;
+  return <PrototypePanel />;
 }
 
 export function ActivitySlot({ place }: PanelSlotProps) {

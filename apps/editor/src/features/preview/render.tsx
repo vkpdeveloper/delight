@@ -8,7 +8,7 @@ import {
 import { createElement, type ReactNode, useContext } from "react";
 import { cn } from "@/lib/utils";
 import { nodeClasses } from "./classes";
-import { trustedComponent } from "./components";
+import { componentKind, trustedComponent } from "./components";
 import {
   type NodeAttributes,
   RenderContext,
@@ -90,7 +90,30 @@ export function nodeAttributes(
   if (environment.mode === "edit" && environment.selection.has(node.id)) {
     attributes["data-delight-selected"] = "";
   }
+  if (environment.mode === "preview" && environment.hotspots?.has(node.id)) {
+    attributes["data-prototype-hotspot"] = "";
+    if (!reachesFocusOnItsOwn(node, environment)) {
+      attributes.tabIndex = 0;
+      attributes.role = "button";
+    }
+  }
   return attributes;
+}
+
+/** Component kinds whose renderer draws a control a keyboard can reach. */
+const FOCUSABLE_KINDS = new Set(["button", "input", "textarea", "checkbox"]);
+
+/** Whether a layer draws as something a keyboard can already reach. */
+function reachesFocusOnItsOwn(
+  node: Node,
+  environment: RenderEnvironment,
+): boolean {
+  if (node.kind !== "instance" || !node.instance) return false;
+  const componentId = node.instance.componentId;
+  const definition = environment.library.components.find(
+    (item) => item.id === componentId,
+  );
+  return definition ? FOCUSABLE_KINDS.has(componentKind(definition)) : false;
 }
 
 interface RenderNodeProps {

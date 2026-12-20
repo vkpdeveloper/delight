@@ -82,13 +82,22 @@ export function overlayArtboard(
         if (!node) break;
         const props = { ...node.props, ...op.set };
         for (const key of op.unset) delete props[key];
-        editable().set(node.id, {
+        const patched: Node = {
           ...node,
           name: op.name ?? node.name,
           visible: op.visible ?? node.visible,
           locked: op.locked ?? node.locked,
           props,
-        });
+        };
+        // A new list replaces the old one; an empty list removes them all.
+        if (op.interactions !== undefined) {
+          if (op.interactions.length > 0) {
+            patched.interactions = op.interactions;
+          } else {
+            delete patched.interactions;
+          }
+        }
+        editable().set(node.id, patched);
         break;
       }
       case "deleteNodes": {
@@ -132,6 +141,10 @@ export function overlayArtboard(
             props: input.props ?? {},
             instance: input.instance,
             slot: input.slot,
+            interactions:
+              input.interactions && input.interactions.length > 0
+                ? input.interactions
+                : undefined,
             lastEditedRevision: 0,
           });
         }
@@ -158,6 +171,12 @@ export function overlayArtboard(
           locked: op.locked ?? nextArtboard.locked,
           modes: op.modes ?? nextArtboard.modes,
         };
+        if (op.removeFlow) {
+          const { flow: _removed, ...rest } = nextArtboard;
+          nextArtboard = rest;
+        } else if (op.flow) {
+          nextArtboard = { ...nextArtboard, flow: op.flow };
+        }
         break;
       }
       case "deleteArtboard":

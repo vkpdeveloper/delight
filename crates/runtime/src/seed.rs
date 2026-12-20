@@ -244,6 +244,7 @@ fn node(
         slot: None,
         last_edited_by: None,
         last_edited_revision: 1,
+        interactions: Vec::new(),
     }
 }
 
@@ -328,6 +329,7 @@ fn artboard(id: &str, name: &str, order: &str, x: f64) -> Artboard {
         modes: BTreeMap::new(),
         locked: false,
         last_edited_by: None,
+        flow: None,
     }
 }
 

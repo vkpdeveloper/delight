@@ -67,6 +67,13 @@ export interface ArtboardRendererProps {
   loadTailwind?: TailwindSourceLoader;
   selectionColor?: string;
   onStylesStatus?: (status: StylesStatus) => void;
+  /** Layers a prototype responds to, marked in Preview. */
+  hotspots?: ReadonlySet<NodeId>;
+  /**
+   * Receives the frame's document once it is ready, and null when it goes,
+   * so a prototype player can listen to what people do inside it.
+   */
+  onDocument?: (doc: Document | null) => void;
   className?: string;
   style?: CSSProperties;
 }
@@ -94,6 +101,8 @@ export function ArtboardRenderer({
   loadTailwind = loadBundledTailwind,
   selectionColor = SELECTION_COLOR,
   onStylesStatus,
+  hotspots,
+  onDocument,
   className,
   style,
 }: ArtboardRendererProps) {
@@ -120,6 +129,8 @@ export function ArtboardRenderer({
           loadTailwind={loadTailwind}
           selectionColor={safeColor(selectionColor)}
           onStylesStatus={onStylesStatus}
+          hotspots={hotspots}
+          onDocument={onDocument}
         />
       )}
     </PreviewFrame>
@@ -146,6 +157,8 @@ function FrameContent({
   loadTailwind,
   selectionColor,
   onStylesStatus,
+  hotspots,
+  onDocument,
 }: FrameContentProps) {
   const { artboard, nodes, library } = source;
   const tree = useMemo(() => buildTree(nodes), [nodes]);
@@ -161,9 +174,18 @@ function FrameContent({
       mode,
       selection: selected,
       assetUrl,
+      hotspots,
     }),
-    [library, chosenModes, mode, selected, assetUrl],
+    [library, chosenModes, mode, selected, assetUrl, hotspots],
   );
+
+  // Hands the document to whoever plays a prototype in it.
+  const documentRef = useRef(onDocument);
+  documentRef.current = onDocument;
+  useEffect(() => {
+    documentRef.current?.(doc);
+    return () => documentRef.current?.(null);
+  }, [doc]);
   const themeCss = useMemo(() => tailwindThemeCss(library), [library]);
 
   // Project tokens, in the modes being shown.

@@ -4,7 +4,7 @@ import { createStore, type Store } from "@/shell/store";
 
 export type Theme = "light" | "dark";
 export type LeftTab = "layers" | "library" | "assets";
-export type RightTab = "design" | "activity" | "issues";
+export type RightTab = "design" | "prototype" | "activity" | "issues";
 export type Drawer = "left" | "right" | null;
 export type SheetSnap = "peek" | "half" | "full";
 export type SheetTab = "layers" | "design" | "activity" | "issues";

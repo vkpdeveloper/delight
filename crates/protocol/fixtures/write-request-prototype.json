@@ -1,0 +1,98 @@
+{
+  "type": "WriteRequest",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "operationId": "op_0193f2a4c1d2e010",
+    "expect": {
+      "generation": 3,
+      "artboards": {
+        "ab_0193f2a4c1d27210": 4,
+        "ab_0193f2a4c1d27201": 13
+      }
+    },
+    "ops": [
+      {
+        "op": "insertTsx",
+        "parent": {
+          "artboardId": "ab_0193f2a4c1d27210",
+          "nodeId": "n_0193f2a4c1d27630"
+        },
+        "position": {
+          "kind": "end"
+        },
+        "tsx": "<Button variant=\"ghost\" label=\"Edit cart\">\n  <Interaction on=\"click\" openOverlay=\"ab_0193f2a4c1d27212\" position=\"bottom\" intent=\"Change what is in the cart\" />\n</Button>"
+      },
+      {
+        "op": "patchNode",
+        "nodeId": "n_0193f2a4c1d27640",
+        "set": {},
+        "unset": [],
+        "interactions": [
+          {
+            "trigger": {
+              "kind": "click"
+            },
+            "action": {
+              "kind": "navigate",
+              "artboardId": "ab_0193f2a4c1d27211",
+              "transition": {
+                "animation": "push",
+                "from": "right",
+                "durationMs": 300,
+                "easing": "easeOut"
+              }
+            },
+            "intent": "Pay and show the receipt"
+          }
+        ]
+      },
+      {
+        "op": "insertNodes",
+        "parent": {
+          "artboardId": "ab_0193f2a4c1d27210"
+        },
+        "position": {
+          "kind": "start"
+        },
+        "nodes": [
+          {
+            "id": "n_0193f2a4c1d27650",
+            "kind": "text",
+            "name": "Back",
+            "props": {
+              "content": {
+                "kind": "string",
+                "value": "Back"
+              }
+            },
+            "interactions": [
+              {
+                "trigger": {
+                  "kind": "click"
+                },
+                "action": {
+                  "kind": "back"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "updateArtboard",
+        "artboardId": "ab_0193f2a4c1d27210",
+        "flow": {
+          "name": "Checkout",
+          "description": "From a full cart to the receipt, on a phone."
+        }
+      },
+      {
+        "op": "updateArtboard",
+        "artboardId": "ab_0193f2a4c1d27201",
+        "removeFlow": true
+      }
+    ],
+    "dryRun": false,
+    "label": "Wiring the checkout prototype"
+  }
+}

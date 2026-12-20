@@ -1,7 +1,7 @@
 //! TSX for the engine: W1-04 parses and prints the markup, W1-05 maps its
 //! classes to properties and back with the project's theme.
 
-use delight_engine::{DocumentRead, Tsx, TsxDraft, outline_markup};
+use delight_engine::{DocumentRead, Tsx, TsxDraft, TsxInteraction, outline_markup};
 use delight_protocol::{
     CollectionId, Library, ModeId, Node, NodeId, PropKey, PropValue, ProtocolError, StringValue,
 };
@@ -61,6 +61,16 @@ fn to_draft(draft: NodeDraft, theme: &Theme) -> Result<TsxDraft, ProtocolError> 
         .into_iter()
         .map(|child| to_draft(child, theme))
         .collect::<Result<Vec<_>, _>>()?;
+    let interactions = draft
+        .interactions
+        .into_iter()
+        .map(|interaction| TsxInteraction {
+            interaction: interaction.interaction,
+            screen_name: interaction.screen_name,
+            line: interaction.location.line,
+            column: interaction.location.column,
+        })
+        .collect();
     Ok(TsxDraft {
         id: draft.id,
         kind: draft.kind,
@@ -69,6 +79,7 @@ fn to_draft(draft: NodeDraft, theme: &Theme) -> Result<TsxDraft, ProtocolError> 
         instance: draft.instance,
         slot: draft.slot,
         children,
+        interactions,
     })
 }
 

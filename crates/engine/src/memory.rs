@@ -332,6 +332,17 @@ impl DocumentRead for MemoryDocument {
         })
     }
 
+    fn prototype_links_to(&self, target: &str) -> Vec<NodeId> {
+        self.nodes_matching(|node| {
+            node.interactions.iter().any(|interaction| {
+                interaction
+                    .artboard()
+                    .is_some_and(|id| id.as_str() == target)
+                    || interaction.node().is_some_and(|id| id.as_str() == target)
+            })
+        })
+    }
+
     fn receipt(&self, operation_id: &OperationId) -> Option<Receipt> {
         self.receipts.get(operation_id).cloned()
     }

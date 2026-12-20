@@ -16,6 +16,14 @@ pub enum AttrValue {
     Flag,
     /// `name={<>...</>}`, for named slots.
     Jsx(Vec<Child>),
+    /// `name={(params) => statement}`, such as an event handler. Several
+    /// statements, or `block`, give it a body of its own lines:
+    /// `name={(params) => {` ... `}}`.
+    Arrow {
+        params: String,
+        statements: Vec<String>,
+        block: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +58,12 @@ pub enum Child {
     Text {
         text: String,
         node: Option<NodeId>,
+    },
+    /// `{condition && <element />}`: a layer shown only while `condition`
+    /// holds, such as one a prototype interaction shows or hides.
+    Conditional {
+        condition: String,
+        child: Box<Child>,
     },
 }
 
@@ -94,6 +108,14 @@ fn inline_attr(attr: &Attr) -> Option<String> {
         AttrValue::Expr(expr) => format!("{}={{{expr}}}", attr.name),
         AttrValue::Flag => attr.name.clone(),
         AttrValue::Jsx(_) => return None,
+        AttrValue::Arrow {
+            params,
+            statements,
+            block,
+        } => match statements.as_slice() {
+            [only] if !block => format!("{}={{({params}) => {only}}}", attr.name),
+            _ => return None,
+        },
     })
 }
 
@@ -142,7 +164,38 @@ impl Printer {
                 self.record(node, indent * 2, "#text");
                 self.line(indent, &text(value));
             }
+            Child::Conditional { condition, child } => self.conditional(condition, child, indent),
         }
+    }
+
+    /// `{condition && <element />}` on one line when it fits, otherwise
+    /// with the element on its own lines inside `{condition && (` ... `)}`.
+    fn conditional(&mut self, condition: &str, child: &Child, indent: usize) {
+        let prefix = format!("{{{condition} && ");
+        let column = indent * 2;
+        match child {
+            Child::Element(el) => {
+                if let Some(flat) = flat_element(el) {
+                    let width = column + prefix.chars().count() + flat.chars().count() + 1;
+                    if width <= MAX_WIDTH {
+                        let at = column + prefix.chars().count();
+                        self.record(&el.node, at, &el.tag);
+                        self.record_inline_slots(el, at);
+                        self.line(indent, &format!("{prefix}{flat}}}"));
+                        return;
+                    }
+                }
+            }
+            Child::Text { text: value, node } => {
+                self.record(node, column + prefix.chars().count(), "#text");
+                self.line(indent, &format!("{prefix}{}}}", json_string(value)));
+                return;
+            }
+            Child::Conditional { .. } => {}
+        }
+        self.line(indent, &format!("{prefix}("));
+        self.child(child, indent + 1);
+        self.line(indent, ")}");
     }
 
     /// Prints an element the way Prettier and Biome lay out JSX, so the
@@ -220,6 +273,18 @@ impl Printer {
                         self.line(indent + 2, "</>");
                     }
                     self.line(indent + 1, "}");
+                }
+                (
+                    AttrValue::Arrow {
+                        params, statements, ..
+                    },
+                    None,
+                ) => {
+                    self.line(indent + 1, &format!("{}={{({params}) => {{", attr.name));
+                    for statement in statements {
+                        self.line(indent + 2, &format!("{statement};"));
+                    }
+                    self.line(indent + 1, "}}");
                 }
                 (_, None) => {}
             }
@@ -452,5 +517,65 @@ mod tests {
                 .all(|l| l.len() <= 80 && l.starts_with("  word"))
         );
         assert_eq!(lines[lines.len() - 1], "</p>");
+    }
+
+    fn handler(statements: &[&str]) -> Attr {
+        Attr {
+            name: "onClick".to_owned(),
+            value: AttrValue::Arrow {
+                params: String::new(),
+                statements: statements.iter().map(|s| (*s).to_owned()).collect(),
+                block: false,
+            },
+        }
+    }
+
+    #[test]
+    fn prints_handlers_and_conditions() {
+        assert_eq!(
+            print(&el("button", vec![handler(&["setOpen(true)"])], vec![])),
+            "<button onClick={() => setOpen(true)} />\n"
+        );
+        assert_eq!(
+            print(&el(
+                "button",
+                vec![handler(&["setOpen(true)", "onPay?.()"])],
+                words("Pay")
+            )),
+            "<button\n  onClick={() => {\n    setOpen(true);\n    onPay?.();\n  }}\n>\n  Pay\n</button>\n"
+        );
+        let block = Attr {
+            name: "ref".to_owned(),
+            value: AttrValue::Arrow {
+                params: "element".to_owned(),
+                statements: vec!["menuRef.current = element".to_owned()],
+                block: true,
+            },
+        };
+        assert_eq!(
+            print(&el("nav", vec![block], vec![])),
+            "<nav\n  ref={(element) => {\n    menuRef.current = element;\n  }}\n/>\n"
+        );
+
+        let menu = |children: Vec<Child>| Child::Conditional {
+            condition: "menuVisible".to_owned(),
+            child: Box::new(Child::Element(Element {
+                node: id("n_menu0001"),
+                tag: "nav".to_owned(),
+                attrs: vec![],
+                children,
+            })),
+        };
+        let mut printer = Printer::new();
+        printer.child(&menu(vec![]), 1);
+        let (out, locations) = printer.finish();
+        assert_eq!(out, "  {menuVisible && <nav />}\n");
+        assert_eq!((locations[0].line, locations[0].column), (1, 19));
+
+        let mut printer = Printer::new();
+        printer.child(&menu(words("Menu")), 0);
+        let (out, locations) = printer.finish();
+        assert_eq!(out, "{menuVisible && (\n  <nav>Menu</nav>\n)}\n");
+        assert_eq!((locations[0].line, locations[0].column), (2, 3));
     }
 }

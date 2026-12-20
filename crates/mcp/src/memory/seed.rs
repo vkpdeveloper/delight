@@ -100,6 +100,7 @@ fn node(spec: NodeSpec<'_>) -> Node {
         slot: None,
         last_edited_by: None,
         last_edited_revision: 1,
+        interactions: Vec::new(),
     }
 }
 
@@ -510,6 +511,7 @@ fn artboard(id: &str, name: &str, order: &str, x: f64, revision: u64) -> Artboar
         modes: BTreeMap::new(),
         locked: false,
         last_edited_by: None,
+        flow: None,
     }
 }
 
@@ -537,6 +539,7 @@ pub fn atom() -> ProjectState {
             locked: None,
             set: props(&[("color", token(VAR_FOREGROUND))]),
             unset: Vec::new(),
+            interactions: None,
         })],
     };
     ProjectState {

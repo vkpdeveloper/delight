@@ -1,0 +1,21 @@
+{
+  "type": "Artboard",
+  "value": {
+    "id": "ab_0193f2a4c1d27210",
+    "pageId": "pg_0193f2a4c1d27101",
+    "name": "Checkout / Cart",
+    "order": "a3",
+    "x": 0,
+    "y": 1200,
+    "width": 390,
+    "height": 844,
+    "revision": 4,
+    "modes": {},
+    "locked": false,
+    "lastEditedBy": "act_0193f2a4c1d27702",
+    "flow": {
+      "name": "Checkout",
+      "description": "From a full cart to the receipt, on a phone."
+    }
+  }
+}

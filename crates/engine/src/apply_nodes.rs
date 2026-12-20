@@ -1,6 +1,7 @@
 //! Node operations.
 
 use crate::errors::{Result, at, invalid_op, join};
+use crate::prototype::{check_interactions, normalized, resolve_tsx};
 use crate::read::{DocumentRead, sorted_children};
 use crate::staged::{Siblings, Staged, bounds, new_keys};
 use crate::tokens::{literal_prop, resolve_variable};
@@ -11,9 +12,9 @@ use crate::validate::{
 };
 use delight_protocol::{
     Artboard, ArtboardId, DEFAULT_SLOT, DeleteNodes, DuplicateNodes, EntityKind, ErrorCode,
-    InsertNodes, InsertTsx, InstanceData, MoveNodes, NewNode, Node, NodeId, NodeKind, Parent,
-    PatchNode, Position, PropKey, PropValue, ReplaceTsx, SetInstance, UnbindProps, UnwrapNode,
-    WrapNodes,
+    InsertNodes, InsertTsx, InstanceData, Interaction, MoveNodes, NewNode, Node, NodeId, NodeKind,
+    Parent, PatchNode, Position, PropKey, PropValue, ReplaceTsx, SetInstance, UnbindProps,
+    UnwrapNode, WrapNodes, remap_interactions,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,8 +27,18 @@ pub(crate) struct Draft {
     pub instance: Option<InstanceData>,
     pub slot: Option<String>,
     pub children: Vec<Draft>,
+    /// Normalized, with screens written by name already resolved.
+    pub interactions: Vec<Interaction>,
     /// Where errors about this draft point.
     pub path: String,
+}
+
+/// A layer whose new interactions are checked once the whole op is placed,
+/// so an interaction may name a layer written later in the same markup.
+struct PendingCheck {
+    id: NodeId,
+    before: Vec<Interaction>,
+    path: String,
 }
 
 fn siblings_of(nodes: &[Node]) -> Siblings {
@@ -131,6 +142,7 @@ impl Staged<'_> {
                     .iter()
                     .map(|child| build(*child, nodes, ids, children, path))
                     .collect(),
+                interactions: normalized(&node.interactions),
                 path: format!("{path}[{index}]"),
             }
         }
@@ -140,12 +152,14 @@ impl Staged<'_> {
             .collect())
     }
 
-    /// New drafts from compiled TSX. Every `data-id` must be unused.
+    /// New drafts from compiled TSX. Every `data-id` must be unused. Screens
+    /// written by name resolve against `artboard_id`'s page first.
     fn drafts_from_tsx(
         &self,
         drafts: Vec<TsxDraft>,
         path: &str,
         seen: &mut BTreeSet<NodeId>,
+        artboard_id: &ArtboardId,
     ) -> Result<Vec<Draft>> {
         drafts
             .into_iter()
@@ -170,7 +184,8 @@ impl Staged<'_> {
                     props: draft.props,
                     instance: draft.instance,
                     slot: draft.slot,
-                    children: self.drafts_from_tsx(draft.children, path, seen)?,
+                    interactions: resolve_tsx(self, draft.interactions, artboard_id)?,
+                    children: self.drafts_from_tsx(draft.children, path, seen, artboard_id)?,
                     path: path.to_owned(),
                 })
             })
@@ -188,8 +203,20 @@ impl Staged<'_> {
         let siblings = sorted_children(self, &artboard.id, parent.node_id.as_ref());
         let (before, after) = bounds(&siblings_of(&siblings), position, "position")?;
         let keys = new_keys(before.as_deref(), after.as_deref(), drafts.len())?;
+        let mut pending = Vec::new();
         for (draft, key) in drafts.into_iter().zip(keys) {
-            self.place_draft(draft, &artboard.id, parent_node.as_ref(), key)?;
+            self.place_draft(draft, &artboard.id, parent_node.as_ref(), key, &mut pending)?;
+        }
+        self.check_pending(pending)
+    }
+
+    /// Checks the interactions of layers an op placed, now that every layer
+    /// of the op exists.
+    fn check_pending(&self, pending: Vec<PendingCheck>) -> Result<()> {
+        for check in pending {
+            if let Some(node) = self.node(&check.id) {
+                check_interactions(self, &node, &check.before, &check.path)?;
+            }
         }
         Ok(())
     }
@@ -200,6 +227,7 @@ impl Staged<'_> {
         artboard_id: &ArtboardId,
         parent: Option<&Node>,
         order: String,
+        pending: &mut Vec<PendingCheck>,
     ) -> Result<()> {
         // Inside an instance a layer fills the default slot unless it names
         // one; `check_node` rejects a slot the parent does not declare.
@@ -223,16 +251,24 @@ impl Staged<'_> {
             slot,
             last_edited_by: None,
             last_edited_revision: 0,
+            interactions: draft.interactions,
         };
         check_node(self, &node, parent, &draft.path)?;
         if !draft.children.is_empty() {
             check_can_hold_children(&node, &draft.path)?;
         }
+        if !node.interactions.is_empty() {
+            pending.push(PendingCheck {
+                id: node.id.clone(),
+                before: Vec::new(),
+                path: join(&draft.path, "interactions"),
+            });
+        }
         self.record_created(EntityKind::Node, node.id.to_string());
         self.set_node(node.clone())?;
         let keys = new_keys(None, None, draft.children.len())?;
         for (child, key) in draft.children.into_iter().zip(keys) {
-            self.place_draft(child, artboard_id, Some(&node), key)?;
+            self.place_draft(child, artboard_id, Some(&node), key, pending)?;
         }
         Ok(())
     }
@@ -251,15 +287,23 @@ impl Staged<'_> {
                 "The markup has no elements.",
             ));
         }
-        let drafts = self.drafts_from_tsx(compiled, "tsx", &mut BTreeSet::new())?;
+        let drafts = self.drafts_from_tsx(
+            compiled,
+            "tsx",
+            &mut BTreeSet::new(),
+            &op.parent.artboard_id,
+        )?;
         self.insert_drafts(&op.parent, &op.position, drafts)
     }
 
     pub(crate) fn patch_node(&mut self, op: &PatchNode) -> Result<()> {
         let mut node = self.node_or_err(&op.node_id, "nodeId")?;
         self.open_artboard(&node.artboard_id, "nodeId")?;
-        let only_lock =
-            op.name.is_none() && op.visible.is_none() && op.set.is_empty() && op.unset.is_empty();
+        let only_lock = op.name.is_none()
+            && op.visible.is_none()
+            && op.set.is_empty()
+            && op.unset.is_empty()
+            && op.interactions.is_none();
         if node.locked && !only_lock {
             return Err(crate::errors::locked(
                 "nodeId",
@@ -294,8 +338,15 @@ impl Staged<'_> {
         for key in &op.unset {
             node.props.remove(key);
         }
+        let before = node.interactions.clone();
+        if let Some(interactions) = &op.interactions {
+            node.interactions = normalized(interactions);
+        }
         let parent = node.parent_id.as_ref().and_then(|id| self.node(id));
         check_node(self, &node, parent.as_ref(), "")?;
+        if op.interactions.is_some() {
+            check_interactions(self, &node, &before, "interactions")?;
+        }
         self.set_node(node)
     }
 
@@ -400,8 +451,10 @@ impl Staged<'_> {
             slot: resolve_slot(self, parent.as_ref(), slot_hint),
             last_edited_by: None,
             last_edited_revision: 0,
+            interactions: normalized(&op.wrapper.interactions),
         };
         check_node(self, &wrapper, parent.as_ref(), "wrapper")?;
+        check_interactions(self, &wrapper, &[], "wrapper.interactions")?;
         self.record_created(EntityKind::Node, wrapper.id.to_string());
         let keys = new_keys(None, None, nodes.len())?;
         // Move the wrapped layers first so the wrapper can take the first
@@ -525,6 +578,8 @@ impl Staged<'_> {
                 copy.id = new_ids[&node.id].clone();
                 copy.artboard_id = artboard_id.clone();
                 copy.locked = false;
+                // Interactions on a layer inside the copy work on the copy.
+                remap_interactions(&mut copy.interactions, &new_ids);
                 if position == 0 {
                     copy.parent_id = parent.as_ref().map(|parent| parent.id.clone());
                     copy.order = key.clone();
@@ -667,6 +722,7 @@ impl Staged<'_> {
             .collect();
         let parent = root.parent_id.as_ref().and_then(|id| self.node(id));
         let mut kept = BTreeSet::new();
+        let mut pending = Vec::new();
         self.replace_draft(
             draft,
             root.id.clone(),
@@ -674,15 +730,17 @@ impl Staged<'_> {
             root.order.clone(),
             &existing,
             &mut kept,
+            &mut pending,
         )?;
         for id in existing.keys() {
             if !kept.contains(id) {
                 self.remove_node(id)?;
             }
         }
-        Ok(())
+        self.check_pending(pending)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn replace_draft(
         &mut self,
         draft: TsxDraft,
@@ -691,6 +749,7 @@ impl Staged<'_> {
         order: String,
         existing: &BTreeMap<NodeId, Node>,
         kept: &mut BTreeSet<NodeId>,
+        pending: &mut Vec<PendingCheck>,
     ) -> Result<()> {
         let base = existing.get(&id);
         kept.insert(id.clone());
@@ -703,6 +762,18 @@ impl Staged<'_> {
         let slot = match &draft.slot {
             Some(slot) => Some(slot.clone()),
             None => resolve_slot(self, parent, base.and_then(|base| base.slot.as_deref())),
+        };
+        let before: Vec<Interaction> = base
+            .map(|base| base.interactions.clone())
+            .unwrap_or_default();
+        // Text written straight inside an element has no tag to carry
+        // `<Interaction>`s, so markup leaves its stored ones as they are.
+        let bare_text =
+            draft.kind == NodeKind::Text && !draft.props.contains_key(&PropKey::new("tag"));
+        let interactions = if bare_text && draft.interactions.is_empty() {
+            before.clone()
+        } else {
+            resolve_tsx(self, draft.interactions, &artboard_id)?
         };
         let node = Node {
             id: id.clone(),
@@ -718,8 +789,16 @@ impl Staged<'_> {
             slot,
             last_edited_by: base.and_then(|base| base.last_edited_by.clone()),
             last_edited_revision: base.map_or(0, |base| base.last_edited_revision),
+            interactions,
         };
         check_node(self, &node, parent, "tsx")?;
+        if node.interactions != before {
+            pending.push(PendingCheck {
+                id: id.clone(),
+                before,
+                path: "tsx.interactions".to_owned(),
+            });
+        }
         if !draft.children.is_empty() {
             check_can_hold_children(&node, "tsx")?;
         }
@@ -778,7 +857,15 @@ impl Staged<'_> {
         for ((child, child_id), child_order) in
             draft.children.into_iter().zip(child_ids).zip(orders)
         {
-            self.replace_draft(child, child_id, Some(&node), child_order, existing, kept)?;
+            self.replace_draft(
+                child,
+                child_id,
+                Some(&node),
+                child_order,
+                existing,
+                kept,
+                pending,
+            )?;
         }
         Ok(())
     }

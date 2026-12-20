@@ -362,6 +362,12 @@ impl Batch<'_> {
                 for key in &patch.unset {
                     node.props.remove(key);
                 }
+                if let Some(interactions) = &patch.interactions {
+                    node.interactions = interactions
+                        .iter()
+                        .map(delight_protocol::Interaction::normalized)
+                        .collect();
+                }
                 let artboard = node.artboard_id.clone();
                 self.summary.updated += 1;
                 self.touch_node(&patch.node_id, &artboard);
@@ -520,6 +526,7 @@ impl Batch<'_> {
                     modes: create.modes.clone(),
                     locked: false,
                     last_edited_by: Some(actor.id.clone()),
+                    flow: None,
                 });
                 self.new_artboard(id.clone());
                 self.created(EntityKind::Artboard, id.to_string());
@@ -558,6 +565,19 @@ impl Batch<'_> {
                 }
                 if let Some(locked) = update.locked {
                     artboard.locked = locked;
+                }
+                if update.remove_flow && update.flow.is_some() {
+                    return Err(op_error(
+                        index,
+                        ErrorCode::InvalidOp,
+                        "Give `flow` or `removeFlow`, not both.",
+                    ));
+                }
+                if let Some(flow) = &update.flow {
+                    artboard.flow = Some(flow.clone());
+                }
+                if update.remove_flow {
+                    artboard.flow = None;
                 }
                 self.touched.insert(update.artboard_id.clone());
                 if self.focus_artboard.is_none() {
@@ -653,6 +673,8 @@ impl Batch<'_> {
                     modes: original.modes.clone(),
                     locked: false,
                     last_edited_by: Some(actor.id.clone()),
+                    // A copy is another screen, not the start of the same flow.
+                    flow: None,
                 };
                 self.state.artboards.push(copy);
                 self.new_artboard(id.clone());
@@ -1115,6 +1137,11 @@ impl Batch<'_> {
                 slot: new.slot.clone(),
                 last_edited_by: None,
                 last_edited_revision: 0,
+                interactions: new
+                    .interactions
+                    .iter()
+                    .map(delight_protocol::Interaction::normalized)
+                    .collect(),
             });
             self.created(EntityKind::Node, id.to_string());
             self.touch_node(id, artboard);
@@ -1169,6 +1196,10 @@ impl Batch<'_> {
             if parent.is_some() {
                 copy.parent_id = parent;
             }
+        }
+        // Interactions that name a layer inside the copy name its copy.
+        for copy in &mut copies {
+            delight_protocol::remap_interactions(&mut copy.interactions, &mapping);
         }
         for copy in copies {
             if report {

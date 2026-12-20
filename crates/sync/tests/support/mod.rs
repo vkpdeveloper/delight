@@ -111,6 +111,7 @@ impl MemoryProject {
                     modes: BTreeMap::new(),
                     locked: false,
                     last_edited_by: None,
+                    flow: None,
                 };
                 (artboard.id.clone(), artboard)
             })
@@ -187,6 +188,7 @@ impl MemoryProject {
             slot: None,
             last_edited_by: None,
             last_edited_revision: 0,
+            interactions: Vec::new(),
         });
         node.name = format!("{label} at {}", artboard.revision);
         node.last_edited_by = Some(actor.id.clone());

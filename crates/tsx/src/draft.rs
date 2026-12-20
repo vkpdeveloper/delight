@@ -1,7 +1,7 @@
 //! Node drafts: what markup says a node should be, before the write engine
 //! turns it into stored nodes.
 
-use delight_protocol::{AssetId, InstanceData, NodeId, NodeKind};
+use delight_protocol::{ArtboardId, AssetId, InstanceData, Interaction, NodeId, NodeKind};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -64,10 +64,55 @@ pub struct NodeDraft {
     pub slot: Option<String>,
     #[serde(default)]
     pub children: Vec<NodeDraft>,
+    /// The `<Interaction>` elements written inside the element, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<InteractionDraft>,
     /// Where the node starts in the markup. Default for drafts built from
     /// stored nodes.
     #[serde(skip)]
     pub location: Location,
+}
+
+/// The screen ID an interaction holds while its screen is still a name.
+pub const UNRESOLVED_SCREEN: &str = "ab_unresolved";
+
+/// One `<Interaction>` as markup writes it.
+///
+/// A screen may be written by name (`navigate="Receipt"`). The interaction
+/// then holds [`UNRESOLVED_SCREEN`] as its screen and `screen_name` says
+/// which name to look up; the write engine resolves it against the project.
+/// Equality ignores [`InteractionDraft::location`].
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InteractionDraft {
+    pub interaction: Interaction,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen_name: Option<String>,
+    /// Where the `<Interaction>` starts in the markup.
+    #[serde(skip)]
+    pub location: Location,
+}
+
+impl PartialEq for InteractionDraft {
+    fn eq(&self, other: &Self) -> bool {
+        self.interaction == other.interaction && self.screen_name == other.screen_name
+    }
+}
+
+impl InteractionDraft {
+    /// The draft of a stored interaction, whose screen is already an ID.
+    pub fn stored(interaction: Interaction) -> Self {
+        Self {
+            interaction,
+            screen_name: None,
+            location: Location::default(),
+        }
+    }
+
+    /// The placeholder screen of an interaction written with a screen name.
+    pub fn unresolved_screen() -> ArtboardId {
+        ArtboardId(UNRESOLVED_SCREEN.to_owned())
+    }
 }
 
 impl PartialEq for NodeDraft {
@@ -84,6 +129,7 @@ impl PartialEq for NodeDraft {
             && self.asset_id == other.asset_id
             && self.slot == other.slot
             && self.children == other.children
+            && self.interactions == other.interactions
     }
 }
 
@@ -103,6 +149,7 @@ impl NodeDraft {
             asset_id: None,
             slot: None,
             children: Vec::new(),
+            interactions: Vec::new(),
             location: Location::default(),
         }
     }

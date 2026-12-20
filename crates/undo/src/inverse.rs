@@ -13,8 +13,8 @@ use crate::snapshot::{Snapshot, Source};
 use crate::step::{Step, Touch};
 use delight_protocol::{
     ActorId, ArtboardId, CreateArtboard, CreatePage, CreateVariable, DeleteArtboard, DeleteNodes,
-    DeletePage, DeleteVariable, ErrorCode, Expectations, InsertNodes, MoveArtboard, MoveNodes,
-    MovePage, NewNode, Node, NodeId, Op, OpScope, PageId, Parent, PatchNode, PropKey,
+    DeletePage, DeleteVariable, ErrorCode, Expectations, InsertNodes, Interaction, MoveArtboard,
+    MoveNodes, MovePage, NewNode, Node, NodeId, Op, OpScope, PageId, Parent, PatchNode, PropKey,
     ProtocolError, RenamePage, RenameProject, SetInstance, UpdateArtboard, UpdateVariable,
 };
 use serde_json::Value;
@@ -99,6 +99,13 @@ pub fn snapshot_for<S: Source + ?Sized>(
                         if let Some(parent) = &node.parent_id {
                             snapshot.find_node(source, parent)?;
                         }
+                    }
+                }
+                // Undo writes an interaction back only while the layer it
+                // names exists, so it has to know where those layers are.
+                if let Some(Record::Node(node)) = &touch.before {
+                    for target in node.interactions.iter().filter_map(Interaction::node) {
+                        snapshot.find_node(source, target)?;
                     }
                 }
                 snapshot.find_node(source, id)?;
@@ -296,6 +303,27 @@ impl<'a> Builder<'a> {
             Some(touch) => touch.before.is_some(),
             None => self.current(entity).is_some(),
         }
+    }
+
+    /// The interactions of `old` undo can write back: the ones still
+    /// stored, and the ones whose screen and layer exist once the undo is
+    /// done. A link to something deleted since can't be written again, so
+    /// it stays out rather than stopping the whole undo.
+    fn restorable_interactions(&self, old: &Node, now: Option<&Node>) -> Vec<Interaction> {
+        old.interactions
+            .iter()
+            .filter(|interaction| {
+                let kept = now.is_some_and(|now| now.interactions.contains(interaction));
+                let screen = interaction
+                    .artboard()
+                    .is_none_or(|id| self.exists_after_undo(&Entity::Artboard(id.clone())));
+                let layer = interaction
+                    .node()
+                    .is_none_or(|id| self.exists_after_undo(&Entity::Node(id.clone())));
+                kept || (screen && layer)
+            })
+            .cloned()
+            .collect()
     }
 
     // ---- Checks ----
@@ -587,6 +615,12 @@ impl<'a> Builder<'a> {
                 page_id: artboard.page_id.clone(),
                 position: at_index(index),
             }));
+            if let Some(flow) = &artboard.flow {
+                out.main.push(Op::UpdateArtboard(UpdateArtboard {
+                    flow: Some(flow.clone()),
+                    ..update_artboard(&artboard.id)
+                }));
+            }
             if artboard.locked {
                 out.lock_artboards.insert(artboard.id.clone());
             }
@@ -626,6 +660,7 @@ impl<'a> Builder<'a> {
             };
             let changed = touch.changed_fields();
             let field = |name: &str| changed.contains_key(name);
+            let flow_back = field("flow") && now.flow != old.flow;
             let update = UpdateArtboard {
                 artboard_id: old.id.clone(),
                 name: (field("name") && now.name != old.name).then(|| old.name.clone()),
@@ -635,13 +670,16 @@ impl<'a> Builder<'a> {
                 height: (field("height") && now.height != old.height).then_some(old.height),
                 modes: (field("modes") && now.modes != old.modes).then(|| old.modes.clone()),
                 locked: None,
+                flow: if flow_back { old.flow.clone() } else { None },
+                remove_flow: flow_back && old.flow.is_none(),
             };
             let any = update.name.is_some()
                 || update.x.is_some()
                 || update.y.is_some()
                 || update.width.is_some()
                 || update.height.is_some()
-                || update.modes.is_some();
+                || update.modes.is_some()
+                || flow_back;
             if any {
                 out.open_artboards.insert(old.id.clone());
                 out.main.push(Op::UpdateArtboard(update));
@@ -772,19 +810,20 @@ impl<'a> Builder<'a> {
                     props: node.props.clone(),
                     instance: node.instance.clone(),
                     slot: node.slot.clone(),
+                    // Written once every layer is back, so a link may name
+                    // a layer another insert of this undo brings back.
+                    interactions: Vec::new(),
                 });
                 tree.set(&node.id, node.parent_id.clone(), &artboard);
                 if nested && let Some(parent) = &node.parent_id {
                     lists.place(&Slot::Inside(parent.clone()), node.id.as_str(), &node.order);
                 }
-                if !node.visible {
+                let interactions = self.restorable_interactions(node, None);
+                if !node.visible || !interactions.is_empty() {
                     out.after_insert.push(Op::PatchNode(PatchNode {
-                        node_id: node.id.clone(),
-                        name: None,
-                        visible: Some(false),
-                        locked: None,
-                        set: BTreeMap::new(),
-                        unset: Vec::new(),
+                        visible: (!node.visible).then_some(false),
+                        interactions: (!interactions.is_empty()).then_some(interactions),
+                        ..patch_node(&node.id)
                     }));
                 }
                 if node.locked {
@@ -938,6 +977,9 @@ impl<'a> Builder<'a> {
                     None => unset.push(key),
                 }
             }
+            let interactions = (field("interactions") && now.interactions != old.interactions)
+                .then(|| self.restorable_interactions(old, Some(&now)))
+                .filter(|list| *list != now.interactions);
             let patch = PatchNode {
                 node_id: old.id.clone(),
                 name: (field("name") && now.name != old.name).then(|| old.name.clone()),
@@ -945,11 +987,13 @@ impl<'a> Builder<'a> {
                 locked: None,
                 set,
                 unset,
+                interactions,
             };
             if patch.name.is_some()
                 || patch.visible.is_some()
                 || !patch.set.is_empty()
                 || !patch.unset.is_empty()
+                || patch.interactions.is_some()
             {
                 out.open_nodes.insert(old.id.clone());
                 out.open_artboards.insert(now.artboard_id.clone());
@@ -1172,14 +1216,8 @@ impl Ops {
                 .is_some_and(|artboard| artboard.locked)
             {
                 ops.push(Op::UpdateArtboard(UpdateArtboard {
-                    artboard_id: id.clone(),
-                    name: None,
-                    x: None,
-                    y: None,
-                    width: None,
-                    height: None,
-                    modes: None,
                     locked: Some(false),
+                    ..update_artboard(id)
                 }));
                 let stays = !self.keep_open_artboards.contains(id)
                     && !builder.created(&Entity::Artboard(id.clone()))
@@ -1192,12 +1230,8 @@ impl Ops {
         for id in &self.open_nodes {
             if snapshot.node(id).is_some_and(|node| node.locked) {
                 ops.push(Op::PatchNode(PatchNode {
-                    node_id: id.clone(),
-                    name: None,
-                    visible: None,
                     locked: Some(false),
-                    set: BTreeMap::new(),
-                    unset: Vec::new(),
+                    ..patch_node(id)
                 }));
                 let stays = !self.keep_open_nodes.contains(id)
                     && !builder.created(&Entity::Node(id.clone()))
@@ -1212,29 +1246,48 @@ impl Ops {
         ops.extend(self.late);
         for id in relock_nodes {
             ops.push(Op::PatchNode(PatchNode {
-                node_id: id,
-                name: None,
-                visible: None,
                 locked: Some(true),
-                set: BTreeMap::new(),
-                unset: Vec::new(),
+                ..patch_node(&id)
             }));
         }
         for id in relock_artboards {
             ops.push(Op::UpdateArtboard(UpdateArtboard {
-                artboard_id: id,
-                name: None,
-                x: None,
-                y: None,
-                width: None,
-                height: None,
-                modes: None,
                 locked: Some(true),
+                ..update_artboard(&id)
             }));
         }
 
         let expect = expectations(snapshot, &ops);
         Plan { ops, expect }
+    }
+}
+
+/// An artboard update that changes nothing yet.
+fn update_artboard(id: &ArtboardId) -> UpdateArtboard {
+    UpdateArtboard {
+        artboard_id: id.clone(),
+        name: None,
+        x: None,
+        y: None,
+        width: None,
+        height: None,
+        modes: None,
+        locked: None,
+        flow: None,
+        remove_flow: false,
+    }
+}
+
+/// A layer patch that changes nothing yet.
+fn patch_node(id: &NodeId) -> PatchNode {
+    PatchNode {
+        node_id: id.clone(),
+        name: None,
+        visible: None,
+        locked: None,
+        set: BTreeMap::new(),
+        unset: Vec::new(),
+        interactions: None,
     }
 }
 

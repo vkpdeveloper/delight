@@ -67,6 +67,17 @@ impl RecheckScope {
         self.add(artboard_id, Some(BTreeSet::from([node_id])));
     }
 
+    /// Adds the layers whose prototype interactions name `target` (an
+    /// artboard or node ID), so a link that broke or came back is checked
+    /// again on the layer that holds it.
+    fn add_links_to(&mut self, view: &dyn DocumentRead, target: &str) {
+        for node_id in view.prototype_links_to(target) {
+            if let Some(node) = view.node(&node_id) {
+                self.add_node(node.artboard_id, node.id);
+            }
+        }
+    }
+
     fn add_definition(&mut self, component_id: ComponentId) {
         match &mut self.definitions {
             Some(None) => {}
@@ -82,6 +93,8 @@ impl RecheckScope {
     ///
     /// - a changed node is rechecked on its artboard;
     /// - a changed artboard (its modes, its size) is rechecked whole;
+    /// - a node or artboard that changed, appeared or was removed rechecks
+    ///   every layer whose prototype interactions name it;
     /// - a changed component definition is rechecked, with every artboard
     ///   holding one of its instances;
     /// - a changed token or collection rechecks everything, since values
@@ -121,14 +134,20 @@ impl RecheckScope {
             match change {
                 Change::NodeUpserted(changed) => {
                     scope.add_node(changed.node.artboard_id.clone(), changed.node.id.clone());
+                    scope.add_links_to(view, changed.node.id.as_str());
                 }
                 Change::ArtboardUpserted(changed) => {
                     let id = changed.artboard.id.clone();
+                    scope.add_links_to(view, id.as_str());
                     if whole(&id) {
                         scope.add(id, None);
                     } else {
                         scope.add(id, Some(BTreeSet::new()));
                     }
+                }
+                Change::NodeRemoved(removed) | Change::ArtboardRemoved(removed) => {
+                    scope.refresh = true;
+                    scope.add_links_to(view, &removed.id);
                 }
                 Change::ComponentUpserted(changed) => {
                     let id = changed.component.id.clone();
@@ -149,10 +168,7 @@ impl RecheckScope {
                     scope.refresh = true;
                     scope.new_exceptions.insert(changed.exception.id.clone());
                 }
-                Change::NodeRemoved(_)
-                | Change::ArtboardRemoved(_)
-                | Change::PageRemoved(_)
-                | Change::ExceptionRemoved(_) => scope.refresh = true,
+                Change::PageRemoved(_) | Change::ExceptionRemoved(_) => scope.refresh = true,
                 Change::ProjectUpdated(_)
                 | Change::PageUpserted(_)
                 | Change::AssetUpserted(_)

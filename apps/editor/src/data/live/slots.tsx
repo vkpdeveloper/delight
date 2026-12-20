@@ -29,6 +29,7 @@ import {
 } from "@/features/library";
 import { PagesPanel } from "@/features/pages";
 import { PresenceList } from "@/features/presence";
+import { LivePrototypeSlot } from "@/features/prototype/live";
 import {
   ComponentThumbnail,
   ThumbnailProvider,
@@ -417,6 +418,7 @@ export const LIVE_SLOTS: ShellSlots = {
   library: LibrarySlot,
   assets: AssetsSlot,
   inspector: InspectorSlot,
+  prototype: LivePrototypeSlot,
   activity: LiveAttributionSlot,
   presence: PresenceSlot,
   issues: LiveIssuesSlot,

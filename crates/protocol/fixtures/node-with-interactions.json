@@ -1,0 +1,151 @@
+{
+  "type": "Node",
+  "value": {
+    "id": "n_0193f2a4c1d27640",
+    "artboardId": "ab_0193f2a4c1d27210",
+    "parentId": "n_0193f2a4c1d27630",
+    "order": "a1",
+    "kind": "instance",
+    "name": "Pay now",
+    "visible": true,
+    "locked": false,
+    "props": {},
+    "instance": {
+      "componentId": "cmp_0193f2a4c1d27502",
+      "variants": {
+        "variant": "default"
+      },
+      "props": {
+        "label": "Pay now"
+      }
+    },
+    "lastEditedBy": "act_0193f2a4c1d27702",
+    "lastEditedRevision": 4,
+    "interactions": [
+      {
+        "trigger": {
+          "kind": "click"
+        },
+        "action": {
+          "kind": "navigate",
+          "artboardId": "ab_0193f2a4c1d27211",
+          "transition": {
+            "animation": "push",
+            "from": "right",
+            "durationMs": 300,
+            "easing": "easeOut"
+          }
+        },
+        "intent": "Pay and show the receipt"
+      },
+      {
+        "trigger": {
+          "kind": "whileHovering"
+        },
+        "action": {
+          "kind": "show",
+          "nodeId": "n_0193f2a4c1d27641"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "keyDown",
+          "shortcut": "Mod+Enter"
+        },
+        "action": {
+          "kind": "openOverlay",
+          "artboardId": "ab_0193f2a4c1d27212",
+          "position": "bottom",
+          "closeOnOutsideClick": false
+        }
+      },
+      {
+        "trigger": {
+          "kind": "afterDelay",
+          "delayMs": 1500
+        },
+        "action": {
+          "kind": "set",
+          "name": "variant",
+          "value": "secondary"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "click"
+        },
+        "action": {
+          "kind": "back"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "pointerLeave"
+        },
+        "action": {
+          "kind": "toggle",
+          "nodeId": "n_0193f2a4c1d27642",
+          "name": "checked"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "whilePressing"
+        },
+        "action": {
+          "kind": "scrollTo",
+          "nodeId": "n_0193f2a4c1d27643"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "pointerEnter"
+        },
+        "action": {
+          "kind": "openUrl",
+          "url": "https://example.com/terms"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "click"
+        },
+        "action": {
+          "kind": "swapOverlay",
+          "artboardId": "ab_0193f2a4c1d27213",
+          "transition": {
+            "animation": "dissolve",
+            "durationMs": 200,
+            "easing": "linear"
+          }
+        }
+      },
+      {
+        "trigger": {
+          "kind": "click"
+        },
+        "action": {
+          "kind": "closeOverlay"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "click"
+        },
+        "action": {
+          "kind": "hide",
+          "nodeId": "n_0193f2a4c1d27641"
+        }
+      },
+      {
+        "trigger": {
+          "kind": "click"
+        },
+        "action": {
+          "kind": "toggleVisibility",
+          "nodeId": "n_0193f2a4c1d27641"
+        }
+      }
+    ]
+  }
+}

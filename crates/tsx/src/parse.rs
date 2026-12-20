@@ -1,13 +1,15 @@
 //! TSX in the accepted subset to node drafts.
 
+mod interaction;
+
 use crate::SLOT_ELEMENT;
 use crate::catalog::{Catalog, ComponentInfo};
-use crate::draft::{Location, NodeDraft};
+use crate::draft::{InteractionDraft, Location, NodeDraft};
 use crate::error::{at, closest, list, locate};
 use crate::text::{clean_jsx_text, number};
 use delight_protocol::{
-    ALLOWED_TAGS, AssetId, ComponentPropType, DEFAULT_SLOT, ErrorCode, InstanceData, MAX_TSX_BYTES,
-    NodeId, NodeKind, ProtocolError, ScalarValue,
+    ALLOWED_TAGS, AssetId, ComponentPropType, DEFAULT_SLOT, ErrorCode, INTERACTION_ELEMENT,
+    InstanceData, MAX_TSX_BYTES, NodeId, NodeKind, ProtocolError, ScalarValue,
 };
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
@@ -107,6 +109,21 @@ enum Item {
     Node(Box<NodeDraft>),
     /// `<Slot name="…">` and what fills it.
     Slot(String, Vec<Item>),
+    /// `<Interaction …/>`, which belongs to the element around it.
+    Interaction(Box<InteractionDraft>),
+}
+
+/// Takes the `<Interaction>` elements out of an element's children.
+fn split_interactions(items: Vec<Item>) -> (Vec<InteractionDraft>, Vec<Item>) {
+    let mut interactions = Vec::new();
+    let mut rest = Vec::with_capacity(items.len());
+    for item in items {
+        match item {
+            Item::Interaction(draft) => interactions.push(*draft),
+            other => rest.push(other),
+        }
+    }
+    (interactions, rest)
 }
 
 struct Parser<'s> {
@@ -236,6 +253,22 @@ impl Parser<'_> {
                 Item::Slot(name, items) => {
                     drafts.extend(self.drafts_from(items, Some(name.as_str()))?)
                 }
+                Item::Interaction(draft) => {
+                    let place = match slot {
+                        Some(_) => "directly inside `<Slot>`",
+                        None => "at the top level",
+                    };
+                    return Err(at(
+                        ErrorCode::InvalidTsx,
+                        self.source,
+                        draft.location,
+                        format!(
+                            "`<{INTERACTION_ELEMENT}>` belongs to the layer around it, so it \
+                             cannot stand {place}."
+                        ),
+                        "Put it inside the element people act on, such as `<Button label=\"Pay\"><Interaction on=\"click\" navigate=\"ab_…\" /></Button>`.",
+                    ));
+                }
             }
         }
         Ok(drafts)
@@ -255,7 +288,10 @@ impl Parser<'_> {
                     }
                 }
                 JSXChild::Element(element) => {
-                    if element.opening_element.name.to_string() == SLOT_ELEMENT {
+                    let name = element.opening_element.name.to_string();
+                    if name == INTERACTION_ELEMENT {
+                        items.push(Item::Interaction(Box::new(self.interaction(element)?)));
+                    } else if name == SLOT_ELEMENT {
                         let Some(info) = instance else {
                             return Err(self.error(
                                 element.opening_element.span,
@@ -382,6 +418,16 @@ impl Parser<'_> {
                 "Move the `<Slot>` inside the component whose slot it fills, or remove it.",
             ));
         }
+        if name == INTERACTION_ELEMENT {
+            return Err(self.error(
+                opening.span,
+                format!(
+                    "`<{INTERACTION_ELEMENT}>` belongs to the layer around it, so it cannot \
+                     stand on its own."
+                ),
+                "Put it inside the element people act on, such as `<Button label=\"Pay\"><Interaction on=\"click\" navigate=\"ab_…\" /></Button>`.",
+            ));
+        }
         if name.starts_with(|c: char| c.is_ascii_lowercase()) {
             self.layout_element(element, &name)
         } else {
@@ -457,6 +503,8 @@ impl Parser<'_> {
         }
 
         let items = self.children(&element.children, None)?;
+        let (interactions, items) = split_interactions(items);
+        draft.interactions = interactions;
         if is_image {
             if !items.is_empty() {
                 return Err(self.error(
@@ -587,6 +635,8 @@ impl Parser<'_> {
             props,
         });
         let items = self.children(&element.children, Some(info))?;
+        let (interactions, items) = split_interactions(items);
+        draft.interactions = interactions;
         draft.children = self.drafts_from(items, Some(DEFAULT_SLOT))?;
         Ok(draft)
     }

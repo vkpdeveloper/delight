@@ -370,6 +370,7 @@ impl Doc {
                         height: a.height,
                         revision: a.revision,
                         modes: a.modes.clone(),
+                        flow: a.flow.clone(),
                     })
                     .collect(),
             })
@@ -422,6 +423,7 @@ impl Doc {
             tsx: None,
             nodes: Vec::new(),
             outline: Vec::new(),
+            prototype: None,
             truncated: false,
             next_cursor: None,
         };
@@ -992,6 +994,7 @@ impl Doc {
                     modes: op.modes.clone(),
                     locked: false,
                     last_edited_by: Some(actor.clone()),
+                    flow: None,
                 };
                 self.put_artboard(t, artboard, true);
             }
@@ -1033,6 +1036,12 @@ impl Doc {
                 }
                 if let Some(locked) = op.locked {
                     artboard.locked = locked;
+                }
+                if let Some(flow) = &op.flow {
+                    artboard.flow = Some(flow.clone());
+                }
+                if op.remove_flow {
+                    artboard.flow = None;
                 }
                 artboard.last_edited_by = Some(actor.clone());
                 self.put_artboard(t, artboard, true);
@@ -1116,6 +1125,7 @@ impl Doc {
                         slot: new.slot.clone(),
                         last_edited_by: None,
                         last_edited_revision: 0,
+                        interactions: new.interactions.clone(),
                     };
                     self.put_node(t, node, actor);
                 }
@@ -1148,6 +1158,12 @@ impl Doc {
                 }
                 for (key, value) in &op.set {
                     node.props.insert(key.clone(), value.clone());
+                }
+                if let Some(interactions) = &op.interactions {
+                    node.interactions = interactions
+                        .iter()
+                        .map(delight_protocol::Interaction::normalized)
+                        .collect();
                 }
                 self.put_node(t, node, actor);
             }
@@ -1543,6 +1559,7 @@ mod tests {
             props: BTreeMap::new(),
             instance: None,
             slot: None,
+            interactions: Vec::new(),
         }
     }
 
@@ -1664,6 +1681,7 @@ mod tests {
                     locked: None,
                     set: BTreeMap::new(),
                     unset: vec![],
+                    interactions: None,
                 }),
             ],
             &[(&artboard, 1)],

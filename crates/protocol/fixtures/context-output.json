@@ -43,6 +43,10 @@
             "revision": 13,
             "modes": {
               "col_0193f2a4c1d27301": "mode_0193f2a4c1d27311"
+            },
+            "flow": {
+              "name": "Upgrade plan",
+              "description": "From billing settings to a confirmed upgrade."
             }
           },
           {
@@ -157,6 +161,14 @@
         "variants": [],
         "properties": [],
         "instanceCount": 12
+      }
+    ],
+    "flows": [
+      {
+        "artboardId": "ab_0193f2a4c1d27201",
+        "name": "Upgrade plan",
+        "description": "From billing settings to a confirmed upgrade.",
+        "screenCount": 3
       }
     ],
     "link": "/p/prj_0193f2a4c1d27000?page=pg_0193f2a4c1d27101",

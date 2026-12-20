@@ -126,6 +126,7 @@ fn text_node(artboard_id: &ArtboardId, name: &str, revision: u64) -> Node {
         slot: None,
         last_edited_by: None,
         last_edited_revision: revision,
+        interactions: Vec::new(),
     }
 }
 

@@ -9,7 +9,7 @@
 
 use crate::read::{DocumentRead, sorted_children};
 use delight_protocol::{
-    ErrorCode, InstanceData, NodeId, NodeKind, PropKey, PropValue, ProtocolError,
+    ErrorCode, InstanceData, Interaction, NodeId, NodeKind, PropKey, PropValue, ProtocolError,
 };
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -30,6 +30,21 @@ pub struct TsxDraft {
     /// The slot this element fills when its parent is an instance.
     pub slot: Option<String>,
     pub children: Vec<TsxDraft>,
+    /// The element's `<Interaction>`s, in order.
+    pub interactions: Vec<TsxInteraction>,
+}
+
+/// One `<Interaction>` from markup.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TsxInteraction {
+    pub interaction: Interaction,
+    /// The screen's name when the markup named it instead of giving its ID.
+    /// The interaction's screen is a placeholder until the engine resolves
+    /// the name, preferring an artboard on the page being written.
+    pub screen_name: Option<String>,
+    /// 1-based line and column of the `<Interaction>`, or 0 when unknown.
+    pub line: u32,
+    pub column: u32,
 }
 
 /// Compiles and prints the TSX subset.

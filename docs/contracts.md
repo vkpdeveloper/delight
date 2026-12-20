@@ -12,7 +12,7 @@ This is the prose companion to the shared contracts: the shapes every part of De
 | `crates/protocol/tests/fixtures.rs`                 | The Rust side of the fixture check.                                                                |
 | This page                                           | Conventions and flows in prose.                                                                    |
 
-The Rust modules are `ids`, `actor`, `props`, `model`, `library`, `ops`, `write`, `error`, `issues`, `history`, `link`, `sync` and `mcp`. Everything except `sync` and `mcp` is re-exported from the crate root; use `delight_protocol::sync::…` and `delight_protocol::mcp::…` for those two.
+The Rust modules are `ids`, `actor`, `props`, `model`, `library`, `ops`, `prototype`, `write`, `error`, `issues`, `history`, `link`, `sync` and `mcp`. Everything except `sync` and `mcp` is re-exported from the crate root; use `delight_protocol::sync::…` and `delight_protocol::mcp::…` for those two.
 
 Each fixture file is one example:
 
@@ -75,10 +75,11 @@ Every read returns the revisions it was made at, and every write names the revis
 
 One project is one `.delight` file. A project has pages; a page has artboards; an artboard has nodes.
 
-- **`Artboard`** has a page position (never exported), a saved `width` and `height`, a background, `modes` (the chosen mode per collection; a collection not listed uses its default mode), `locked`, its own `revision` and `lastEditedBy`.
+- **`Artboard`** has a page position (never exported), a saved `width` and `height`, a background, `modes` (the chosen mode per collection; a collection not listed uses its default mode), `locked`, its own `revision` and `lastEditedBy`. An artboard that starts a prototype flow carries `flow: {name, description}`; the key is absent otherwise.
 - **`Node`** is stored flat. Each node names its `artboardId` and its `parentId` (absent for a direct child of the artboard) and carries an `order` key. Siblings sort by `order` compared as byte strings. Order keys are fractional indexes chosen by the runtime; clients never invent them and instead say where things go with a `Position` (`end`, `start`, `index`, `before`, `after`).
 - **`NodeKind`** is `frame` (a box with layout and appearance, most layers), `group` (no layout or appearance of its own), `text`, `shape`, `image` or `instance` (a linked library component, with `instance: {componentId, variants, props}`).
 - **Slots.** A node whose parent is an instance says which slot it fills in `slot`. Children written plainly inside an instance fill the default slot, named `children` (`DEFAULT_SLOT`).
+- **Interactions.** A node may carry `interactions`, the prototype on that layer: a list of `{trigger, action, intent?}` that runs in order. The key is absent when the list is empty, so a node without a prototype stores and hashes exactly as before. Section 14 and `docs/prototypes.md` describe them.
 - **Library.** `VariableCollection` with `Mode`s (the first mode is the default); `Variable` with a `type` (`color`, `dimension`, `number`, `string`, `boolean`, `fontFamily`, `fontWeight`, `typography`, `shadow`), a `tier` (`primitive`, `semantic`, `component`), a value for every mode and a public `cssName` such as `--primary`. A value in one mode is either a literal of the variable's type or `{"kind": "alias", "variableId": …}`. `ComponentDefinition` has typed properties, variant axes with complete Tailwind class strings, named slots, override rules, base classes and its TSX source. `Asset` is an image or font, deduplicated by content hash.
 
 ## 6. Properties and the registry
@@ -118,6 +119,7 @@ Every change to a project, from an agent, the editor or the runtime's own jobs, 
 - **Replay.** Retrying with the same `operationId` and identical content returns the stored result with `replayed: true` and changes nothing. Different content under a used operation ID fails with `operation_id_reused`.
 - **Dry run.** `dryRun: true` validates and reports impact in `dryRun` on the result (affected definitions, instance and artboard counts, likely conflicts and active editors) without committing anything.
 - **Limits.** At most 500 ops per batch, 256 KiB of TSX per op, and an 80-character `label`. The label says what the writer is doing in a few words; it appears under an agent's cursor and in history.
+- **Prototypes.** `patchNode` with `interactions` replaces a layer's whole list (`[]` removes them all; absent leaves it alone). `insertNodes` takes `interactions` on each new node. `updateArtboard` takes `flow: {name, description}` to start or rename a flow and `removeFlow: true` to end it; both together fail. Only new or changed interactions are checked (section 14), so a link to a screen deleted later never blocks an edit.
 - **Result.** `WriteResult` returns the new `generation`, `documentRevision`, `libraryRevision` and artboard revisions, the entities `created` in op order, a design `link` to the written work and `checks`.
 - **Checks.** `checks` has three families, `structure`, `shadcn` and `visual`, each a `CheckStatus` tagged by `status`: `passed`, `failed` (with its findings), `pending` (the result attaches to this revision later), `unavailable` (no trusted checker could run, with a reason) or `skipped` (not required for this write). A saved write is not a verified design, and `unavailable` is never reported as a pass.
 
@@ -198,11 +200,11 @@ The runtime serves 15 tools, in this order. Each takes `<Tool>Input` and returns
 
 | Tool         | Changes the project | What it does                                                                                                                                                         |
 | ------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `context`    | No                  | Call first. Declares the agent's model and reasoning effort; returns pages and artboards with revisions, enforcement and rules, modes, useful components and a link. |
+| `context`    | No                  | Call first. Declares the agent's model and reasoning effort; returns pages and artboards with revisions, enforcement and rules, modes, useful components, prototype `flows` and a link. |
 | `project`    | Yes                 | List, open, create, rename, duplicate, export a copy of or close a project.                                                                                          |
 | `selection`  | No                  | What people have selected and shared, or the exact target of a design link.                                                                                          |
 | `find`       | No                  | Search pages, artboards, layer names, text, components and variables, with links.                                                                                    |
-| `read`       | No                  | Read a bounded subtree as TSX with `data-id`, as node records, or as an outline, with the revisions to write against.                                                |
+| `read`       | No                  | Read a bounded subtree as TSX with `data-id`, as node records, as an outline, or (`format: "prototype"`) as a `PrototypeMap` of screens and links, with the revisions to write against. |
 | `canvas`     | Yes                 | The page and artboard outline, or page and artboard ops as one batch.                                                                                                |
 | `write`      | Yes                 | Apply an atomic batch of ops (section 7).                                                                                                                            |
 | `tokens`     | Yes                 | Variables, collections and modes: list, get, resolve alias chains per mode, usages, and token ops.                                                                   |
@@ -212,7 +214,7 @@ The runtime serves 15 tools, in this order. Each takes `<Tool>Input` and returns
 | `lint`       | Yes                 | Run checks, list findings, apply a suggested fix or record an exception with a reason.                                                                               |
 | `history`    | Yes                 | The attributed activity log, and undo or redo of the caller's own writes.                                                                                            |
 | `checkpoint` | Yes                 | Save, list, compare, plan and perform a restore, recover one artboard, or delete a checkpoint.                                                                       |
-| `export`     | No                  | Export TSX, React and Tailwind, the design system, PNGs or a `.delight` copy, with open issues. The manifest's `nodeRefs` map each exported element to its node.     |
+| `export`     | No                  | Export TSX, React and Tailwind, the design system, PNGs or a `.delight` copy, with open issues. The manifest's `nodeRefs` map each exported element to its node, and its `interactions` list each prototype interaction with its sentence and the callback it became. |
 
 `TOOL_NAMES` lists them as `project`, `context`, `selection`, `find`, `read`, `canvas`, `write`, `tokens`, `components`, `assets`, `inspect`, `lint`, `history`, `checkpoint`, `export`; the table above puts `context` first because agents should call it first. Tool inputs with several actions are tagged by `action`.
 
@@ -240,7 +242,20 @@ The runtime serves 15 tools, in this order. Each takes `<Tool>Input` and returns
 - `data-name="…"` sets the layer name.
 - `<img src="asset:ast_…" alt="…" />` places an image asset.
 
-**Not accepted** (each fails with `invalid_tsx` and its line and column): expressions other than string, number and boolean literals; spreads; `import` or `export`; hooks, functions and event handlers; `style` props; computed or conditional `className`; script and other tags outside `ALLOWED_TAGS`. One op may carry at most 256 KiB of TSX.
+**Interactions**
+
+`<Interaction>` is Delight's own element for the prototype. It goes inside the element people act on and becomes one of that layer's `interactions`, never a layer of its own; every attribute is a static literal.
+
+- `on` is the trigger: `click`, `whileHovering`, `whilePressing`, `pointerEnter`, `pointerLeave`, `keyDown` (with `shortcut="Escape"`, a key after optional `Mod`, `Ctrl`, `Alt`, `Shift` or `Meta` joined by `+`) or `afterDelay` (with `delay={1500}`, whole milliseconds up to 60000).
+- Exactly one action attribute: `navigate`, `openOverlay` or `swapOverlay` with a screen (`"ab_…"` or the artboard's exact name, resolved on the same page first and then in the project; a name that fits several fails and lists them), bare `back` or `closeOverlay`, `scrollTo`, `show`, `hide` or `toggleVisibility` with a layer ID (`"n_…"`), `openUrl` with an `https`, `http`, `mailto` or `tel` address, `set="<axis or property>"` with `value` (a string, number or boolean literal) or `toggle="<axis or property>"`. `set` and `toggle` take `target="n_…"` to change another instance; without it they change their own layer.
+- The screen actions (`navigate`, `back`, `openOverlay`, `swapOverlay`, `closeOverlay`) take `transition`: `instant` (the same as leaving it out), `dissolve`, `push`, `slideIn`, `slideOut`, `moveIn`, `moveOut` or `smart`. With an animation they take `from` (`left`, `right`, `top` or `bottom`; directional animations only, `right` by default), `duration` (whole milliseconds up to 5000, `300` by default) and `easing` (`linear`, `easeIn`, `easeOut`, `easeInOut` or `spring`; `easeOut` by default).
+- `openOverlay` also takes `position` (`center` by default, `top`, `bottom`, `left`, `right` or `anchor`), `backdrop` and `closeOnOutsideClick` (booleans, written bare for `true` or as `={false}`).
+- `intent="…"` says what the interaction means in up to 120 characters.
+- An element that holds only text stays a text layer and keeps its interactions. `<Interaction>` cannot stand at the top level or directly inside `<Slot>`, takes no children and no `data-id`, `className` or event handlers, and a detail that does not apply to its action fails.
+
+`read` prints each layer's interactions as `<Interaction>` elements in a fixed attribute order (`on`, its `shortcut` or `delay`, the action, `value`, `target`, the overlay settings, `transition`, `from`, `duration`, `easing`, `intent`), screens by ID and defaults left out: after the words of a text layer, which then sit on their own line, and before the children of any other element. A read followed by an unchanged `replaceTsx` changes nothing; leaving the `<Interaction>` elements out of a `replaceTsx` removes them. A run of plain text inside a mixed element has no element to hold an `<Interaction>`, so it prints none and `replaceTsx` keeps what it had.
+
+**Not accepted** (each fails with `invalid_tsx` and its line and column): expressions other than string, number and boolean literals; spreads; `import` or `export`; hooks, functions and event handlers (an interaction is written with `<Interaction>`, never `onClick`); `style` props; computed or conditional `className`; script and other tags outside `ALLOWED_TAGS`. One op may carry at most 256 KiB of TSX.
 
 Example, as `read` returns it:
 
@@ -260,7 +275,18 @@ Example, as `read` returns it:
 
 ## 13. Issues, policy, history and links
 
-- **Issues.** One list for people and agents. An `Issue` has a `source` (`engine`, `delight`, `shadcnLint`, `render`, `reviewer`), a `rule` from `RULES` or a `@shadcn/lint` rule, a `severity` (`blocking`, `warning`, `suggestion`), a `status` (`open`, `resolved`, `excepted`, `stale`), the revision it was found on, `changeAuthor` and `reportedBy`, the preview `conditions` that show it, `suggestions` (preferred first, empty when no fix is certain) and an optional `rootCause` that groups findings.
+- **Issues.** One list for people and agents. Prototypes add two `delight` rules, both warnings: `prototype-broken-link` (an interaction names a screen or layer that no longer exists, or a variant or property its instance no longer has) and `prototype-keyboard-access` (a `click` or `whilePressing` interaction on a layer a keyboard cannot reach). An `Issue` has a `source` (`engine`, `delight`, `shadcnLint`, `render`, `reviewer`), a `rule` from `RULES` or a `@shadcn/lint` rule, a `severity` (`blocking`, `warning`, `suggestion`), a `status` (`open`, `resolved`, `excepted`, `stale`), the revision it was found on, `changeAuthor` and `reportedBy`, the preview `conditions` that show it, `suggestions` (preferred first, empty when no fix is certain) and an optional `rootCause` that groups findings.
 - **Policy.** `enforcement` is `explore` (findings collected, invalid markup still blocked), `guided` (the default: valid edits save at once and findings attach) or `strict` (edits are staged; a blocking finding or an unavailable required checker leaves the design unchanged). Rules can be configured per rule, and exceptions are recorded with a scope and a reason and reopen when later edits invalidate them.
 - **History.** `HistoryEntry` records each committed write with its sequence, operation ID, actor, label and summary of changes. `Checkpoint` is a named or automatic snapshot with its author and size. `VersionRef` is `current` or a `checkpoint`; `Comparison` lists artboard changes between two versions; `RestorePlan` lists what a restore would change, the expected generation and active editors.
 - **Links.** `DesignLink {projectId, pageId?, artboardId?, nodeIds, checkpointId?}` is written as `/p/<projectId>?page=<pageId>&artboard=<artboardId>&node=<id>,<id>&checkpoint=<checkpointId>`, leaving out absent parts. Links carry IDs only and never grant access. Opening one locates the target and fits it in view; a deleted target falls back to its nearest surviving parent.
+
+## 14. Prototypes
+
+A prototype is data on the design, never code: `Node.interactions` on layers and `Artboard.flow` on the screens that start a flow. `docs/prototypes.md` explains the model, how Preview plays it and how the React export keeps its meaning; the types and limits are in `crates/protocol/src/prototype.rs`.
+
+- **Limits.** At most 32 interactions per layer (`MAX_INTERACTIONS`), no two the same; `intent` up to 120 characters; a flow `name` up to 80 and its `description` up to 500; `openUrl` up to 2048 bytes; `afterDelay` up to 60 seconds; a transition up to 5 seconds.
+- **Stored form.** The engine stores each interaction normalized: a directional animation always carries `from` (`right` when none was given) and a non-directional one never does, so a read and an unchanged write agree.
+- **Checks on write.** Only a new or changed interaction is checked: its screen or layer must exist (a layer written later in the same op counts), `set` and `toggle` must name a variant axis or property of an instance with a value it accepts (`toggle` needs a boolean, or an axis or enum with two options), `openUrl` must use an allowed scheme and `keyDown` a real key. A failure names the interaction, as in `ops[0].interactions[1]` for `patchNode` or `ops[0].nodes[2].interactions[0]` for `insertNodes`, or `ops[0].tsx.interactions[0]` for markup; a screen name in markup that fits no artboard, or several, fails as `invalid_tsx` with the `<Interaction>`'s line and column. An interaction already stored is never checked again, so a screen deleted later never blocks work on the layer that linked to it; lint reports it as `prototype-broken-link`.
+- **Copies.** `duplicateNodes` points links to layers inside the copy at the copies. `duplicatePage` copies flows, and its screens link to each other. `duplicateArtboard` keeps its layers' interactions, with links to the screen itself pointing at the copy, but not the flow, since a copy of a screen is not a second start of the same flow. Recovering an artboard from a checkpoint keeps the links that still lead somewhere, with links inside the artboard pointing at the recovered copy.
+- **Undo and history.** Interactions and flows undo, redo, checkpoint and restore with the rest of a layer or artboard. Undo leaves out a restored link whose screen or layer someone deleted since, rather than failing the whole undo. Activity lists an interaction change as the field `interactions`.
+- **Reads.** `context` returns `flows`, each artboard summary its `flow`, and `read` with `format: "prototype"` returns a `PrototypeMap`. The store indexes each layer's link targets, so `DocumentRead::prototype_links_to` finds every layer that pointed at a screen or layer, even one that was deleted.

@@ -1233,6 +1233,11 @@ impl Backend for MemoryBackend {
                     props: node.props.clone(),
                     instance: node.instance.clone(),
                     slot: node.slot.clone(),
+                    interactions: {
+                        let mut interactions = node.interactions.clone();
+                        delight_protocol::remap_interactions(&mut interactions, &ids);
+                        interactions
+                    },
                 })
                 .collect();
             let mut ops = vec![Op::CreateArtboard(CreateArtboard {

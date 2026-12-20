@@ -307,3 +307,121 @@ fn default_names_follow_the_markup() {
         "Image"
     );
 }
+
+#[test]
+fn interactions_print_and_parse_back_with_defaults_left_out() {
+    use delight_protocol::{Action, Animation, Easing, Edge, OverlayPosition, Trigger};
+    use delight_tsx::UNRESOLVED_SCREEN;
+
+    let source = r#"<Button data-id="n_0193f2a4c1d27601" label="Pay">
+  <Interaction on="click" navigate="ab_0193f2a4c1d27202" transition="push" />
+  <Interaction on="whileHovering" set="variant" value="secondary" />
+  <Interaction on="keyDown" shortcut="Escape" closeOverlay transition="dissolve" duration={200} />
+  <Interaction on="afterDelay" delay={1500} openOverlay="Receipt" position="bottom" backdrop closeOnOutsideClick={false} transition="moveIn" from="bottom" easing="spring" />
+  <Interaction on="click" openUrl="https://example.com/terms" intent="Read the terms" />
+  <Interaction on="click" toggle="disabled" target="n_0193f2a4c1d27602" />
+  <Interaction on="pointerEnter" show="n_0193f2a4c1d27602" />
+  <Interaction on="click" back />
+</Button>"#;
+    let catalog = catalog();
+    let drafts = round_trip(source);
+    assert_eq!(print(&drafts, &catalog), source);
+    let list = &drafts[0].interactions;
+    assert_eq!(list.len(), 8);
+
+    let Action::Navigate(go) = &list[0].interaction.action else {
+        panic!("navigate first");
+    };
+    let transition = go.transition.as_ref().unwrap();
+    assert_eq!(transition.animation, Animation::Push);
+    assert_eq!(transition.from, Some(Edge::Right));
+    assert_eq!(transition.duration_ms, 300);
+    assert_eq!(transition.easing, Easing::EaseOut);
+    assert_eq!(list[0].screen_name, None);
+
+    let Action::OpenOverlay(overlay) = &list[3].interaction.action else {
+        panic!("an overlay fourth");
+    };
+    assert_eq!(overlay.artboard_id.as_str(), UNRESOLVED_SCREEN);
+    assert_eq!(list[3].screen_name.as_deref(), Some("Receipt"));
+    assert_eq!(overlay.position, OverlayPosition::Bottom);
+    assert_eq!(overlay.backdrop, Some(true));
+    assert_eq!(overlay.close_on_outside_click, Some(false));
+    assert!(matches!(
+        list[3].interaction.trigger,
+        Trigger::AfterDelay(ref delay) if delay.delay_ms == 1500
+    ));
+    assert_eq!(
+        list[4].interaction.intent.as_deref(),
+        Some("Read the terms")
+    );
+
+    // Text keeps its words on their own line, then what it does.
+    let source = r#"<p data-id="n_0193f2a4c1d27603">
+  Forgot your password?
+  <Interaction on="click" navigate="Reset password" />
+</p>"#;
+    let drafts = round_trip(source);
+    assert_eq!(print(&drafts, &catalog), source);
+    assert_eq!(drafts[0].kind, NodeKind::Text);
+    assert_eq!(drafts[0].text.as_deref(), Some("Forgot your password?"));
+    assert_eq!(drafts[0].interactions.len(), 1);
+
+    // An element with children lists its interactions first.
+    let drafts = round_trip(
+        "<div>\n  <h2>Plans</h2>\n  <Interaction on=\"click\" scrollTo=\"n_0193f2a4c1d27604\" />\n</div>",
+    );
+    assert_eq!(drafts[0].children.len(), 1);
+    assert_eq!(drafts[0].interactions.len(), 1);
+    assert!(print(&drafts, &catalog).starts_with("<div>\n  <Interaction"));
+}
+
+#[test]
+fn stored_interactions_print_as_markup() {
+    use delight_protocol::{Action, Interaction, Navigate, TargetNode, Trigger};
+
+    let mut frame = node("n_0193f2a4c1d27711", None, "a0", NodeKind::Frame, "Card");
+    frame.interactions = vec![Interaction {
+        trigger: Trigger::Click,
+        action: Action::Navigate(Navigate {
+            artboard_id: delight_protocol::ArtboardId::parse("ab_0193f2a4c1d27202").unwrap(),
+            transition: None,
+        }),
+        intent: Some("Open the plan".into()),
+    }];
+    let mut title = with_string(
+        with_string(
+            node(
+                "n_0193f2a4c1d27712",
+                Some("n_0193f2a4c1d27711"),
+                "a0",
+                NodeKind::Text,
+                "Pro",
+            ),
+            "tag",
+            "h3",
+        ),
+        "content",
+        "Pro",
+    );
+    title.interactions = vec![Interaction {
+        trigger: Trigger::WhileHovering,
+        action: Action::Show(TargetNode {
+            node_id: node_id("n_0193f2a4c1d27711"),
+        }),
+        intent: None,
+    }];
+    let nodes = vec![frame, title];
+    let tree = Tree::new(&nodes);
+    let catalog = catalog();
+    let snapshot = tree
+        .to_drafts(&tree.roots(), 3, &catalog, &ContentSource)
+        .unwrap();
+    let printed = print(&snapshot.drafts, &catalog);
+    assert_eq!(
+        printed,
+        "<div data-id=\"n_0193f2a4c1d27711\" data-name=\"Card\">\n  <Interaction on=\"click\" navigate=\"ab_0193f2a4c1d27202\" intent=\"Open the plan\" />\n  <h3 data-id=\"n_0193f2a4c1d27712\">\n    Pro\n    <Interaction on=\"whileHovering\" show=\"n_0193f2a4c1d27711\" />\n  </h3>\n</div>"
+    );
+    let parsed = parse(&printed, &catalog).unwrap();
+    assert_eq!(parsed, snapshot.drafts);
+}

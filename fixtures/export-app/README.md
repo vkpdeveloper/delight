@@ -16,7 +16,10 @@ bun run build
    this folder with the `export_fixture` example. That writes
    `src/delight/Billing.tsx`, `src/delight/theme.css`, the component sources
    in `src/components/ui/`, `src/lib/utils.ts`, the logo in `public/assets/`
-   and `delight-export.json`.
+   and `delight-export.json`. Then it exports the Prototype fixture
+   (`crates/export/fixtures/prototype.json`), the same screen with
+   prototype interactions, as `src/delight/BillingPrototype.tsx`, so the
+   type check covers its callback props, state, refs and effects.
 2. Type-checks the app with `tsc --noEmit`.
 3. Builds it with `vite build`.
 4. Runs `verify.mjs`, which checks that the built CSS has the exported

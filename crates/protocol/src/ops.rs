@@ -13,6 +13,7 @@ use crate::issues::{ExceptionScope, Policy};
 use crate::library::{Asset, ComponentDefinition, VariableTier, VariableValue};
 use crate::model::{InstanceData, NodeKind, Point, ScalarValue};
 use crate::props::{PropKey, PropValue, VariableType};
+use crate::prototype::{Flow, Interaction};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -76,6 +77,9 @@ pub struct NewNode {
     pub instance: Option<InstanceData>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<String>,
+    /// How the layer responds in a prototype. Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<Interaction>,
 }
 
 // ---- Node operations ----
@@ -100,7 +104,8 @@ pub struct InsertTsx {
 }
 
 /// Sets and unsets properties and plain fields of one node. A key in both
-/// `set` and `unset` is invalid.
+/// `set` and `unset` is invalid. `interactions` replaces the layer's whole
+/// list; an empty list removes them all.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PatchNode {
@@ -115,6 +120,8 @@ pub struct PatchNode {
     pub set: BTreeMap<PropKey, PropValue>,
     #[serde(default)]
     pub unset: Vec<PropKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interactions: Option<Vec<Interaction>>,
 }
 
 /// Reparents or reorders nodes, keeping their IDs, bindings and history.
@@ -219,7 +226,9 @@ pub struct CreateArtboard {
     pub modes: BTreeMap<CollectionId, ModeId>,
 }
 
-/// Changes artboard fields. Absent fields stay as they are.
+/// Changes artboard fields. Absent fields stay as they are. `flow` makes
+/// the artboard the start of a prototype flow, or renames its flow;
+/// `removeFlow` makes it an ordinary screen again.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateArtboard {
@@ -239,6 +248,11 @@ pub struct UpdateArtboard {
     pub modes: Option<BTreeMap<CollectionId, ModeId>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locked: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow: Option<Flow>,
+    /// Left out when false, like every prototype field that is unused.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub remove_flow: bool,
 }
 
 /// Moves an artboard to another page or position, keeping its links, nested

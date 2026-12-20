@@ -21,9 +21,9 @@ use crate::store::SnapshotStore;
 use delight_protocol::{
     AddAsset, Asset, AssetId, CollectionId, ComponentDefinition, ComponentId, CreateArtboard,
     CreateCollection, CreateComponent, CreateVariable, Expectations, InsertNodes, InstanceData,
-    Library, ModeId, NewMode, NewNode, Node, NodeId, Op, OperationId, PageId, Parent, PatchNode,
-    Position, ProjectId, PropKey, PropValue, RecoverMode, ShadowsValue, StringValue, TokenRef,
-    Typography, UpdateArtboard, Variable, VariableId, VariableValue, WriteRequest,
+    Interaction, Library, ModeId, NewMode, NewNode, Node, NodeId, Op, OperationId, PageId, Parent,
+    PatchNode, Position, ProjectId, PropKey, PropValue, RecoverMode, ShadowsValue, StringValue,
+    TokenRef, Typography, UpdateArtboard, Variable, VariableId, VariableValue, WriteRequest,
 };
 use delight_protocol::{ArtboardId, CheckpointId};
 use serde::{Deserialize, Serialize};
@@ -576,6 +576,8 @@ impl<'a> Planner<'a> {
                 height: None,
                 modes: None,
                 locked: Some(true),
+                flow: None,
+                remove_flow: false,
             }));
         }
 
@@ -603,6 +605,13 @@ impl<'a> Planner<'a> {
                     props: instance.props.clone(),
                 }),
                 slot: node.slot.clone(),
+                interactions: recovered_interactions(
+                    node,
+                    &node_ids,
+                    &artboard.id,
+                    &new_artboard,
+                    self.current,
+                ),
             })
             .collect();
         if !new_nodes.is_empty() {
@@ -626,6 +635,7 @@ impl<'a> Planner<'a> {
                 locked: node.locked.then_some(true),
                 set: BTreeMap::new(),
                 unset: Vec::new(),
+                interactions: None,
             }));
         }
 
@@ -930,6 +940,47 @@ fn shadow_tokens(shadows: &ShadowsValue) -> impl Iterator<Item = &TokenRef> {
         .value
         .iter()
         .filter_map(|shadow| shadow.color_token.as_ref())
+}
+
+/// A recovered layer's prototype interactions. A link to a layer of the
+/// recovered artboard points at its copy, and a link to the artboard itself
+/// at the copy of the artboard. A link to a screen or layer that exists
+/// neither in the copy nor in the project today is left out, since the
+/// write would refuse it.
+fn recovered_interactions(
+    node: &Node,
+    node_ids: &BTreeMap<NodeId, NodeId>,
+    source: &ArtboardId,
+    copy: &ArtboardId,
+    current: &ProjectState,
+) -> Vec<Interaction> {
+    if node.interactions.is_empty() {
+        return Vec::new();
+    }
+    let mut list: Vec<Interaction> = node
+        .interactions
+        .iter()
+        .filter(|interaction| {
+            let screen = interaction
+                .artboard()
+                .is_none_or(|id| id == source || current.artboard(id).is_some());
+            let layer = match interaction.node() {
+                None => true,
+                Some(id) => {
+                    node_ids.contains_key(id)
+                        || current
+                            .artboards
+                            .iter()
+                            .any(|snapshot| snapshot.node(id).is_some())
+                }
+            };
+            screen && layer
+        })
+        .cloned()
+        .collect();
+    delight_protocol::remap_interactions(&mut list, node_ids);
+    delight_protocol::remap_screens(&mut list, &BTreeMap::from([(source.clone(), copy.clone())]));
+    list
 }
 
 /// Where the copy goes: right of the rightmost artboard on the page, level
