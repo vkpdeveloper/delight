@@ -142,8 +142,10 @@ for an element that had some removes them, exactly as leaving out its
   unrelated edit, so a screen deleted later never blocks work on the layer
   that linked to it. Lint reports it as `prototype-broken-link` instead.
 - Duplicating layers, an artboard or a page keeps the interactions; links to
-  layers inside the copy point at the copies, and a duplicated page's screens
-  link to each other.
+  layers inside the copy point at the copies, a duplicated artboard's links to
+  itself point at the copy, and a duplicated page's screens link to each
+  other. A duplicated artboard does not start the original's flow again; a
+  duplicated page keeps its flows.
 
 ## 3. Reading a prototype
 
