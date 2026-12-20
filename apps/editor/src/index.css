@@ -425,19 +425,20 @@
     overscroll-behavior: none;
   }
 
-  /* One visible focus ring everywhere: 2px iris with a 2px offset. It
-     follows the focus-visible variant above, and the browser's own ring
-     never shows in its place. Containers that take focus only so their
-     keys work (the canvas area, the layer tree, dialogs, menus) set
-     outline-none, so the ring stays on the controls inside them. */
+  /* One visible focus ring everywhere: 2px iris drawn inside the control's
+     own edge, never outside it (see focus-ring below). It follows the
+     focus-visible variant above, and the browser's own ring never shows in
+     its place. Containers that take focus only so their keys work (the
+     canvas area, the layer tree, dialogs, menus) set outline-none, so the
+     ring stays on the controls inside them. */
   :focus-visible {
     outline: none;
   }
 
   * {
     @variant focus-visible {
-      outline: 2px solid var(--ring);
-      outline-offset: 2px;
+      outline: 2px solid var(--focus-ring, var(--ring));
+      outline-offset: -2px;
     }
   }
 
@@ -501,10 +502,40 @@ html[data-motion="reduced"] ::after {
   scroll-behavior: auto;
 }
 
-/* Thin, quiet scrollbars inside panels. */
+/*
+ * Borders and focus rings are drawn inside an element's edge, never outside
+ * it: a hairline is `inset-ring inset-ring-border`, and focus is
+ * `focus-visible:focus-ring` (or `focus-within:`/`has-focus-visible:` on a
+ * field's wrapper). An outline with a negative offset paints above the
+ * element's content, so the ring still shows on a card whose cover fills
+ * it. A control filled with iris sets --focus-ring to a color that reads
+ * on that fill.
+ */
+@utility focus-ring {
+  outline: 2px solid var(--focus-ring, var(--ring));
+  outline-offset: -2px;
+}
+
+/* A 1px hairline drawn inside the edge and above the content, for tiles
+   whose picture fills them (covers, thumbnails, swatches). */
+@utility hairline-over {
+  outline: 1px solid var(--hairline, var(--border));
+  outline-offset: -1px;
+}
+
+/*
+ * Native scrollbars for the few lists that keep them (menus and select
+ * popups): thin and see-through until the list is hovered. Panels use the
+ * ScrollArea component instead, whose bar floats over the content and takes
+ * no width.
+ */
 @utility scrollbar-quiet {
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: transparent transparent;
+  &:hover {
+    scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent)
+      transparent;
+  }
 }
 
 /*

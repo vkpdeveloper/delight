@@ -52,7 +52,7 @@ export function AutoLayoutSection() {
         : "none";
   return (
     <Section title="Auto layout">
-      <PropField base="layout" control="segmented" wide />
+      <PropField base="layout" label="Type" control="segmented" wide />
       {mode === "flex" ? (
         <>
           <PropField base="direction" control="segmented" />
@@ -71,7 +71,7 @@ export function AutoLayoutSection() {
       {mode === "none" ? null : (
         <>
           <PropField base="alignItems" />
-          <PropField base="justifyContent" />
+          <PropField base="justifyContent" wide />
         </>
       )}
       <PropField base="paddingTop" prefix="T" min={0} />
@@ -112,7 +112,7 @@ export function AppearanceSection({ textOnly }: { textOnly: boolean }) {
 export function TextSection() {
   return (
     <Section title="Text">
-      <PropField base="content" wide />
+      <PropField base="content" label="Content" wide />
       <PropField base="textStyle" wide />
       <PropField base="fontFamily" wide />
       <PropField base="fontWeight" step={100} min={100} max={900} />
@@ -142,6 +142,7 @@ export function ImageSection() {
     <Section title="Image">
       <PropField
         base="assetId"
+        label="Source"
         options={
           known || current === undefined
             ? assets
@@ -158,7 +159,7 @@ export function ImageSection() {
 export function ShapeSection() {
   return (
     <Section title="Shape">
-      <PropField base="shapeType" control="segmented" wide />
+      <PropField base="shapeType" label="Type" control="segmented" wide />
     </Section>
   );
 }

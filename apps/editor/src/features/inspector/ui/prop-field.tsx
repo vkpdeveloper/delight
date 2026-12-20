@@ -10,9 +10,13 @@ import {
   propertySpec,
   type Shadow,
 } from "@delight/protocol";
+import { Link2 } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { ColorField } from "@/components/ui/color-picker";
+import { Icon } from "@/components/ui/icon";
+import { Tip } from "@/components/ui/tooltip";
 import { colorAlpha, readColor, withAlpha } from "@/lib/color";
+import { cn } from "@/lib/utils";
 import {
   componentOf,
   type OverrideBlock,
@@ -28,6 +32,7 @@ import {
   Field,
   InlineButton,
   NumberField,
+  onFieldHover,
   SegmentedField,
   SelectField,
   TextField,
@@ -57,6 +62,11 @@ const BLOCK_HINTS: Record<OverrideBlock, string> = {
 
 export interface PropFieldProps {
   base: string;
+  /**
+   * The field's name inside its section when the property's own name would
+   * repeat the section title, such as "Content" in the Text section.
+   */
+  label?: string;
   /** Short prefix inside number fields, such as `W`, or an icon. */
   prefix?: ReactNode;
   /** How a string with allowed values is shown. */
@@ -74,6 +84,7 @@ export interface PropFieldProps {
 
 export function PropField({
   base,
+  label: labelOverride,
   prefix,
   control = "select",
   options,
@@ -92,7 +103,7 @@ export function PropField({
   const spec = propertySpec(base);
   if (spec === undefined) return null;
 
-  const label = propertyLabel(base);
+  const label = labelOverride ?? propertyLabel(base);
   const key = keyAt(base, breakpoint);
   const field = readField(nodes, base, breakpoint);
   const mixed = field.state === "mixed";
@@ -152,28 +163,37 @@ export function PropField({
   };
 
   const bound = !mixed && value?.kind === "token";
-  const canBind = spec.tokens.length > 0 && !disabled && !bound;
+  // Color fields offer tokens inside their swatch's popover, so they get no
+  // second way in beside the label.
+  const canBind =
+    spec.tokens.length > 0 && !disabled && !bound && spec.value !== "color";
+  const setHereOnly = field.setHere && breakpoint !== "base" && key !== base;
+  const inherited =
+    field.inheritedFrom !== undefined && breakpoint !== "base"
+      ? breakpointName(field.inheritedFrom)
+      : undefined;
 
   const aside = (
     <span className="flex shrink-0 items-center gap-0.5">
-      {block === undefined ? null : (
-        <span className="text-2xs text-muted-foreground">
-          {BLOCK_HINTS[block]}
-        </span>
+      {inherited === undefined ? null : (
+        <BreakpointMark tone="inherited" text={`From ${inherited}`} />
       )}
-      {field.inheritedFrom !== undefined && breakpoint !== "base" ? (
-        <span className="text-2xs text-muted-foreground">
-          from {field.inheritedFrom === "base" ? "Base" : field.inheritedFrom}
-        </span>
-      ) : null}
-      {field.setHere && breakpoint !== "base" && key !== base ? (
-        <InlineButton
-          label={`Clear ${label.toLowerCase()} at ${breakpoint}`}
-          disabled={locked}
-          onClick={clearHere}
-        >
-          Clear
-        </InlineButton>
+      {setHereOnly ? (
+        <>
+          <BreakpointMark
+            tone="here"
+            text={`Set at ${breakpointName(breakpoint)}`}
+          />
+          <span className={onFieldHover}>
+            <InlineButton
+              label={`Clear ${label.toLowerCase()} at ${breakpointName(breakpoint)}`}
+              disabled={locked}
+              onClick={clearHere}
+            >
+              Clear
+            </InlineButton>
+          </span>
+        </>
       ) : null}
       {overridden.length > 0 ? (
         <InlineButton
@@ -185,16 +205,21 @@ export function PropField({
         </InlineButton>
       ) : null}
       {canBind ? (
-        <button
-          ref={bindButton}
-          type="button"
-          aria-label={`Bind ${label.toLowerCase()} to a token`}
-          aria-expanded={picking}
-          className="h-5 shrink-0 rounded-sm px-1 text-2xs text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => setPicking((open) => !open)}
-        >
-          Token
-        </button>
+        <Tip label="Use a token" side="left">
+          <button
+            ref={bindButton}
+            type="button"
+            aria-label={`Bind ${label.toLowerCase()} to a token`}
+            aria-expanded={picking}
+            className={cn(
+              "flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:focus-ring aria-expanded:bg-accent aria-expanded:text-foreground",
+              onFieldHover,
+            )}
+            onClick={() => setPicking((open) => !open)}
+          >
+            <Icon icon={Link2} className="size-3.5" />
+          </button>
+        </Tip>
       ) : null}
     </span>
   );
@@ -355,8 +380,9 @@ export function PropField({
     <Field
       label={spec.value === "bool" ? "" : label}
       htmlFor={bound ? undefined : labelTarget}
-      wide={wide || picking}
+      wide={wide || picking || bound}
       aside={aside}
+      hint={block === undefined ? undefined : BLOCK_HINTS[block]}
     >
       {input}
       {picking ? (
@@ -371,6 +397,37 @@ export function PropField({
         />
       ) : null}
     </Field>
+  );
+}
+
+/** "Base" for the base breakpoint; Tailwind's own names for the rest. */
+function breakpointName(name: string): string {
+  return name === "base" ? "Base" : name;
+}
+
+/**
+ * A small dot beside a field's label at a breakpoint other than Base: iris
+ * when the value is set at this breakpoint, muted when it comes from a
+ * smaller one. The words are for screen readers and the tooltip.
+ */
+function BreakpointMark({
+  tone,
+  text,
+}: {
+  tone: "here" | "inherited";
+  text: string;
+}) {
+  return (
+    <span title={text} className="flex size-5 items-center justify-center">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full",
+          tone === "here" ? "bg-iris" : "bg-muted-foreground/50",
+        )}
+      />
+      <span className="sr-only">{text}</span>
+    </span>
   );
 }
 

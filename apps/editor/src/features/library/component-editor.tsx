@@ -445,7 +445,7 @@ function PropertyFields({
           return (
             <fieldset
               key={key}
-              className="flex flex-col gap-1.5 rounded-md p-2 ring-1 ring-border"
+              className="flex flex-col gap-1.5 rounded-md p-2 inset-ring inset-ring-border"
             >
               <legend className="sr-only">{`Property ${label}`}</legend>
               <div className="grid grid-cols-2 gap-1.5">
@@ -510,7 +510,7 @@ function PropertyFields({
                 <label className="flex items-center gap-1.5 text-xs">
                   <input
                     type="checkbox"
-                    className="size-3.5 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+                    className="size-3.5 accent-primary focus-visible:focus-ring"
                     checked={property.required}
                     onChange={(event) => {
                       const value = event.target.checked;
@@ -622,7 +622,7 @@ function VariantFields({
           return (
             <fieldset
               key={key}
-              className="flex flex-col gap-1.5 rounded-md p-2 ring-1 ring-border"
+              className="flex flex-col gap-1.5 rounded-md p-2 inset-ring inset-ring-border"
             >
               <legend className="sr-only">{`Variant ${axisLabel}`}</legend>
               <div className="flex items-end gap-1.5">
@@ -707,7 +707,7 @@ function VariantFields({
                             type="radio"
                             name={`default-${axisIndex}`}
                             aria-label={`Make ${optionLabel} the default ${axisLabel}`}
-                            className="accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+                            className="accent-primary focus-visible:focus-ring"
                             checked={axis.defaultOption === option.name}
                             onChange={() =>
                               edit((next) => {
@@ -819,7 +819,7 @@ function SlotFields({
               <label className="flex items-center gap-1 text-2xs">
                 <input
                   type="checkbox"
-                  className="accent-primary focus-visible:outline-2 focus-visible:outline-ring"
+                  className="accent-primary focus-visible:focus-ring"
                   checked={slot.required}
                   onChange={(event) => {
                     const value = event.target.checked;

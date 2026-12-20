@@ -123,7 +123,7 @@ export function ChangeRow({
               <button
                 key={id}
                 type="button"
-                className="rounded-sm px-1 text-2xs text-iris outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-sm px-1 text-2xs text-iris outline-none hover:underline focus-visible:focus-ring"
                 onClick={() => onLocate(id)}
                 data-artboard-id={id}
               >

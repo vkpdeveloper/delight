@@ -47,7 +47,7 @@ export function PopoverContent({
           className={cn(
             popupSurface,
             popupMotion,
-            "max-h-(--available-height) overflow-y-auto",
+            "scrollbar-quiet max-h-(--available-height) overflow-y-auto",
             className,
           )}
         >

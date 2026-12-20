@@ -17,6 +17,8 @@ Element.prototype.scrollIntoView ??= () => {};
 Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.hasPointerCapture ??= () => false;
+// The scroll area waits for running animations before measuring its bar.
+Element.prototype.getAnimations ??= () => [];
 window.requestAnimationFrame ??= (run) =>
   window.setTimeout(() => run(performance.now()), 16);
 window.cancelAnimationFrame ??= (id) => window.clearTimeout(id);

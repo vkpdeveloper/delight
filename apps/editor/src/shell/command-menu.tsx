@@ -170,7 +170,7 @@ function CommandMenuContent() {
         keepHighlight
       >
         <div className="flex h-13 shrink-0 items-center gap-2.5 border-b px-4">
-          <Icon icon={Search} className="size-4.5 text-muted-foreground" />
+          <Icon icon={Search} className="text-muted-foreground" />
           <Autocomplete.Input
             ref={inputRef}
             aria-label="Search commands and layers"

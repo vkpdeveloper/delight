@@ -4,6 +4,7 @@
 import type { Actor } from "@delight/protocol";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
+import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { ActorBadge } from "./actor-badge";
 import { durations, useReducedMotion } from "./motion";
@@ -40,7 +41,7 @@ export function FollowPill({ actor, onStop, className }: FollowPillProps) {
         {actor === undefined ? null : (
           <motion.div
             animate={{ opacity: 1, y: 0 }}
-            className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full bg-popover py-1 pr-1 pl-3.5 text-popover-foreground text-xs shadow-popover ring-1 ring-border"
+            className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full bg-popover py-1 pr-1 pl-3.5 text-popover-foreground text-xs shadow-popover inset-ring inset-ring-border"
             data-following={actor.id}
             exit={{ opacity: 0, y: reduced ? 0 : -4 }}
             initial={{ opacity: 0, y: reduced ? 0 : -4 }}
@@ -49,11 +50,9 @@ export function FollowPill({ actor, onStop, className }: FollowPillProps) {
           >
             <span className="text-muted-foreground">Following</span>
             <ActorBadge actor={actor} size="compact" />
-            <kbd className="rounded-sm border border-border px-1 font-mono text-[11px] text-muted-foreground">
-              Esc
-            </kbd>
+            <Kbd>Esc</Kbd>
             <button
-              className="h-7 rounded-full bg-accent px-3 font-medium outline-none transition-colors duration-100 hover:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-7 rounded-full bg-accent px-3 font-medium outline-none transition-colors duration-100 hover:bg-accent/70 focus-visible:focus-ring"
               onClick={onStop}
               type="button"
             >

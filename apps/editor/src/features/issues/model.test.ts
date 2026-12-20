@@ -107,7 +107,7 @@ describe("rows", () => {
       "1280 px wide",
       "Dark",
     ]);
-    expect(conditionChips(sharedA, fixturePlaces)).toEqual(["hover"]);
+    expect(conditionChips(sharedA, fixturePlaces)).toEqual(["Hover"]);
   });
 
   test("a fix is described in words, and alternatives are not applied in one step", () => {

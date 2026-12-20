@@ -113,7 +113,7 @@ export function AgentTag({
     agent.state === "checking";
   const state =
     agent.state === "done" && changes
-      ? `Done, ${changes} changes`
+      ? `Done, ${changes} ${changes === 1 ? "change" : "changes"}`
       : STATE_WORD[agent.state];
 
   const tagRef = useRef<HTMLDivElement>(null);
@@ -151,7 +151,7 @@ export function AgentTag({
       >
         <span
           className={cn(
-            "flex h-[22px] animate-agent-in items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-2xs text-agent-foreground group-focus-visible/tag:ring-2 group-focus-visible/tag:ring-ring group-focus-visible/tag:ring-offset-1",
+            "flex h-[22px] animate-agent-in items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-2xs text-agent-foreground [--focus-ring:var(--agent-foreground)] group-focus-visible/tag:focus-ring",
             showLogo ? "pl-[3px]" : "pl-2.5",
             LABEL_SHADOW,
             AGENT_BG[slot],

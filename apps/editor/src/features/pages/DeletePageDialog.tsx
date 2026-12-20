@@ -87,7 +87,7 @@ export function DeletePageDialog({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={bodyId}
-          className="flex max-h-full w-full max-w-sm flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl"
+          className="scrollbar-quiet flex max-h-full w-full max-w-sm flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl"
           initial={reduced ? false : { opacity: 0, scale: 0.98, y: 4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{
@@ -95,7 +95,7 @@ export function DeletePageDialog({
             ease: easings.standard,
           }}
         >
-          <h2 id={titleId} className="text-base font-semibold">
+          <h2 id={titleId} className="font-semibold text-lg tracking-tight">
             Delete “{page.name}”?
           </h2>
           <p id={bodyId} className="text-sm text-muted-foreground">
@@ -144,7 +144,7 @@ export function DeletePageDialog({
               type="button"
               onClick={onCancel}
               onKeyDown={trapTab}
-              className="h-7 rounded-md border border-border px-3 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="h-7 rounded-md bg-secondary px-3 font-medium text-sm shadow-raised inset-ring inset-ring-border outline-none hover:bg-accent focus-visible:focus-ring"
             >
               Cancel
             </button>
@@ -153,7 +153,7 @@ export function DeletePageDialog({
               type="button"
               onClick={onConfirm}
               onKeyDown={trapTab}
-              className="h-7 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="h-7 rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground outline-none [--focus-ring:var(--destructive-foreground)] hover:opacity-90 focus-visible:focus-ring"
             >
               Delete page
             </button>

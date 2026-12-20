@@ -1,4 +1,5 @@
 import type { ComponentDefinition } from "@delight/protocol";
+import { ChevronRight } from "lucide-react";
 import {
   AnimatePresence,
   LayoutGroup,
@@ -13,7 +14,10 @@ import {
   useMemo,
   useState,
 } from "react";
+import { Icon } from "@/components/ui/icon";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { humanizeName, optionWords } from "@/lib/words";
 import { writeComponentDrag } from "./drag";
 import { defaultVariants, instanceInsertOp } from "./insert";
 import { listLayoutTransition, sectionMotion } from "./motion";
@@ -108,68 +112,70 @@ function LibraryPanelInner({
     });
 
   return (
-    <section
-      aria-label="Components"
-      className="flex min-h-0 flex-col gap-2 p-2"
-    >
-      <SearchField
-        label="Search components"
-        value={query}
-        onChange={setQuery}
-      />
-      <p className="px-1 text-2xs text-muted-foreground">
-        {query
-          ? `${plural(components.length, "component")} match`
-          : plural(components.length, "component")}
-        {insertTarget
-          ? null
-          : ". Select an artboard to insert with the keyboard."}
-      </p>
-      <LayoutGroup>
-        <ul aria-label="Component list" className="flex flex-col gap-0.5">
-          <AnimatePresence initial={false}>
-            {components.map((component) => (
-              <motion.li
-                key={component.id}
-                layout="position"
-                transition={listLayoutTransition(reduced)}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <ComponentRow
-                  component={component}
-                  open={expanded.has(component.id)}
-                  onToggle={() => toggle(component.id)}
-                  canInsert={insertTarget !== undefined}
-                  onInsert={(variants) => insert(component, variants)}
-                  onLocate={() => onLocateDefinition(component)}
-                  onEdit={
-                    onEditComponent
-                      ? () => onEditComponent(component.id)
-                      : undefined
-                  }
-                  renderPreview={renderPreview}
-                  renderThumbnail={renderThumbnail}
-                  reduced={reduced}
-                />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
-      </LayoutGroup>
-      {components.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground">
-          No components match “{query.trim()}”.
+    <ScrollArea className="h-full">
+      <section
+        aria-label="Components"
+        className="flex min-w-0 flex-col gap-2 p-2"
+      >
+        <SearchField
+          label="Search components"
+          value={query}
+          onChange={setQuery}
+        />
+        <p className="px-1 text-2xs text-muted-foreground">
+          {query
+            ? `${plural(components.length, "component")} match`
+            : plural(components.length, "component")}
+          {insertTarget
+            ? null
+            : ". Select an artboard to insert with the keyboard."}
         </p>
-      ) : null}
-      {onOpenTokens ? (
-        <Button variant="ghost" className="self-start" onClick={onOpenTokens}>
-          Open tokens
-        </Button>
-      ) : null}
-      <output className="sr-only">{announcement}</output>
-    </section>
+        <LayoutGroup>
+          <ul aria-label="Component list" className="flex flex-col gap-0.5">
+            <AnimatePresence initial={false}>
+              {components.map((component) => (
+                <motion.li
+                  key={component.id}
+                  layout="position"
+                  transition={listLayoutTransition(reduced)}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <ComponentRow
+                    component={component}
+                    open={expanded.has(component.id)}
+                    onToggle={() => toggle(component.id)}
+                    canInsert={insertTarget !== undefined}
+                    onInsert={(variants) => insert(component, variants)}
+                    onLocate={() => onLocateDefinition(component)}
+                    onEdit={
+                      onEditComponent
+                        ? () => onEditComponent(component.id)
+                        : undefined
+                    }
+                    renderPreview={renderPreview}
+                    renderThumbnail={renderThumbnail}
+                    reduced={reduced}
+                  />
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        </LayoutGroup>
+        {components.length === 0 ? (
+          <p className="px-1 text-xs text-muted-foreground">
+            No components match “{query.trim()}”.
+          </p>
+        ) : null}
+        {onOpenTokens ? (
+          <Button variant="ghost" className="self-start" onClick={onOpenTokens}>
+            Open tokens
+          </Button>
+        ) : null}
+        <output className="sr-only">{announcement}</output>
+      </section>
+    </ScrollArea>
   );
 }
 
@@ -263,16 +269,16 @@ function ComponentRow({
               "flex min-h-6 min-w-0 cursor-grab items-start gap-1.5 rounded-md px-0.5 text-left text-sm leading-5 active:cursor-grabbing",
               // The whole row opens the component and drags it.
               "after:absolute after:inset-0 after:rounded-md",
-              "focus-visible:outline-2 focus-visible:outline-ring",
+              "focus-visible:focus-ring",
             )}
           >
             <motion.span
               aria-hidden="true"
-              className="inline-block text-muted-foreground"
+              className="mt-0.5 flex text-muted-foreground"
               animate={{ rotate: open ? 90 : 0 }}
               transition={reduced ? { duration: 0 } : { duration: 0.12 }}
             >
-              ›
+              <Icon icon={ChevronRight} />
             </motion.span>
             <span
               data-component-name=""
@@ -355,7 +361,7 @@ function ComponentRow({
                 component.variants.map((axis) => (
                   <div key={axis.name} className="flex flex-col gap-1">
                     <span className="text-2xs font-medium text-muted-foreground">
-                      {axis.name}
+                      {humanizeName(axis.name)}
                     </span>
                     <ul
                       aria-label={`${component.name} ${axis.name} options`}
@@ -380,7 +386,7 @@ function ComponentRow({
                             }
                             className={cn(
                               "cursor-grab rounded-md bg-muted text-foreground text-xs active:cursor-grabbing",
-                              "hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
+                              "hover:bg-accent focus-visible:focus-ring",
                               renderThumbnail
                                 ? "flex w-full flex-col items-stretch gap-1 p-1 text-left"
                                 : "h-6 px-2",
@@ -401,8 +407,11 @@ function ComponentRow({
                               </span>
                             ) : null}
                             <span className="min-w-0 break-words">
-                              {option.name}
-                              {option.name === axis.defaultOption ? (
+                              {optionWords(option.name)}
+                              {/* An option already called "default" needs
+                                  no second "default" beside it. */}
+                              {option.name === axis.defaultOption &&
+                              option.name.toLowerCase() !== "default" ? (
                                 <span className="ml-1 text-muted-foreground">
                                   default
                                 </span>

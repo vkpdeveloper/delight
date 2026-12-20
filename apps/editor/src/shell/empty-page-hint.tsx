@@ -40,7 +40,7 @@ export function EmptyPageHint({
     >
       <section
         aria-label="Empty page"
-        className="pointer-events-auto flex w-[min(340px,calc(100%-32px))] animate-rise-in flex-col items-center gap-2 rounded-2xl bg-island/90 px-6 py-6 text-center shadow-island ring-1 ring-border [animation-delay:120ms]"
+        className="pointer-events-auto flex w-[min(340px,calc(100%-32px))] animate-rise-in flex-col items-center gap-2 rounded-2xl bg-island/90 px-6 py-6 text-center shadow-island inset-ring inset-ring-border [animation-delay:120ms]"
       >
         <div className="mb-1 flex size-11 items-center justify-center rounded-xl bg-iris-soft text-iris">
           <Icon

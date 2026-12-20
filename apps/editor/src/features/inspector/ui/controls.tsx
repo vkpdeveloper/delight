@@ -3,7 +3,9 @@
 // leaving the field, or releasing the pointer), so each session is one edit.
 
 import type { NumberValue, Unit } from "@delight/protocol";
+import { ChevronsUpDown } from "lucide-react";
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { Icon } from "@/components/ui/icon";
 import { useFieldDraft } from "@/components/ui/use-field-draft";
 import { cn } from "@/lib/utils";
 import {
@@ -13,31 +15,47 @@ import {
 } from "../model/values";
 
 export const fieldClass =
-  "h-7 w-full min-w-0 rounded-md bg-field px-2 text-xs text-foreground tabular-nums outline-none transition-colors duration-100 placeholder:text-faint focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+  "h-7 w-full min-w-0 rounded-md bg-field px-2 text-xs text-foreground tabular-nums outline-none transition-colors duration-100 placeholder:text-faint focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 export const labelClass = "truncate text-2xs text-muted-foreground";
 
-/** A labelled control that fills its grid cell and never forces a scroll. */
+/**
+ * A labelled control that fills its grid cell and never forces a scroll.
+ * The label row is always 20px tall, so a field with a button beside its
+ * label lines up with the field next to it, and a checkbox with no label
+ * still sits level with its neighbour. Quiet actions in `aside` can show
+ * only while the field is hovered or focused (see `onFieldHover`).
+ */
 export function Field({
   label,
   htmlFor,
   children,
   wide = false,
   aside,
+  hint,
 }: {
   label: string;
   htmlFor?: string;
   children: ReactNode;
   wide?: boolean;
   aside?: ReactNode;
+  /** Shown when the label is hovered, such as why a field is locked. */
+  hint?: string;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1", wide && "col-span-2")}>
-      <div className="flex min-w-0 items-center justify-between gap-1">
+    <div
+      className={cn(
+        "group/field flex min-w-0 flex-col gap-1",
+        wide && "col-span-2",
+      )}
+    >
+      <div className="flex h-5 min-w-0 items-center justify-between gap-1">
         {htmlFor === undefined ? (
-          <span className={labelClass}>{label}</span>
+          <span className={labelClass} title={hint}>
+            {label}
+          </span>
         ) : (
-          <label htmlFor={htmlFor} className={labelClass}>
+          <label htmlFor={htmlFor} className={labelClass} title={hint}>
             {label}
           </label>
         )}
@@ -47,6 +65,14 @@ export function Field({
     </div>
   );
 }
+
+/**
+ * For an action beside a field's label that most people need rarely, such
+ * as binding a token: hidden until the field is hovered or something in it
+ * has focus, and always shown on touch screens, which can't hover.
+ */
+export const onFieldHover =
+  "opacity-0 transition-opacity duration-100 group-hover/field:opacity-100 group-focus-within/field:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100";
 
 function capture(target: Element, pointerId: number) {
   if (typeof target.setPointerCapture === "function") {
@@ -256,7 +282,7 @@ export function NumberField({
   return (
     <div
       className={cn(
-        "flex h-7 min-w-0 items-center rounded-md bg-field has-focus-visible:ring-2 has-focus-visible:ring-ring",
+        "flex h-7 min-w-0 items-center rounded-md bg-field has-focus-visible:focus-ring",
         disabled && "opacity-50",
       )}
     >
@@ -400,27 +426,33 @@ export function SelectField({
   const known = options.some((option) => option.value === value);
   const selected = mixed || value === undefined || !known ? "" : value;
   return (
-    <select
-      id={id}
-      aria-label={label}
-      value={selected}
-      disabled={disabled}
-      className={cn(fieldClass, "pr-6")}
-      onChange={(event) => {
-        if (event.target.value !== "") onChange(event.target.value);
-      }}
-    >
-      {selected === "" ? (
-        <option value="" disabled>
-          {mixed ? "Mixed" : (value ?? "Not set")}
-        </option>
-      ) : null}
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    <div className="relative min-w-0">
+      <select
+        id={id}
+        aria-label={label}
+        value={selected}
+        disabled={disabled}
+        className={cn(fieldClass, "appearance-none truncate pr-6")}
+        onChange={(event) => {
+          if (event.target.value !== "") onChange(event.target.value);
+        }}
+      >
+        {selected === "" ? (
+          <option value="" disabled>
+            {mixed ? "Mixed" : (value ?? "Not set")}
+          </option>
+        ) : null}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <Icon
+        icon={ChevronsUpDown}
+        className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+      />
+    </div>
   );
 }
 
@@ -432,7 +464,12 @@ export interface SegmentedFieldProps {
   onChange: (value: string) => void;
 }
 
-/** A row of toggle buttons for a few choices; the chosen one is pressed. */
+/**
+ * A row of toggle buttons for a few choices; the chosen one is pressed.
+ * Each segment starts at its label's width and the rest of the track is
+ * shared out, so a longer label such as "Base" never truncates while a
+ * shorter one beside it has room to spare.
+ */
 export function SegmentedField({
   label,
   value,
@@ -452,9 +489,9 @@ export function SegmentedField({
             aria-pressed={pressed}
             disabled={disabled}
             className={cn(
-              "min-w-0 flex-1 truncate rounded-sm px-1 text-xs outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              "min-w-0 flex-auto truncate whitespace-nowrap rounded-sm px-1.5 text-xs outline-none transition-colors duration-100 focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50",
               pressed
-                ? "bg-island text-foreground shadow-raised"
+                ? "bg-raised text-foreground shadow-raised"
                 : "text-muted-foreground hover:text-foreground",
             )}
             onClick={() => {
@@ -487,14 +524,14 @@ export function CheckboxField({
   return (
     <label
       htmlFor={id}
-      className="flex h-7 min-w-0 items-center gap-2 text-xs text-foreground"
+      className="-mx-1 flex h-7 min-w-0 items-center gap-2 rounded-md px-1 text-xs text-foreground has-focus-visible:focus-ring"
     >
       <input
         id={id}
         type="checkbox"
         checked={checked}
         disabled={disabled}
-        className="size-3.5 rounded-sm accent-iris focus-visible:outline-2 focus-visible:outline-ring"
+        className="size-3.5 rounded-sm accent-iris focus-visible:outline-none"
         onChange={(event) => onChange(event.target.checked)}
       />
       <span className="truncate">{label}</span>
@@ -520,7 +557,7 @@ export function InlineButton({
       type="button"
       aria-label={label}
       disabled={disabled}
-      className="h-5 shrink-0 rounded-sm px-1 text-2xs text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      className="h-5 shrink-0 rounded-sm px-1 text-2xs text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:focus-ring disabled:opacity-50"
       onClick={onClick}
     >
       {children}

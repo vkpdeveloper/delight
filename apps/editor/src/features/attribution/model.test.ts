@@ -97,7 +97,7 @@ describe("words", () => {
       summarizeEntry(entry(9, codexAgent, { updated: 0, deleted: 2 }), names),
     ).toBe("Removed 2 layers on Billing");
     expect(summarizeCheckpoint(CHECKPOINT)).toBe(
-      "Checkpoint “Before billing work” · 1 artboard changed",
+      "Version “Before billing work” · 1 artboard changed",
     );
   });
 });

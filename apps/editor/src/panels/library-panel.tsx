@@ -1,3 +1,4 @@
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useEditor } from "@/shell/context";
 import { ComponentGlyph } from "@/shell/glyphs";
 
@@ -12,7 +13,7 @@ export function LibraryPanel() {
   }
 
   return (
-    <div className="scrollbar-quiet h-full overflow-y-auto px-2 pt-1 pb-2">
+    <ScrollArea className="h-full" contentClassName="px-2 pt-1 pb-2">
       {[...groups].map(([group, components]) => (
         <section key={group} aria-label={group} className="pb-2">
           <h3 className="px-2 pt-2 pb-1 text-2xs text-muted-foreground">
@@ -36,6 +37,6 @@ export function LibraryPanel() {
           </ul>
         </section>
       ))}
-    </div>
+    </ScrollArea>
   );
 }

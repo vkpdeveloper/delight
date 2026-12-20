@@ -76,7 +76,9 @@ describe("TokensEditor", () => {
       name: "Impact preview",
     });
     expect(within(impact).getByText("button.primary.fill")).toBeTruthy();
-    expect(within(impact).getByText(/14 linked instances/)).toBeTruthy();
+    expect(
+      within(impact).getByText("Linked instances").parentElement?.textContent,
+    ).toContain("14");
     expect(within(impact).getByText("Dark: changes")).toBeTruthy();
     expect(within(impact).getByText("Checkout / Dark")).toBeTruthy();
     expect(within(impact).getByText("Light: keeps its look")).toBeTruthy();
@@ -164,7 +166,7 @@ describe("TokensEditor", () => {
     expect(notice?.textContent).toContain(
       "button.primary.fill → action.primary (Light, Dark)",
     );
-    expect(notice?.textContent).toContain("Settings › Save link › color");
+    expect(notice?.textContent).toContain("Settings › Save link › Text color");
     const deleteButton = screen.getByRole("button", { name: "Delete token" });
     expect((deleteButton as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(deleteButton);

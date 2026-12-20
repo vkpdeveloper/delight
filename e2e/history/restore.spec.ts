@@ -63,7 +63,7 @@ test("restore with agents connected, then recover one artboard", async ({
       .getByRole("button", { name: "Restore…" })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: "Restore Billing approved?",
+      name: "Restore “Billing approved”?",
     });
     const working = dialog.getByRole("list", { name: "Working now" });
     await expect(working).toContainText(CODEX.name);
@@ -77,9 +77,7 @@ test("restore with agents connected, then recover one artboard", async ({
     ).toContainText("Billing");
 
     const stopFrames = await startFrames(page);
-    await dialog
-      .getByRole("button", { name: "Restore Billing approved" })
-      .click();
+    await dialog.getByRole("button", { name: "Restore", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     // Every connected view refreshes to the restored design.
     for (const view of [page, other]) {

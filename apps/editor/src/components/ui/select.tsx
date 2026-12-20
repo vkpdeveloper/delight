@@ -36,7 +36,7 @@ export function Select<T extends string>({
       <BaseSelect.Trigger
         aria-label={label}
         className={cn(
-          "flex h-7 min-w-0 select-none items-center gap-1.5 rounded-md bg-field pr-1.5 pl-2 text-left text-sm outline-none transition-shadow hover:ring-1 hover:ring-border focus-visible:ring-2 focus-visible:ring-ring data-popup-open:ring-2 data-popup-open:ring-ring",
+          "flex h-7 min-w-0 select-none items-center gap-1.5 rounded-md bg-field pr-1.5 pl-2 text-left text-sm outline-none transition-shadow hover:inset-ring hover:inset-ring-border focus-visible:focus-ring data-popup-open:focus-ring",
           className,
         )}
       >
@@ -55,7 +55,7 @@ export function Select<T extends string>({
             className={cn(
               popupSurface,
               popupMotion,
-              "max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto p-1",
+              "scrollbar-quiet max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto p-1",
             )}
           >
             <BaseSelect.List>

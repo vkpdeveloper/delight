@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { SHORTCUTS, TOOLS } from "@/shell/commands";
 import { useEditor, useEditorState } from "@/shell/context";
 import { formatShortcut, isMac, type Shortcut } from "@/shell/shortcuts";
@@ -71,41 +72,45 @@ export function ShortcutsDialog() {
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <Kbd className="ml-auto">Esc</Kbd>
         </div>
-        <section
-          aria-label="All shortcuts"
-          className="scrollbar-quiet grid min-h-0 gap-x-8 gap-y-5 overflow-y-auto p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-2"
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the list scrolls and has no controls of its own, so it takes focus for keyboard scrolling (WCAG 2.1.1).
-          tabIndex={0}
-        >
-          {sections().map((section) => (
-            <section
-              key={section.title}
-              aria-labelledby={`keys-${section.title}`}
-            >
-              <h3
-                id={`keys-${section.title}`}
-                className="mb-1.5 font-medium text-2xs text-muted-foreground"
+        {/* The scroll area's viewport takes focus for keyboard scrolling
+            (WCAG 2.1.1), since the list has no controls of its own. */}
+        <ScrollArea className="min-h-0">
+          <section
+            aria-label="All shortcuts"
+            className="grid gap-x-8 gap-y-5 p-5 sm:grid-cols-2"
+          >
+            {sections().map((section) => (
+              <section
+                key={section.title}
+                aria-labelledby={`keys-${section.title}`}
               >
-                {section.title}
-              </h3>
-              <dl className="flex flex-col">
-                {section.rows.map(([label, keys]) => (
-                  <div
-                    key={label}
-                    className="flex h-7 items-center justify-between gap-4 text-sm"
-                  >
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd>
-                      <Kbd>
-                        {typeof keys === "string" ? keys : formatShortcut(keys)}
-                      </Kbd>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </section>
+                <h3
+                  id={`keys-${section.title}`}
+                  className="mb-1.5 font-medium text-2xs text-muted-foreground"
+                >
+                  {section.title}
+                </h3>
+                <dl className="flex flex-col">
+                  {section.rows.map(([label, keys]) => (
+                    <div
+                      key={label}
+                      className="flex h-7 items-center justify-between gap-4 text-sm"
+                    >
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd>
+                        <Kbd>
+                          {typeof keys === "string"
+                            ? keys
+                            : formatShortcut(keys)}
+                        </Kbd>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </section>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );

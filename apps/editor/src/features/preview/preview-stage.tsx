@@ -214,8 +214,8 @@ export function PreviewStage({
       <div ref={stageRef} className="min-w-0 overflow-x-hidden">
         <motion.div
           className={cn(
-            "relative origin-top-left overflow-hidden rounded-sm ring-1 transition-shadow duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
-            mode === "preview" ? "shadow-lg ring-ring" : "ring-border",
+            "relative origin-top-left overflow-hidden rounded-sm hairline-over transition-shadow duration-[180ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+            mode === "preview" && "shadow-lg [--hairline:var(--ring)]",
           )}
           initial={false}
           animate={{

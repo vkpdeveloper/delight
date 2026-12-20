@@ -256,7 +256,7 @@ test("the attribution view names every change's agent, tool and model", async ({
 
     // Filter by client kind instead: Codex only.
     await page.getByRole("combobox", { name: "Filter by agent" }).click();
-    await page.getByRole("option", { name: "All agents and people" }).click();
+    await page.getByRole("option", { name: "Everyone" }).click();
     await page.getByRole("combobox", { name: "Filter by client" }).click();
     await page.getByRole("option", { name: "Codex", exact: true }).click();
     await expect

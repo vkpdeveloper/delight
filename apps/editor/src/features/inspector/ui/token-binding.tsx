@@ -1,6 +1,7 @@
 import type { Variable, VariableId } from "@delight/protocol";
 import { motion, useReducedMotion } from "motion/react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   compatibleVariables,
   findVariable,
@@ -22,7 +23,7 @@ function Swatch({ color }: { color: string }) {
   return (
     <span
       aria-hidden="true"
-      className="size-3.5 shrink-0 rounded-sm ring-1 ring-border"
+      className="size-3.5 shrink-0 rounded-sm inset-ring inset-ring-border"
       style={{ background: color }}
     />
   );
@@ -159,7 +160,7 @@ export function TokenList({
         aria-label={`Search tokens for ${label.toLowerCase()}`}
         placeholder="Search tokens"
         value={query}
-        className="h-7 w-full min-w-0 rounded-md bg-field px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-7 w-full min-w-0 rounded-md bg-field px-2 text-xs outline-none focus-visible:focus-ring"
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={closeOnEscape}
       />
@@ -168,34 +169,40 @@ export function TokenList({
           No tokens match
         </p>
       ) : (
-        <ul
-          aria-label={`Tokens for ${label.toLowerCase()}`}
-          className="flex max-h-48 min-w-0 flex-col overflow-y-auto"
-        >
-          {variables.map((variable) => {
-            const resolution = resolveVariable(library, variable.id, artboard);
-            return (
-              <li key={variable.id} className="min-w-0">
-                <button
-                  type="button"
-                  className="flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onPick(variable)}
-                  onKeyDown={closeOnEscape}
-                >
-                  {resolution.value?.kind === "color" ? (
-                    <Swatch color={resolution.value.value} />
-                  ) : null}
-                  <span className="min-w-0 flex-1 truncate font-mono">
-                    {variable.name}
-                  </span>
-                  <span className="shrink-0 font-mono text-2xs text-muted-foreground">
-                    {resolutionText(resolution)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <ScrollArea className="max-h-48">
+          <ul
+            aria-label={`Tokens for ${label.toLowerCase()}`}
+            className="flex min-w-0 flex-col"
+          >
+            {variables.map((variable) => {
+              const resolution = resolveVariable(
+                library,
+                variable.id,
+                artboard,
+              );
+              return (
+                <li key={variable.id} className="min-w-0">
+                  <button
+                    type="button"
+                    className="flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-xs outline-none hover:bg-accent focus-visible:focus-ring"
+                    onClick={() => onPick(variable)}
+                    onKeyDown={closeOnEscape}
+                  >
+                    {resolution.value?.kind === "color" ? (
+                      <Swatch color={resolution.value.value} />
+                    ) : null}
+                    <span className="min-w-0 flex-1 truncate font-mono">
+                      {variable.name}
+                    </span>
+                    <span className="shrink-0 font-mono text-2xs text-muted-foreground">
+                      {resolutionText(resolution)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </ScrollArea>
       )}
     </div>
   );

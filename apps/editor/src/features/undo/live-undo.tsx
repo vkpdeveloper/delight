@@ -14,7 +14,7 @@ export function LiveUndo({ session }: { session: UndoSession }) {
   return (
     <div className="pointer-events-none fixed bottom-16 left-1/2 z-20 hidden -translate-x-1/2 md:block">
       <div
-        className="pointer-events-auto rounded-xl bg-island px-1.5 py-1 shadow-island ring-1 ring-border"
+        className="pointer-events-auto rounded-xl bg-island px-1.5 py-1 shadow-island inset-ring inset-ring-border"
         role="toolbar"
         aria-label="Undo"
       >

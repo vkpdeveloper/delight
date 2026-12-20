@@ -66,7 +66,7 @@ export function actorDetailRows(actor: Actor): DetailRow[] {
     ];
   }
   if (actor.kind === "system") {
-    return [{ term: "Role", value: "Delight" }];
+    return [{ term: "Role", value: "Automatic" }];
   }
   return [{ term: "Role", value: "Person" }];
 }

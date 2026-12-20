@@ -16,6 +16,7 @@ import type {
   VariableType,
   VariableValue,
 } from "@delight/protocol";
+import { PROPERTY_LABELS } from "@/features/inspector/model/values";
 import { normalizeColor } from "@/lib/color";
 import type { ArtboardSummary, TokenUsage } from "./types";
 
@@ -774,7 +775,7 @@ function allDependentsWith(
 export interface References {
   /** Tokens that alias or reference it, such as `button.primary.fill → action.primary (Light, Dark)`. */
   tokenPaths: string[];
-  /** Layers bound to it, such as `Checkout / Light › Pay › fill`. */
+  /** Layers bound to it, such as `Checkout / Light › Pay › Fill`. */
   layerPaths: string[];
 }
 
@@ -790,9 +791,18 @@ export function referencesTo(
         .join(", ")})`,
   );
   const layerPaths = usages.map(
-    (usage) => `${usage.artboardName} › ${usage.nodeName} › ${usage.propKey}`,
+    (usage) =>
+      `${usage.artboardName} › ${usage.nodeName} › ${propKeyWords(usage.propKey)}`,
   );
   return { tokenPaths, layerPaths };
+}
+
+/** A property key in words: `md:paddingTop` reads `Top padding at md`. */
+export function propKeyWords(key: string): string {
+  const at = key.indexOf(":");
+  const base = at < 0 ? key : key.slice(at + 1);
+  const name = PROPERTY_LABELS[base] ?? base;
+  return at < 0 ? name : `${name} at ${key.slice(0, at)}`;
 }
 
 // ---- Impact by mode ----

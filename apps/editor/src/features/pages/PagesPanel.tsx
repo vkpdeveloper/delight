@@ -2,7 +2,7 @@
 // Deleting a page with artboards or people on it asks first and lists them.
 
 import { newPageId, type Op, type Page } from "@delight/protocol";
-import { Check, Plus } from "lucide-react";
+import { Check, Ellipsis, Plus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type DragEvent,
@@ -30,6 +30,7 @@ import {
   popupSurface,
 } from "@/components/ui/motion";
 import { PanelSearch, PanelSectionHeader } from "@/components/ui/panel-section";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { DeletePageDialog } from "./DeletePageDialog";
 import {
@@ -136,7 +137,7 @@ function PageMenu({
         className={cn(
           popupSurface,
           menuPadding,
-          "z-50 max-h-[calc(100dvh-16px)] min-w-44 origin-top-left overflow-y-auto text-sm",
+          "scrollbar-quiet z-50 max-h-[calc(100dvh-16px)] min-w-44 origin-top-left overflow-y-auto text-sm",
         )}
         style={position.style}
         initial={reduced ? false : { opacity: 0, y: -4, scale: 0.96 }}
@@ -205,7 +206,7 @@ function RenameField({
       ref={ref}
       aria-label="Page name"
       defaultValue={initial}
-      className="h-7.5 w-full rounded-md bg-field pr-2 pl-5 text-sm outline-none ring-2 ring-ring"
+      className="h-7.5 w-full rounded-md bg-field pr-2 pl-5 text-sm outline-none inset-ring-2 inset-ring-ring"
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
@@ -436,10 +437,11 @@ export function PagesPanel({
           />
         }
       />
-      <div
+      <ScrollArea
         id={listId}
         hidden={!open}
-        className="flex min-h-0 flex-col overflow-y-auto"
+        className="min-h-0"
+        contentClassName="flex flex-col"
       >
         {sorted.length > 6 || filtering ? (
           <div className="px-2 pb-1">
@@ -537,7 +539,7 @@ export function PagesPanel({
                         setDropMark(undefined);
                       }}
                       className={cn(
-                        "flex h-7.5 w-full items-center rounded-md pr-7 pl-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                        "flex h-7.5 w-full items-center rounded-md pr-7 pl-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:focus-ring",
                         current && "font-medium",
                       )}
                     >
@@ -568,17 +570,7 @@ export function PagesPanel({
                       }}
                       className="absolute inset-y-0 right-0 my-auto flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-foreground"
                     >
-                      <svg
-                        aria-hidden="true"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="currentColor"
-                      >
-                        <circle cx="3.5" cy="8" r="1" />
-                        <circle cx="8" cy="8" r="1" />
-                        <circle cx="12.5" cy="8" r="1" />
-                      </svg>
+                      <Icon icon={Ellipsis} />
                     </button>
                   )}
                 </motion.li>
@@ -591,7 +583,7 @@ export function PagesPanel({
             No pages match
           </p>
         ) : null}
-      </div>
+      </ScrollArea>
       {menu !== undefined && menuPage !== undefined ? (
         <PageMenu
           items={menuItems(menuPage)}

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
 import {
@@ -188,16 +189,17 @@ export function ConnectAgentDialog({
           />
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5">
+        <ScrollArea
+          className="min-h-0 flex-1"
+          contentClassName="flex flex-col gap-5 px-5 pb-5"
+        >
           <figure
             aria-labelledby={promptCaption}
             className="m-0 flex flex-col gap-1.5"
           >
             <div className="flex items-center gap-2">
-              <figcaption
-                id={promptCaption}
-                className="min-w-0 flex-1 text-muted-foreground text-xs"
-              >
+              {/* The Copy prompt button names it on screen already. */}
+              <figcaption id={promptCaption} className="sr-only">
                 Prompt
               </figcaption>
               <Button
@@ -205,39 +207,41 @@ export function ConnectAgentDialog({
                 variant={copied ? "ghost" : "secondary"}
                 size="sm"
                 onClick={copyPrompt}
-                className={cn(copied && "text-iris hover:text-iris")}
+                className={cn("ml-auto", copied && "text-iris hover:text-iris")}
               >
                 <Icon icon={copied ? Check : Copy} />
                 {copied ? "Copied" : "Copy prompt"}
               </Button>
             </div>
-            <pre className="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-field px-3 py-2.5 font-mono text-2xs text-foreground">
-              <code>
-                {before}
-                {ready ? (
-                  <span
-                    data-token=""
-                    className="break-all rounded-sm bg-iris-soft px-1 py-px text-iris"
-                  >
-                    {token}
-                  </span>
-                ) : (
-                  <button
-                    ref={tokenLink}
-                    type="button"
-                    onClick={() => {
-                      focusCopyNext.current = true;
-                      void makeToken();
-                    }}
-                    aria-disabled={pairing || undefined}
-                    className="cursor-pointer rounded-sm bg-iris-soft px-1 py-px font-medium text-iris underline decoration-iris/40 underline-offset-2 outline-none transition-colors hover:decoration-iris focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-progress aria-disabled:no-underline"
-                  >
-                    {pairing ? "Making token…" : "Make token"}
-                  </button>
-                )}
-                {after}
-              </code>
-            </pre>
+            <ScrollArea className="max-h-72 rounded-md bg-field">
+              <pre className="m-0 whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-2xs text-foreground">
+                <code>
+                  {before}
+                  {ready ? (
+                    <span
+                      data-token=""
+                      className="break-all rounded-sm bg-iris-soft px-1 py-px text-iris"
+                    >
+                      {token}
+                    </span>
+                  ) : (
+                    <button
+                      ref={tokenLink}
+                      type="button"
+                      onClick={() => {
+                        focusCopyNext.current = true;
+                        void makeToken();
+                      }}
+                      aria-disabled={pairing || undefined}
+                      className="cursor-pointer rounded-sm bg-iris-soft px-1 py-px font-medium text-iris underline decoration-iris/40 underline-offset-2 outline-none transition-colors hover:decoration-iris focus-visible:focus-ring aria-disabled:cursor-progress aria-disabled:no-underline"
+                    >
+                      {pairing ? "Making token…" : "Make token"}
+                    </button>
+                  )}
+                  {after}
+                </code>
+              </pre>
+            </ScrollArea>
             {error !== null ? (
               <p role="alert" className="text-destructive text-xs">
                 Delight couldn't make a token. {error}
@@ -283,7 +287,7 @@ export function ConnectAgentDialog({
               Any other agent that can add an MCP server works too.
             </p>
           </section>
-        </div>
+        </ScrollArea>
 
         <span role="status" className="sr-only">
           {failed

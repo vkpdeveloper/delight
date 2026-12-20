@@ -5,8 +5,11 @@ import {
   Keyboard,
   LayoutGrid,
   Link as LinkIcon,
+  Moon,
   PanelLeft,
   Presentation,
+  Sparkles,
+  Sun,
 } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -45,13 +48,13 @@ export function MainMenu() {
       <Tip label="Menu">
         <MenuTrigger
           aria-label="Delight menu"
-          className="flex h-7 shrink-0 items-center gap-0.5 rounded-md pr-0.5 pl-1 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent"
+          className="flex h-7 shrink-0 items-center gap-0.5 rounded-md pr-0.5 pl-1 text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:focus-ring data-popup-open:bg-accent"
         >
           <DelightMark />
           <Icon icon={ChevronDown} className="size-3" />
         </MenuTrigger>
       </Tip>
-      <MenuContent className="w-60">
+      <MenuContent className="min-w-60">
         <MenuLinkItem href={HOME_PATH}>
           <Icon icon={LayoutGrid} />
           All projects
@@ -90,14 +93,21 @@ export function MainMenu() {
           onValueChange={(value: Theme) => actions.setTheme(value)}
         >
           <MenuLabel>Editor theme</MenuLabel>
-          <MenuRadioItem value="light">Light</MenuRadioItem>
-          <MenuRadioItem value="dark">Dark</MenuRadioItem>
+          <MenuRadioItem value="light">
+            <Icon icon={Sun} />
+            Light
+          </MenuRadioItem>
+          <MenuRadioItem value="dark">
+            <Icon icon={Moon} />
+            Dark
+          </MenuRadioItem>
         </MenuRadioGroup>
         <MenuSeparator />
         <MenuCheckboxItem
           checked={agentMotion}
           onCheckedChange={(checked) => actions.setAgentMotion(checked)}
         >
+          <Icon icon={Sparkles} />
           Agent animation
         </MenuCheckboxItem>
         <MenuSeparator />
@@ -130,7 +140,7 @@ export function PageMenu() {
     <Menu>
       <MenuTrigger
         aria-label={`Page: ${page?.name ?? "none"}`}
-        className="-ml-1 flex h-5 max-w-full items-center gap-0.5 rounded-sm px-1 text-muted-foreground text-xs outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent"
+        className="-ml-1 flex h-5 max-w-full items-center gap-0.5 rounded-sm px-1 text-muted-foreground text-xs outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:focus-ring data-popup-open:bg-accent"
       >
         <span className="truncate">{page?.name}</span>
         <Icon icon={ChevronDown} className="size-3 shrink-0" />

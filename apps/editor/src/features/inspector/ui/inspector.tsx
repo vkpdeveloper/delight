@@ -4,6 +4,7 @@
 
 import { BREAKPOINTS, type Node, type Op } from "@delight/protocol";
 import { useState } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { componentOf } from "../model/instance";
 import { BREAKPOINT_ORDER } from "../model/props";
 import { clampLabel } from "../model/values";
@@ -46,6 +47,18 @@ function breakpointHint(breakpoint: ActiveBreakpoint): string {
 
 function isBreakpoint(value: string): value is ActiveBreakpoint {
   return BREAKPOINT_ORDER.some((name) => name === value);
+}
+
+/**
+ * The kind shown beside the title, unless the name already says it: a
+ * layer called "Frame" or "Frame 3" shows no second "Frame" next to it.
+ */
+function kindNote(node: Node): string | undefined {
+  const kind = KIND_LABELS[node.kind];
+  const name = node.name.trim().toLowerCase();
+  const word = kind.toLowerCase();
+  if (name === word || name.startsWith(`${word} `)) return undefined;
+  return kind;
 }
 
 function every(nodes: readonly Node[], kind: Node["kind"]): boolean {
@@ -107,59 +120,69 @@ export function Inspector({
   const groups = every(nodes, "group");
   const title = single?.name ?? `${nodes.length} layers`;
   const subtitle =
-    single === undefined ? "Multiple selection" : KIND_LABELS[single.kind];
+    single === undefined ? "Multiple selection" : kindNote(single);
   const selectionKey = nodes.map((node) => node.id).join(",");
 
   return (
     <InspectorContext.Provider value={value}>
       <section
         aria-label="Inspector"
-        className="flex h-full w-full min-w-0 max-w-full flex-col overflow-x-hidden overflow-y-auto text-[13px]"
+        className="flex h-full w-full min-w-0 max-w-full flex-col text-[13px]"
       >
-        <header className="flex min-w-0 flex-col gap-2 border-border border-b px-3 py-3">
-          <div className="flex min-w-0 items-baseline justify-between gap-2">
-            <h2 className="min-w-0 truncate font-medium text-sm" title={title}>
-              {title}
-            </h2>
-            <span className="shrink-0 text-2xs text-muted-foreground">
-              {subtitle}
-            </span>
+        <ScrollArea
+          className="min-h-0 flex-1"
+          contentClassName="flex min-w-0 flex-col"
+        >
+          <header className="flex min-w-0 flex-col gap-2 border-border border-b px-3 py-3">
+            <div className="flex min-w-0 items-baseline justify-between gap-2">
+              <h2
+                className="min-w-0 truncate font-medium text-sm"
+                title={title}
+              >
+                {title}
+              </h2>
+              {subtitle === undefined ? null : (
+                <span className="shrink-0 text-2xs text-muted-foreground">
+                  {subtitle}
+                </span>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <SegmentedField
+                label="Breakpoint"
+                value={breakpoint}
+                options={BREAKPOINT_CHOICES}
+                onChange={changeBreakpoint}
+              />
+              <p className="truncate text-2xs text-muted-foreground">
+                {breakpointHint(breakpoint)}
+              </p>
+            </div>
+          </header>
+          <div key={selectionKey} className="flex min-w-0 flex-col">
+            {single?.kind === "instance" ? (
+              <InstanceSection
+                node={single}
+                definition={componentOf(library, single)}
+              />
+            ) : null}
+            <LayoutSection />
+            {every(nodes, "frame") ? <AutoLayoutSection /> : null}
+            {groups ? null : (
+              <AppearanceSection
+                textOnly={nodes.some((node) => node.kind === "text")}
+              />
+            )}
+            {every(nodes, "text") ? <TextSection /> : null}
+            {every(nodes, "image") ? <ImageSection /> : null}
+            {every(nodes, "shape") ? <ShapeSection /> : null}
+            {groups ? null : (
+              <AccessibilitySection image={every(nodes, "image")} />
+            )}
+            {single === undefined ? null : <TailwindSection node={single} />}
           </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <SegmentedField
-              label="Breakpoint"
-              value={breakpoint}
-              options={BREAKPOINT_CHOICES}
-              onChange={changeBreakpoint}
-            />
-            <p className="truncate text-2xs text-muted-foreground">
-              {breakpointHint(breakpoint)}
-            </p>
-          </div>
-        </header>
-        <div key={selectionKey} className="flex min-w-0 flex-col">
-          {single?.kind === "instance" ? (
-            <InstanceSection
-              node={single}
-              definition={componentOf(library, single)}
-            />
-          ) : null}
-          <LayoutSection />
-          {every(nodes, "frame") ? <AutoLayoutSection /> : null}
-          {groups ? null : (
-            <AppearanceSection
-              textOnly={nodes.some((node) => node.kind === "text")}
-            />
-          )}
-          {every(nodes, "text") ? <TextSection /> : null}
-          {every(nodes, "image") ? <ImageSection /> : null}
-          {every(nodes, "shape") ? <ShapeSection /> : null}
-          {groups ? null : (
-            <AccessibilitySection image={every(nodes, "image")} />
-          )}
-          {single === undefined ? null : <TailwindSection node={single} />}
-        </div>
-        <LastEditedBy />
+          <LastEditedBy />
+        </ScrollArea>
       </section>
     </InspectorContext.Provider>
   );

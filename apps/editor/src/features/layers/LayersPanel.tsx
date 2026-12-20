@@ -21,6 +21,7 @@ import {
 } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { PanelSearch, PanelSectionHeader } from "@/components/ui/panel-section";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { LayerMenu, type LayerMenuItem } from "./LayerMenu";
 import { LayerRow, type RowHandlers, type Tint } from "./LayerRow";
 import { AGENT_TINT_MS } from "./motion";
@@ -63,13 +64,16 @@ function isMac(): boolean {
   );
 }
 
-/** Shortcut text for menus: `⌘D` on a Mac, `Ctrl+D` elsewhere. */
+/**
+ * Shortcut text for menus: `⌘D` on a Mac, `Ctrl+D` elsewhere, with a Mac's
+ * modifiers in the order every other menu writes them (`⇧⌘H`, `⌥⌘G`).
+ */
 function shortcut(keys: string, mac: boolean): string {
   if (mac) {
-    return keys
-      .replace("Mod+", "⌘")
-      .replace("Shift+", "⇧")
-      .replace("Alt+", "⌥");
+    const parts = keys.split("+");
+    const key = parts.pop() ?? "";
+    const has = (modifier: string) => parts.includes(modifier);
+    return `${has("Alt") ? "⌥" : ""}${has("Shift") ? "⇧" : ""}${has("Mod") ? "⌘" : ""}${key}`;
   }
   return keys.replace("Mod+", "Ctrl+");
 }
@@ -943,10 +947,11 @@ export function LayersPanel({
           }
         />
       )}
-      <div
-        ref={scrollRef}
-        className="relative min-h-0 flex-1 overflow-y-auto px-2 pb-2"
-        onScroll={(event) => {
+      <ScrollArea
+        viewportRef={scrollRef}
+        className="min-h-0 flex-1"
+        contentClassName="px-2 pb-2"
+        onViewportScroll={(event) => {
           const top = event.currentTarget.scrollTop;
           scrollTopRef.current = top;
           setScrollTop(top);
@@ -968,7 +973,7 @@ export function LayersPanel({
         >
           {mounted}
         </div>
-      </div>
+      </ScrollArea>
       <p aria-live="polite" className="sr-only">
         {filter === undefined
           ? ""

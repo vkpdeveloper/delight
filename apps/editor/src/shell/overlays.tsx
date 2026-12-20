@@ -52,7 +52,7 @@ export function FollowPill({
       <div
         inert={!shown}
         className={cn(
-          "pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-island py-1 pr-1 pl-1.5 shadow-popover ring-1 ring-border transition-[opacity,translate] duration-200 ease-delight",
+          "pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-island py-1 pr-1 pl-1.5 shadow-popover inset-ring inset-ring-border transition-[opacity,translate] duration-200 ease-delight",
           !shown && "pointer-events-none -translate-y-1 opacity-0",
         )}
       >
@@ -84,7 +84,7 @@ export function PresentHint() {
   if (!presenting) return null;
   return (
     <div className="pointer-events-none absolute bottom-6 left-1/2 z-30 -translate-x-1/2">
-      <p className="flex animate-hint items-center gap-2 rounded-full bg-island px-3 py-1.5 text-muted-foreground text-xs shadow-popover ring-1 ring-border">
+      <p className="flex animate-hint items-center gap-2 rounded-full bg-island px-3 py-1.5 text-muted-foreground text-xs shadow-popover inset-ring inset-ring-border">
         Press <Kbd>Esc</Kbd> to stop presenting
       </p>
     </div>
@@ -166,7 +166,7 @@ function Toast({
       }}
       transition={reduced ? { duration: 0 } : springTransition("layout")}
       className={cn(
-        "pointer-events-auto flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-popover py-1 pr-1 pl-3.5 text-popover-foreground text-sm shadow-popover ring-1 ring-border",
+        "pointer-events-auto flex h-9 items-center gap-2 whitespace-nowrap rounded-full bg-popover py-1 pr-1 pl-3.5 text-popover-foreground text-sm shadow-popover inset-ring inset-ring-border",
         tone === "error" && "text-destructive",
       )}
     >

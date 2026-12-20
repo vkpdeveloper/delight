@@ -167,7 +167,7 @@ export function BottomSheet() {
           "--sheet-y": hidden ? "calc(100% + 16px)" : offset[snap],
         } as CSSProperties
       }
-      className="fixed inset-x-0 bottom-0 z-30 flex translate-y-(--sheet-y) flex-col rounded-t-2xl bg-island text-card-foreground shadow-popover ring-1 ring-border transition-[translate] duration-220 ease-delight data-dragging:translate-y-(--sheet-drag) data-dragging:transition-none"
+      className="fixed inset-x-0 bottom-0 z-30 flex translate-y-(--sheet-y) flex-col rounded-t-2xl bg-island text-card-foreground shadow-popover inset-ring inset-ring-border transition-[translate] duration-220 ease-delight data-dragging:translate-y-(--sheet-drag) data-dragging:transition-none"
     >
       <button
         ref={handleRef}

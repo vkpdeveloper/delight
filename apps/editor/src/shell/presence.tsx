@@ -64,8 +64,8 @@ function AgentPresence({ agent }: { agent: Collaborator }) {
       <MenuTrigger
         aria-label={model ? `${status}, ${model}` : status}
         className={cn(
-          "flex rounded-lg outline-none ring-2 ring-island transition-transform duration-150 ease-delight hover:-translate-y-0.5 focus-visible:ring-ring",
-          following && "ring-iris",
+          "flex rounded-lg ring-2 ring-island transition-transform duration-150 ease-delight hover:-translate-y-0.5",
+          following && "focus-ring",
         )}
       >
         <Avatar collaborator={agent} />

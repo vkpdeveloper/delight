@@ -95,28 +95,28 @@ The mark in `apps/editor/public/favicon.svg` is a tilted selection frame with fo
 | Muted text    | #6B6862 | Labels, section icons, placeholders (5.5:1 on white)                       |
 | Faint text    | #8A877F | Disabled text and decorative marks only; never text a person reads (3.6:1) |
 | Iris          | #1D4CF8 | Selection, active tools and links (6.1:1 with white)                       |
-| Focus ring    | #1F5DFF | Matches the selection handles on the mark                                 |
+| Focus ring    | #1F5DFF | Matches the selection handles on the mark                                  |
 | Iris soft     | #EBF1FF | Selected layer row, active tool background                                 |
 | Destructive   | #B91C1C | Delete and error text, white text on it (4.5:1 on its own 12% tint)        |
 
 ### Dark editor theme (proposed)
 
-| Role                     | Value                            |
-| ------------------------ | -------------------------------- |
-| Canvas                   | #161615                          |
-| Island                   | #1F1F1D                          |
-| Popovers, menus          | #262624                          |
-| Pressed segment, toggle  | #3A3934, a step above its track  |
-| Field                    | #2A2A27                          |
-| Hover                    | #2C2C29                          |
-| Segment track            | #2A2A27                          |
-| Border                   | #34332F                          |
-| Text                     | #EDECE8                          |
-| Muted text               | #A3A19B                          |
-| Faint text               | #77756F                          |
-| Iris and focus ring      | #6B9BFF, with #0A1A4A text on it |
-| Iris soft                | #1A2850                          |
-| Destructive              | #F87171, with #161615 text on it |
+| Role                    | Value                            |
+| ----------------------- | -------------------------------- |
+| Canvas                  | #161615                          |
+| Island                  | #1F1F1D                          |
+| Popovers, menus         | #262624                          |
+| Pressed segment, toggle | #3A3934, a step above its track  |
+| Field                   | #2A2A27                          |
+| Hover                   | #2C2C29                          |
+| Segment track           | #2A2A27                          |
+| Border                  | #34332F                          |
+| Text                    | #EDECE8                          |
+| Muted text              | #A3A19B                          |
+| Faint text              | #77756F                          |
+| Iris and focus ring     | #6B9BFF, with #0A1A4A text on it |
+| Iris soft               | #1A2850                          |
+| Destructive             | #F87171, with #161615 text on it |
 
 ### Agent colors (proposed)
 
@@ -191,9 +191,17 @@ A 4px base grid (1 = 4, 2 = 8, 3 = 12, 4 = 16, 5 = 20, 6 = 24, 8 = 32). Inside i
 
 Agent avatars use radius-md on a square, so agents and people never look alike.
 
-### Borders (proposed)
+### Borders and focus rings (confirmed)
 
-One hairline color for everything (#E6E4DF light, #34332F dark). Islands, popovers and artboards get a 1px ring. Fields have no border at rest; they sit on the island as a slightly darker fill and get a 2px iris focus ring.
+**Every border and every focus ring is drawn inside the element's edge, never outside it.** A control's outline marks where the control is; a ring that spills past the edge makes the control look bigger than it is, crowds its neighbours and gets cut off by the panel around it.
+
+- One hairline color for everything (#E6E4DF light, #34332F dark). Islands, popovers, menus, dialogs, cards, secondary buttons and keycaps get a 1px hairline drawn inside: `inset-ring inset-ring-border`, never `ring-1`.
+- Where a picture fills the tile (project covers, thumbnails, artboards, swatches, slider tracks) the hairline is `hairline-over`: a 1px outline at −1px, which sits over the picture instead of under it.
+- Fields have no border at rest; they sit on the island as a slightly darker fill. Hovering a field or select draws the hairline inside it (`hover:inset-ring hover:inset-ring-border`).
+- Focus is one 2px iris ring inside the control: `focus-visible:focus-ring`, or `focus-within:focus-ring` / `has-focus-visible:focus-ring` on a field's wrapper. It is an outline with a −2px offset, so it paints over the control's content and still shows on a card whose cover fills it. Never `ring-2`, `ring-offset-*`, `outline-offset-2` or any other ring outside the edge.
+- A control filled with iris (the primary button, the active dock tool) sets `--focus-ring` to its text color, so the ring reads on the fill.
+- A checkbox shows focus on its whole row (`has-focus-visible:focus-ring`), since a ring inside a 14px box would vanish once it is ticked.
+- The one exception is a halo: the 2px ring in the island color that cuts a status dot or a stacked avatar out of what it overlaps. It is a gap, not a border.
 
 ### Shadows (proposed)
 
@@ -216,35 +224,35 @@ Shadows are soft and few. Artboards never get one. Each is a tight contact shado
 
 The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui on Base UI primitives, and CVA for variants. Components are restyled only through tokens and CVA variants, never with one-off classes, because the spec’s shadcn lint rules ban restyling, raw colors, arbitrary values, inline styles, unknown classes and non-static class names.
 
-| Delight element                                   | shadcn / Base UI component                                                | Notes                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Layers, Library, Assets; Design, Activity, Issues | `Tabs` with `variant="segmented"`                                         | 28px, segment track, active item white with shadow-raised                   |
-| X, Y, W, H, gap and padding fields                | `Input` with a prefix slot (`InputGroup`)                                 | Prefix letter in muted text; drag the prefix to scrub (Shift ×10, Alt ÷10); tabular numbers; sums like `12*2`; arrows apply at once; focus selects all; Escape leaves the field |
-| Fit or Fixed, blend mode                          | `Select`                                                                  | 28px                                                                        |
-| Layer tree                                        | `Collapsible` rows in a virtualized list                                  | 30px rows; selected row in iris soft; search expands only matching branches |
-| Tool dock                                         | `ToggleGroup` in a pill, `Tooltip` with the shortcut                      | Single select, 36px round items, active item on a solid iris disc that glides |
-| Alignment grid, direction                         | `ToggleGroup`                                                             |                                                                             |
-| Radius, opacity                                   | `Slider` beside an `Input`                                                |                                                                             |
-| Checkboxes such as Clip content                   | `Checkbox` with a `Kbd` hint                                              |                                                                             |
-| Right-click and layer menus                       | `ContextMenu`, `DropdownMenu` with `Kbd` on the right                     | 12px corner, 6px padding, 30px rows; highlighted item in hover color, never a solid fill; delete and remove rows read red; separators run edge to edge |
-| Tooltips                                          | `Tooltip`                                                                 | The one inverted surface: a near-black chip on light, a lifted grey chip on dark, 26px tall, label and shortcut keycap |
-| Shortcut hints                                    | `Kbd`                                                                     | A small keycap: hairline ring and a heavier bottom edge                     |
-| Color and token picker                            | `Popover` from the swatch, on Base UI `Slider` and `Tabs`                 | Custom tab: color area, hue and opacity sliders, eyedropper, hex and %. Tokens tab. Fields read pasted codes in any form (`ffda61`, `##ffda61`, `rgb()`, CSS names). Token names shown, never raw hex, in Guided and Strict modes |
-| Share, New project                                | `Button` (default = iris)                                                 | One primary button per view                                                 |
-| Secondary actions                                 | `Button variant="secondary"` and `variant="ghost"`                        |                                                                             |
-| Presence                                          | `Avatar` group                                                            | People round, agents rounded square, agent dot while working                |
-| Panels                                            | `ResizablePanelGroup` inside islands                                      | `Sheet` drawers in the agent pane; bottom `Drawer` on phone                 |
-| Long panels                                       | `ScrollArea`                                                              |                                                                             |
-| Comments                                          | `Popover` with avatars, time, reply `Textarea`                            |                                                                             |
-| Follow bar                                        | Small pill at top center with Stop and Esc hint                           | Ends on any manual pan, zoom or select                                      |
-| Agent tag on the artboard                         | Custom, built on `Badge`                                                  | See the agent section                                                       |
-| Activity tab                                      | List of agent steps                                                       | See the agent section                                                       |
-| Issues                                            | Inspector tab with a list of findings                                     | Each finding can focus its layer                                            |
-| Version history, checkpoints                      | `Sheet` list; Preview, Compare, Restore; `AlertDialog` to confirm restore | Restore offers “Use current library” or “Preserve appearance”               |
-| Save state                                        | Quiet text in the left island header                                      | Saved, Saving…, or a clear failure with Retry                               |
-| Status                                            | `Badge`                                                                   |                                                                             |
-| Confirmations                                     | `Dialog`, `AlertDialog`                                                   |                                                                             |
-| Notifications                                     | `Sonner` toasts, bottom center above the dock                             | Short, no icons unless an error                                             |
+| Delight element                                   | shadcn / Base UI component                                                | Notes                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layers, Library, Assets; Design, Activity, Issues | `Tabs` with `variant="segmented"`                                         | 28px, segment track, active item white with shadow-raised                                                                                                                                                                                                                                                                             |
+| X, Y, W, H, gap and padding fields                | `Input` with a prefix slot (`InputGroup`)                                 | Prefix letter in muted text; drag the prefix to scrub (Shift ×10, Alt ÷10); tabular numbers; sums like `12*2`; arrows apply at once; focus selects all; Escape leaves the field                                                                                                                                                       |
+| Fit or Fixed, blend mode                          | `Select`                                                                  | 28px                                                                                                                                                                                                                                                                                                                                  |
+| Layer tree                                        | `Collapsible` rows in a virtualized list                                  | 30px rows; selected row in iris soft; search expands only matching branches                                                                                                                                                                                                                                                           |
+| Tool dock                                         | `ToggleGroup` in a pill, `Tooltip` with the shortcut                      | Single select, 36px round items, active item on a solid iris disc that glides                                                                                                                                                                                                                                                         |
+| Alignment grid, direction                         | `ToggleGroup`                                                             |                                                                                                                                                                                                                                                                                                                                       |
+| Radius, opacity                                   | `Slider` beside an `Input`                                                |                                                                                                                                                                                                                                                                                                                                       |
+| Checkboxes such as Clip content                   | `Checkbox` with a `Kbd` hint                                              |                                                                                                                                                                                                                                                                                                                                       |
+| Right-click and layer menus                       | `ContextMenu`, `DropdownMenu` with `Kbd` on the right                     | 12px corner, 6px padding, 30px rows; highlighted item in hover color, never a solid fill; delete and remove rows read red; separators run edge to edge                                                                                                                                                                                |
+| Tooltips                                          | `Tooltip`                                                                 | The one inverted surface: a near-black chip on light, a lifted grey chip on dark, 26px tall, label and shortcut keycap                                                                                                                                                                                                                |
+| Shortcut hints                                    | `Kbd`                                                                     | A small keycap: hairline ring and a heavier bottom edge                                                                                                                                                                                                                                                                               |
+| Color and token picker                            | `Popover` from the swatch, on Base UI `Slider` and `Tabs`                 | Custom tab: color area, hue and opacity sliders, eyedropper, hex and %. Tokens tab. Fields read pasted codes in any form (`ffda61`, `##ffda61`, `rgb()`, CSS names). Token names shown, never raw hex, in Guided and Strict modes                                                                                                     |
+| Share, New project                                | `Button` (default = iris)                                                 | One primary button per view                                                                                                                                                                                                                                                                                                           |
+| Secondary actions                                 | `Button variant="secondary"` and `variant="ghost"`                        |                                                                                                                                                                                                                                                                                                                                       |
+| Presence                                          | `Avatar` group                                                            | People round, agents rounded square, agent dot while working                                                                                                                                                                                                                                                                          |
+| Panels                                            | `ResizablePanelGroup` inside islands                                      | `Sheet` drawers in the agent pane; bottom `Drawer` on phone                                                                                                                                                                                                                                                                           |
+| Long panels                                       | `ScrollArea` (`components/ui/scroll-area.tsx`)                            | The bar floats over the content's right edge and takes no width: 6px, hidden until the panel is hovered or scrolled. Tabs and headers stay pinned above it on the same 12px gutter as the content. Every scrolling panel, dialog body and the projects home use it; menus and select lists keep a thin native bar that shows on hover |
+| Comments                                          | `Popover` with avatars, time, reply `Textarea`                            |                                                                                                                                                                                                                                                                                                                                       |
+| Follow bar                                        | Small pill at top center with Stop and Esc hint                           | Ends on any manual pan, zoom or select                                                                                                                                                                                                                                                                                                |
+| Agent tag on the artboard                         | Custom, built on `Badge`                                                  | See the agent section                                                                                                                                                                                                                                                                                                                 |
+| Activity tab                                      | List of agent steps                                                       | See the agent section                                                                                                                                                                                                                                                                                                                 |
+| Issues                                            | Inspector tab with a list of findings                                     | Each finding can focus its layer                                                                                                                                                                                                                                                                                                      |
+| Version history, checkpoints                      | `Sheet` list; Preview, Compare, Restore; `AlertDialog` to confirm restore | Restore offers “Use current library” or “Preserve appearance”                                                                                                                                                                                                                                                                         |
+| Save state                                        | Quiet text in the left island header                                      | Saved, Saving…, or a clear failure with Retry                                                                                                                                                                                                                                                                                         |
+| Status                                            | `Badge`                                                                   |                                                                                                                                                                                                                                                                                                                                       |
+| Confirmations                                     | `Dialog`, `AlertDialog`                                                   |                                                                                                                                                                                                                                                                                                                                       |
+| Notifications                                     | `Sonner` toasts, bottom center above the dock                             | Short, no icons unless an error                                                                                                                                                                                                                                                                                                       |
 
 ### Button variants (CVA, proposed)
 
@@ -256,7 +264,7 @@ The Delight spec fixes the stack: React with TypeScript, Tailwind v4, shadcn/ui 
 - Sizes: `xs` 24px, `sm` 28px (editor default), `md` 32px, `lg` 36px for the projects home, `icon` 28px square.
 - Every button presses in to 97% while held and springs back on release.
 
-**Accessibility (confirmed).** WCAG 2.2 AA for the editor, axe-core in CI, every action reachable by keyboard, visible focus rings (2px iris with a 2px offset), and reduced motion honored.
+**Accessibility (confirmed).** WCAG 2.2 AA for the editor, axe-core in CI, every action reachable by keyboard, visible focus rings (2px iris drawn inside the control's edge, see Borders and focus rings), and reduced motion honored.
 
 ## Agent design experience and motion
 
@@ -295,27 +303,27 @@ Throughout, the person’s own viewport never moves unless they choose Follow.
 
 ### Motion values (proposed)
 
-| Motion                        | Duration                                 | Easing                                       |
-| ----------------------------- | ---------------------------------------- | -------------------------------------------- |
-| Hover and press color changes | 120ms                                    | Delight ease                                 |
-| Button and tool press         | 75ms in to 97% (tools 92%), 120ms back   | Delight ease                                 |
-| Popover and menu open         | 150ms: fade, 4px rise, scale from 96% at the anchor | Delight ease; close at 100ms on the exit curve |
-| Tooltip open                  | 120ms: fade and scale from 95%; instant along a row once one shows | Delight ease; close at 75ms |
-| Dialog open                   | 260ms: fade, 8px rise, scale from 96%; backdrop fades over 200ms | Emphasized, cubic-bezier(0.05, 0.7, 0.1, 1); close at 150ms on the exit curve |
-| Sheet open                    | 280ms slide and fade from the right edge | Emphasized; close at 180ms on the exit curve |
-| Island or drawer slide        | 280ms in, 200ms out                      | Emphasized in, exit curve out, cubic-bezier(0.4, 0, 1, 1) |
-| Active tool disc              | glides between tools                     | Layout spring                                |
-| Toasts                        | rise 12px and scale from 96% in, fade out in 120ms; the rest glide into the gap | Panel spring in, exit curve out |
-| Project cards, first load     | rise 8px and fade, 320ms, 30ms apart (up to 12) | Emphasized                            |
-| Project card hover            | lift 2px; cover leans in to 103% over 400ms | Delight ease                              |
-| Loading placeholders          | a soft band of light sweeps across, 1.6s | ease-in-out                                  |
-| Save state                    | each word fades in over 160ms as it replaces the last | ease-out                         |
-| Home to project and back      | the pages cross-fade (cross-document view transition), 200ms | ease-out                  |
-| Agent outline appears         | immediate                                | none                                         |
-| Agent content fade-in         | 200ms                                    | ease-out                                     |
-| Agent outline fade-out        | 200ms, after about 600ms idle            | ease-in                                      |
-| Agent working dots            | a soft three-dot breathe, 1.4s per cycle | ease-in-out                                  |
-| Selection, handles, guides    | no animation                             | none                                         |
+| Motion                        | Duration                                                                        | Easing                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Hover and press color changes | 120ms                                                                           | Delight ease                                                                  |
+| Button and tool press         | 75ms in to 97% (tools 92%), 120ms back                                          | Delight ease                                                                  |
+| Popover and menu open         | 150ms: fade, 4px rise, scale from 96% at the anchor                             | Delight ease; close at 100ms on the exit curve                                |
+| Tooltip open                  | 120ms: fade and scale from 95%; instant along a row once one shows              | Delight ease; close at 75ms                                                   |
+| Dialog open                   | 260ms: fade, 8px rise, scale from 96%; backdrop fades over 200ms                | Emphasized, cubic-bezier(0.05, 0.7, 0.1, 1); close at 150ms on the exit curve |
+| Sheet open                    | 280ms slide and fade from the right edge                                        | Emphasized; close at 180ms on the exit curve                                  |
+| Island or drawer slide        | 280ms in, 200ms out                                                             | Emphasized in, exit curve out, cubic-bezier(0.4, 0, 1, 1)                     |
+| Active tool disc              | glides between tools                                                            | Layout spring                                                                 |
+| Toasts                        | rise 12px and scale from 96% in, fade out in 120ms; the rest glide into the gap | Panel spring in, exit curve out                                               |
+| Project cards, first load     | rise 8px and fade, 320ms, 30ms apart (up to 12)                                 | Emphasized                                                                    |
+| Project card hover            | lift 2px; cover leans in to 103% over 400ms                                     | Delight ease                                                                  |
+| Loading placeholders          | a soft band of light sweeps across, 1.6s                                        | ease-in-out                                                                   |
+| Save state                    | each word fades in over 160ms as it replaces the last                           | ease-out                                                                      |
+| Home to project and back      | the pages cross-fade (cross-document view transition), 200ms                    | ease-out                                                                      |
+| Agent outline appears         | immediate                                                                       | none                                                                          |
+| Agent content fade-in         | 200ms                                                                           | ease-out                                                                      |
+| Agent outline fade-out        | 200ms, after about 600ms idle                                                   | ease-in                                                                       |
+| Agent working dots            | a soft three-dot breathe, 1.4s per cycle                                        | ease-in-out                                                                   |
+| Selection, handles, guides    | no animation                                                                    | none                                                                          |
 
 Direct manipulation (drag, resize, pan, zoom) is never animated: it follows the pointer on the next frame. With `prefers-reduced-motion`, or the editor’s own reduced motion setting, fades become instant, nothing rises, scales or glides, the shimmer and the working dots hold still, and pages swap without a cross-fade. A preference in the editor also turns agent animation off.
 

@@ -10,6 +10,7 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { PanelSearch, PanelSectionHeader } from "@/components/ui/panel-section";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { LayerIcon } from "@/panels/layer-icon";
 import { type LayerRow, visibleLayerRows } from "@/panels/layer-rows";
@@ -57,36 +58,33 @@ function PageList() {
         controls={listId}
         detail={open ? undefined : current?.name}
       />
-      <ul
-        id={listId}
-        hidden={!open}
-        aria-label="Page list"
-        className="flex min-h-0 flex-col overflow-y-auto px-2"
-      >
-        {data.pages.map((page) => {
-          const isCurrent = page.id === pageId;
-          return (
-            <li key={page.id}>
-              <button
-                type="button"
-                aria-current={isCurrent ? "page" : undefined}
-                onClick={() => actions.setPage(page.id)}
-                className={cn(
-                  "flex h-7.5 w-full items-center rounded-md pr-2 pl-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                  isCurrent && "font-medium",
-                )}
-              >
-                <span className="flex size-4 shrink-0 items-center justify-center">
-                  {isCurrent ? (
-                    <Icon icon={Check} className="size-3.5" />
-                  ) : null}
-                </span>
-                <span className="truncate">{page.name}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <ScrollArea id={listId} hidden={!open} className="min-h-0">
+        <ul aria-label="Page list" className="flex flex-col px-2">
+          {data.pages.map((page) => {
+            const isCurrent = page.id === pageId;
+            return (
+              <li key={page.id}>
+                <button
+                  type="button"
+                  aria-current={isCurrent ? "page" : undefined}
+                  onClick={() => actions.setPage(page.id)}
+                  className={cn(
+                    "flex h-7.5 w-full items-center rounded-md pr-2 pl-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:focus-ring",
+                    isCurrent && "font-medium",
+                  )}
+                >
+                  <span className="flex size-4 shrink-0 items-center justify-center">
+                    {isCurrent ? (
+                      <Icon icon={Check} className="size-3.5" />
+                    ) : null}
+                  </span>
+                  <span className="truncate">{page.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </ScrollArea>
     </section>
   );
 }
@@ -249,96 +247,98 @@ function LayerTree() {
   }
 
   return (
-    <div
-      role="tree"
-      aria-label="Layers"
-      aria-multiselectable="true"
-      className="scrollbar-quiet min-h-0 flex-1 overflow-y-auto px-2 pb-2"
-    >
-      {rows.map((row) => {
-        const { node } = row;
-        const isSelected = selected.has(node.id);
-        return (
-          <div
-            key={node.id}
-            ref={(element) => {
-              if (element) rowRefs.current.set(node.id, element);
-              else rowRefs.current.delete(node.id);
-            }}
-            role="treeitem"
-            aria-level={row.depth + 1}
-            aria-posinset={row.posInSet}
-            aria-setsize={row.setSize}
-            aria-selected={isSelected}
-            aria-expanded={row.hasChildren ? row.expanded : undefined}
-            tabIndex={node.id === tabbableId ? 0 : -1}
-            onFocus={() => setFocusedId(node.id)}
-            onKeyDown={(event) => onKeyDown(event, row)}
-            onClick={(event) => {
-              const target = event.target as HTMLElement;
-              if (row.hasChildren && target.closest("[data-chevron]")) {
-                toggle(node.id);
-                return;
-              }
-              if (event.metaKey || event.ctrlKey || event.shiftKey) {
-                actions.select(
-                  isSelected
-                    ? selection.filter((id) => id !== node.id)
-                    : [...selection, node.id],
-                );
-              } else {
-                actions.select([node.id]);
-              }
-            }}
-            style={{ paddingLeft: 4 + row.depth * 16 }}
-            className={cn(
-              "group/row flex h-7.5 cursor-default select-none items-center rounded-md pr-2 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-              isSelected && "bg-iris-soft hover:bg-iris-soft",
-              node.hidden && "text-muted-foreground",
-            )}
-          >
-            <span
-              data-chevron=""
+    <ScrollArea className="min-h-0 flex-1">
+      <div
+        role="tree"
+        aria-label="Layers"
+        aria-multiselectable="true"
+        className="px-2 pb-2"
+      >
+        {rows.map((row) => {
+          const { node } = row;
+          const isSelected = selected.has(node.id);
+          return (
+            <div
+              key={node.id}
+              ref={(element) => {
+                if (element) rowRefs.current.set(node.id, element);
+                else rowRefs.current.delete(node.id);
+              }}
+              role="treeitem"
+              aria-level={row.depth + 1}
+              aria-posinset={row.posInSet}
+              aria-setsize={row.setSize}
+              aria-selected={isSelected}
+              aria-expanded={row.hasChildren ? row.expanded : undefined}
+              tabIndex={node.id === tabbableId ? 0 : -1}
+              onFocus={() => setFocusedId(node.id)}
+              onKeyDown={(event) => onKeyDown(event, row)}
+              onClick={(event) => {
+                const target = event.target as HTMLElement;
+                if (row.hasChildren && target.closest("[data-chevron]")) {
+                  toggle(node.id);
+                  return;
+                }
+                if (event.metaKey || event.ctrlKey || event.shiftKey) {
+                  actions.select(
+                    isSelected
+                      ? selection.filter((id) => id !== node.id)
+                      : [...selection, node.id],
+                  );
+                } else {
+                  actions.select([node.id]);
+                }
+              }}
+              style={{ paddingLeft: 4 + row.depth * 16 }}
               className={cn(
-                "flex size-4 shrink-0 items-center justify-center text-muted-foreground",
-                !row.hasChildren && "invisible",
+                "group/row flex h-7.5 cursor-default select-none items-center rounded-md pr-2 text-sm outline-none transition-colors hover:bg-accent focus-visible:focus-ring",
+                isSelected && "bg-iris-soft hover:bg-iris-soft",
+                node.hidden && "text-muted-foreground",
               )}
             >
-              <Icon
-                icon={ChevronRight}
+              <span
+                data-chevron=""
                 className={cn(
-                  "size-3.5 transition-transform duration-150 ease-delight",
-                  row.expanded && "rotate-90",
+                  "flex size-4 shrink-0 items-center justify-center text-muted-foreground",
+                  !row.hasChildren && "invisible",
                 )}
+              >
+                <Icon
+                  icon={ChevronRight}
+                  className={cn(
+                    "size-3.5 transition-transform duration-150 ease-delight",
+                    row.expanded && "rotate-90",
+                  )}
+                />
+              </span>
+              <LayerIcon
+                kind={node.kind}
+                className={isSelected ? "text-iris" : "text-muted-foreground"}
               />
-            </span>
-            <LayerIcon
-              kind={node.kind}
-              className={isSelected ? "text-iris" : "text-muted-foreground"}
-            />
-            <span
-              className={cn(
-                "ml-1.5 min-w-0 flex-1 truncate",
-                node.kind === "artboard" && "font-medium",
-              )}
-            >
-              {node.name}
-            </span>
-            {node.locked ? (
-              <Icon
-                icon={Lock}
-                className="ml-1 size-3.5 text-muted-foreground"
-              />
-            ) : null}
-            {node.hidden ? (
-              <Icon
-                icon={EyeOff}
-                className="ml-1 size-3.5 text-muted-foreground"
-              />
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
+              <span
+                className={cn(
+                  "ml-1.5 min-w-0 flex-1 truncate",
+                  node.kind === "artboard" && "font-medium",
+                )}
+              >
+                {node.name}
+              </span>
+              {node.locked ? (
+                <Icon
+                  icon={Lock}
+                  className="ml-1 size-3.5 text-muted-foreground"
+                />
+              ) : null}
+              {node.hidden ? (
+                <Icon
+                  icon={EyeOff}
+                  className="ml-1 size-3.5 text-muted-foreground"
+                />
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </ScrollArea>
   );
 }

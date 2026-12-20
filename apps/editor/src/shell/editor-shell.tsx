@@ -175,7 +175,7 @@ function ShellFrame() {
       >
         <a
           href="#canvas"
-          className="sr-only z-50 rounded-md bg-popover px-3 py-1.5 text-sm shadow-popover ring-1 ring-border focus:not-sr-only focus:absolute focus:top-2 focus:left-1/2 focus:-translate-x-1/2"
+          className="sr-only z-50 rounded-md bg-popover px-3 py-1.5 text-sm shadow-popover inset-ring inset-ring-border focus:not-sr-only focus:absolute focus:top-2 focus:left-1/2 focus:-translate-x-1/2"
         >
           Skip to canvas
         </a>

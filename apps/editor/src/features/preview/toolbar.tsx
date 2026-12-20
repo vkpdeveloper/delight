@@ -42,7 +42,7 @@ export interface PreviewToolbarProps {
 }
 
 const control =
-  "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm";
+  "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-[120ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:text-foreground focus-visible:outline-none focus-visible:focus-ring motion-reduce:transition-none aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm";
 
 function Segment({
   legend,
@@ -84,7 +84,7 @@ export function PreviewToolbar({
   const choices = collections.filter((item) => item.modes.length > 1);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-1.5 text-foreground shadow-sm ring-1 ring-border">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-1.5 text-foreground shadow-sm inset-ring inset-ring-border">
       <Segment legend="Mode">
         {(["edit", "preview"] as const).map((item) => (
           <button
@@ -139,7 +139,7 @@ export function PreviewToolbar({
                   max={MAX_PREVIEW_WIDTH}
                   step={1}
                   defaultValue={width}
-                  className="h-7 w-16 rounded-md bg-card px-1.5 text-right text-xs text-foreground tabular-nums ring-1 ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-7 w-16 rounded-md bg-card px-1.5 text-right text-xs text-foreground tabular-nums inset-ring inset-ring-border focus-visible:outline-none focus-visible:focus-ring"
                   onBlur={(event) => commit(event.currentTarget.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") {
@@ -172,7 +172,7 @@ export function PreviewToolbar({
                 type="button"
                 className={cn(
                   control,
-                  "bg-brand text-white hover:text-white hover:brightness-95",
+                  "bg-brand text-white [--focus-ring:white] hover:text-white hover:brightness-95",
                 )}
                 onClick={onSaveExample}
               >

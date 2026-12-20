@@ -1,5 +1,5 @@
 import type { DryRunReport, ModeId, Variable } from "@delight/protocol";
-import { Badge, plural } from "@/features/library/ui";
+import { Badge } from "@/features/library/ui";
 import { cn } from "@/lib/utils";
 import { artboardsByMode, type LibraryIndex, tierLabel } from "./model";
 import type { ArtboardSummary } from "./types";
@@ -41,11 +41,6 @@ export function ImpactPreview({
         <Figure label="Linked instances" value={report.affectedInstances} />
         <Figure label="Artboards" value={report.affectedArtboards.length} />
       </div>
-      <p className="text-muted-foreground">
-        {plural(dependents.length, "dependent token")},{" "}
-        {plural(report.affectedInstances, "linked instance")} and{" "}
-        {plural(report.affectedArtboards.length, "artboard")} would update.
-      </p>
       {dependents.length > 0 ? (
         <div className="flex flex-col gap-1">
           <h4 className="font-medium">Dependents</h4>
@@ -72,7 +67,9 @@ export function ImpactPreview({
                   key={group.modeId}
                   className={cn(
                     "flex flex-col gap-0.5 rounded-sm px-1.5 py-1",
-                    changes ? "bg-card ring-1 ring-border" : "opacity-70",
+                    changes
+                      ? "bg-card inset-ring inset-ring-border"
+                      : "opacity-70",
                   )}
                 >
                   <span className="font-medium">
@@ -109,7 +106,7 @@ export function ImpactPreview({
 
 function Figure({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col rounded-sm bg-card px-2 py-1.5 ring-1 ring-border">
+    <div className="flex flex-col rounded-sm bg-card px-2 py-1.5 inset-ring inset-ring-border">
       <span className="text-base font-semibold tabular-nums">{value}</span>
       <span className="text-2xs text-muted-foreground">{label}</span>
     </div>

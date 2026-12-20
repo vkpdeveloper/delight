@@ -115,7 +115,7 @@ export function Island({
       className={cn(
         // Coming back, an island glides in on the emphasized curve; going,
         // it leaves quicker on the exit curve so the canvas clears at once.
-        "absolute top-2 bottom-2 flex flex-col overflow-hidden rounded-xl bg-island text-card-foreground ring-1 ring-border will-change-transform transition-[translate,opacity,box-shadow] duration-280 ease-emphasized",
+        "absolute top-2 bottom-2 flex flex-col overflow-hidden rounded-xl bg-island text-card-foreground inset-ring inset-ring-border will-change-transform transition-[translate,opacity,box-shadow] duration-280 ease-emphasized",
         side === "left" ? "left-2" : "right-2",
         layout === "pane" ? "z-30 shadow-popover" : "z-20 shadow-island",
         !open &&

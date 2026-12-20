@@ -37,7 +37,7 @@ export function DialogContent({
       <BaseDialog.Popup
         initialFocus={initialFocus}
         className={cn(
-          "fixed top-[12vh] left-1/2 z-50 flex max-h-[76vh] w-[min(560px,calc(100vw-24px))] origin-top -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-dialog ring-1 ring-border outline-none transition-[opacity,scale,translate] duration-260 ease-emphasized data-ending-style:translate-y-1 data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-exit data-starting-style:translate-y-2 data-starting-style:scale-96 data-starting-style:opacity-0",
+          "fixed top-[12vh] left-1/2 z-50 flex max-h-[76vh] w-[min(560px,calc(100vw-24px))] origin-top -translate-x-1/2 flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-dialog inset-ring inset-ring-border outline-none transition-[opacity,scale,translate] duration-260 ease-emphasized data-ending-style:translate-y-1 data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-exit data-starting-style:translate-y-2 data-starting-style:scale-96 data-starting-style:opacity-0",
           className,
         )}
       >
@@ -66,7 +66,7 @@ export function SheetContent({
       <BaseDialog.Backdrop className={backdrop} />
       <BaseDialog.Popup
         className={cn(
-          "fixed inset-y-2 right-2 z-50 flex w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl bg-island text-card-foreground shadow-dialog ring-1 ring-border outline-none transition-[opacity,translate] duration-280 ease-emphasized data-ending-style:translate-x-6 data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:ease-exit data-starting-style:translate-x-6 data-starting-style:opacity-0",
+          "fixed inset-y-2 right-2 z-50 flex w-[min(360px,calc(100vw-16px))] flex-col overflow-hidden rounded-2xl bg-island text-card-foreground shadow-dialog inset-ring inset-ring-border outline-none transition-[opacity,translate] duration-280 ease-emphasized data-ending-style:translate-x-6 data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:ease-exit data-starting-style:translate-x-6 data-starting-style:opacity-0",
           className,
         )}
       >

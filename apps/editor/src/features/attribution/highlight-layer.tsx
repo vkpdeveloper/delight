@@ -82,7 +82,7 @@ export function AttributionHighlightLayer({
         </g>
       </svg>
       <motion.div
-        className="absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-popover py-0.5 pr-2.5 pl-1 text-popover-foreground text-xs shadow-md ring-1 ring-border"
+        className="absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-popover py-0.5 pr-2.5 pl-1 text-popover-foreground text-xs shadow-md inset-ring inset-ring-border"
         initial={reduced ? false : { opacity: 0, y: -4 }}
         animate={{ opacity: 1, y: 0, transition: fadeIn }}
         role="status"

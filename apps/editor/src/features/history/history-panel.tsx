@@ -13,6 +13,7 @@ import { Dialog, SheetContent } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { ActorBadge } from "@/features/presence";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/panels/time";
@@ -75,51 +76,52 @@ export function HistoryList({ host, controller, onLeave }: HistoryListProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-history-list="">
       <SaveForm controller={controller} />
-      <ol
-        aria-label="Versions"
-        className="scrollbar-quiet flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2"
-      >
-        <li className="flex items-center gap-2.5 rounded-lg px-2 py-2.5">
-          <span className="flex size-6 items-center justify-center">
-            <span className="size-2 rounded-full bg-iris" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-sm">Current version</p>
+      <ScrollArea className="min-h-0 flex-1">
+        <ol aria-label="Versions" className="flex flex-col gap-1 p-2">
+          {/* Its name starts where every version's name below starts. */}
+          <li className="flex flex-col gap-1 rounded-lg px-2 py-2.5">
+            <p className="flex items-center gap-1.5 font-medium text-sm">
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full bg-iris"
+              />
+              Current version
+            </p>
             {host.saveState ?? null}
-          </div>
-        </li>
-        {state.status === "loading" && state.checkpoints.length === 0 ? (
-          <li className="px-2 py-3 text-muted-foreground text-xs">
-            Loading versions…
           </li>
-        ) : null}
-        {state.status === "failed" ? (
-          <li className="flex items-center gap-2 px-2 py-3 text-xs">
-            <span className="text-destructive">{state.message}</span>
-            <Button
-              variant="link"
-              size="xs"
-              onClick={() => void controller.refresh()}
-            >
-              Try again
-            </Button>
-          </li>
-        ) : null}
-        {state.status === "ready" && state.checkpoints.length === 0 ? (
-          <li className="px-2 py-3 text-muted-foreground text-xs">
-            No saved versions yet.
-          </li>
-        ) : null}
-        {state.checkpoints.map((checkpoint) => (
-          <VersionRow
-            key={checkpoint.id}
-            checkpoint={checkpoint}
-            current={current}
-            controller={controller}
-            onLeave={leave}
-          />
-        ))}
-      </ol>
+          {state.status === "loading" && state.checkpoints.length === 0 ? (
+            <li className="px-2 py-3 text-muted-foreground text-xs">
+              Loading versions…
+            </li>
+          ) : null}
+          {state.status === "failed" ? (
+            <li className="flex items-center gap-2 px-2 py-3 text-xs">
+              <span className="text-destructive">{state.message}</span>
+              <Button
+                variant="link"
+                size="xs"
+                onClick={() => void controller.refresh()}
+              >
+                Try again
+              </Button>
+            </li>
+          ) : null}
+          {state.status === "ready" && state.checkpoints.length === 0 ? (
+            <li className="px-2 py-3 text-muted-foreground text-xs">
+              No saved versions yet.
+            </li>
+          ) : null}
+          {state.checkpoints.map((checkpoint) => (
+            <VersionRow
+              key={checkpoint.id}
+              checkpoint={checkpoint}
+              current={current}
+              controller={controller}
+              onLeave={leave}
+            />
+          ))}
+        </ol>
+      </ScrollArea>
     </div>
   );
 }
@@ -141,7 +143,7 @@ function SaveForm({ controller }: { controller: HistoryController }) {
   return (
     <form
       aria-label="Save a version"
-      className="flex flex-col gap-1.5 border-b p-3"
+      className="flex flex-col gap-1.5 border-b px-4 py-3"
       onSubmit={submit}
     >
       <Field
@@ -160,7 +162,7 @@ function SaveForm({ controller }: { controller: HistoryController }) {
         placeholder="Add a note (optional)"
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        className="min-h-12 resize-none rounded-md bg-field px-2 py-1.5 text-sm outline-none placeholder:text-faint focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-12 resize-none rounded-md bg-field px-2 py-1.5 text-sm outline-none placeholder:text-faint focus-visible:focus-ring"
       />
       <div className="flex items-center gap-2">
         {state.saveMessage ? (
@@ -297,7 +299,7 @@ function VersionRow({
             <MenuTrigger
               aria-label={`More for ${checkpoint.name}`}
               className={cn(
-                "ml-auto inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                "ml-auto inline-flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:focus-ring",
               )}
             >
               <Icon icon={Ellipsis} />

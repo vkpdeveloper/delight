@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Section } from "@/components/ui/section";
 import { Select } from "@/components/ui/select";
 import { Tip } from "@/components/ui/tooltip";
@@ -45,27 +46,27 @@ export function DesignPanel() {
   if (!found) return <PageDesign />;
 
   return (
-    <div className="scrollbar-quiet h-full overflow-y-auto">
+    <ScrollArea className="h-full">
       <NodeDesign
         key={id}
         data={data}
         node={found.node}
         artboard={found.artboard}
       />
-    </div>
+    </ScrollArea>
   );
 }
 
 function PageDesign() {
   return (
-    <div className="scrollbar-quiet h-full overflow-y-auto">
+    <ScrollArea className="h-full">
       <Section title="Page">
         <TokenChip token="canvas" value="#F1F0EC" />
       </Section>
       <p className="px-4 py-6 text-center text-muted-foreground text-xs">
         Select a layer to see its properties.
       </p>
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -89,9 +90,12 @@ function NodeDesign({
     <>
       <div className="flex h-10 items-center gap-2 border-b px-3">
         <span className="truncate font-medium text-sm">{node.name}</span>
-        <span className="ml-auto shrink-0 text-2xs text-muted-foreground capitalize">
-          {node.kind}
-        </span>
+        {/* A layer named after its kind shows the kind only once. */}
+        {node.name.toLowerCase().startsWith(node.kind) ? null : (
+          <span className="ml-auto shrink-0 text-2xs text-muted-foreground capitalize">
+            {node.kind}
+          </span>
+        )}
       </div>
       {node.kind === "instance" ? (
         <InstanceSection data={data} node={node} />
@@ -182,8 +186,8 @@ function NodeDesign({
 
 const SIZING = [
   { value: "fixed", label: "Fixed" },
-  { value: "hug", label: "Hug contents" },
-  { value: "fill", label: "Fill container" },
+  { value: "hug", label: "Fit content" },
+  { value: "fill", label: "Fill" },
 ] as const;
 
 type Sizing = (typeof SIZING)[number]["value"];
@@ -226,7 +230,7 @@ function AutoLayoutSection() {
             <Toggle
               value="vertical"
               aria-label="Vertical"
-              className="flex w-8 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-pressed:bg-raised data-pressed:text-foreground data-pressed:shadow-raised"
+              className="flex w-8 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:focus-ring data-pressed:bg-raised data-pressed:text-foreground data-pressed:shadow-raised"
             >
               <Icon icon={ArrowDown} className="size-3.5" />
             </Toggle>
@@ -235,7 +239,7 @@ function AutoLayoutSection() {
             <Toggle
               value="horizontal"
               aria-label="Horizontal"
-              className="flex w-8 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-pressed:bg-raised data-pressed:text-foreground data-pressed:shadow-raised"
+              className="flex w-8 items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:focus-ring data-pressed:bg-raised data-pressed:text-foreground data-pressed:shadow-raised"
             >
               <Icon icon={ArrowRight} className="size-3.5" />
             </Toggle>
@@ -348,7 +352,7 @@ function TokenChip({ token, value }: { token: string; value: string }) {
     <div className="flex h-7 items-center gap-2 rounded-md bg-field px-2 text-sm">
       {isColor ? (
         <span
-          className="size-3.5 shrink-0 rounded-sm ring-1 ring-border ring-inset"
+          className="size-3.5 shrink-0 rounded-sm inset-ring inset-ring-border"
           style={{ backgroundColor: value }}
         />
       ) : null}

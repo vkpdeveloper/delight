@@ -219,7 +219,7 @@ function joinWords(parts: readonly string[]): string {
 
 /** A checkpoint's line: its name and how many artboards changed. */
 export function summarizeCheckpoint(checkpoint: Checkpoint): string {
-  const kind = checkpoint.automatic ? "Automatic checkpoint" : "Checkpoint";
+  const kind = checkpoint.automatic ? "Automatic version" : "Version";
   const changed = checkpoint.changedArtboards.length;
   const count =
     changed === 0

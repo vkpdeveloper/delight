@@ -88,7 +88,8 @@ describe("LayersPanel", () => {
 
     const tree = screen.getByRole("tree", { name: "Layer tree" });
     expect(tree.style.height).toBe(`${100_010 * 30}px`);
-    const scroller = tree.parentElement;
+    // The tree sits in the scroll area's content, inside its viewport.
+    const scroller = tree.parentElement?.parentElement ?? null;
     if (scroller === null) {
       throw new Error("no scroller");
     }

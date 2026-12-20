@@ -13,6 +13,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select } from "@/components/ui/select";
 import { ActorBadge } from "@/features/presence";
 import { cn } from "@/lib/utils";
@@ -41,8 +42,8 @@ function Choice<T extends string>({
     <label
       htmlFor={id}
       className={cn(
-        "flex cursor-default gap-2.5 rounded-lg p-2.5 ring-1 ring-border transition-colors duration-150",
-        checked ? "bg-iris-soft ring-iris" : "hover:bg-accent/60",
+        "flex cursor-default gap-2.5 rounded-lg p-2.5 inset-ring inset-ring-border transition-colors duration-150",
+        checked ? "bg-iris-soft inset-ring-iris" : "hover:bg-accent/60",
       )}
     >
       <input
@@ -64,7 +65,7 @@ function Choice<T extends string>({
 
 function Footer({ children }: { children: ReactNode }) {
   return (
-    <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-3">
+    <div className="flex shrink-0 items-center justify-end gap-2 border-t px-5 py-4">
       {children}
     </div>
   );
@@ -86,7 +87,10 @@ export function RestoreDialog({
   const checkpoint = state.checkpoints.find(
     (c) => c.id === restore?.checkpointId,
   );
-  const name = checkpoint?.name ?? "this version";
+  // A version's own name is quoted, so "Before restoring Homepage" reads
+  // as a name and not as part of the sentence.
+  const name =
+    checkpoint === undefined ? "this version" : `“${checkpoint.name}”`;
   const saved = restore
     ? fromCheckpoint(state.contents.get(restore.checkpointId), name)
     : undefined;
@@ -109,8 +113,9 @@ export function RestoreDialog({
       }}
     >
       <DialogContent>
-        <div
-          className="flex flex-col gap-3 overflow-y-auto p-4"
+        <ScrollArea
+          className="min-h-0"
+          contentClassName="flex flex-col gap-3 p-5"
           data-restore-dialog=""
         >
           <DialogTitle>Restore {name}?</DialogTitle>
@@ -126,7 +131,7 @@ export function RestoreDialog({
               checked={scope === "project"}
               onChange={controller.setRestoreScope}
               title="The whole project"
-              detail="Every page, artboard, component and variable goes back to this version for everyone."
+              detail="Every page, artboard, component and token goes back to this version for everyone."
             />
             <Choice<RestoreScope>
               name="restore-scope"
@@ -222,10 +227,10 @@ export function RestoreDialog({
               {restore.message}
             </p>
           ) : null}
-        </div>
+        </ScrollArea>
         <Footer>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={controller.cancelRestore}
             disabled={busy}
@@ -238,7 +243,7 @@ export function RestoreDialog({
               disabled={!ready || busy}
               onClick={() => void controller.confirmRestore()}
             >
-              {busy ? "Restoring…" : `Restore ${name}`}
+              {busy ? "Restoring…" : "Restore"}
             </Button>
           ) : (
             <Button
@@ -272,7 +277,10 @@ export function RecoverDialog({
   const checkpoint = state.checkpoints.find(
     (c) => c.id === recover?.checkpointId,
   );
-  const name = checkpoint?.name ?? "this version";
+  // A version's own name is quoted, so "Before restoring Homepage" reads
+  // as a name and not as part of the sentence.
+  const name =
+    checkpoint === undefined ? "this version" : `“${checkpoint.name}”`;
   const saved = recover
     ? fromCheckpoint(state.contents.get(recover.checkpointId), name)
     : undefined;
@@ -291,8 +299,9 @@ export function RecoverDialog({
       }}
     >
       <DialogContent>
-        <div
-          className="flex flex-col gap-3 overflow-y-auto p-4"
+        <ScrollArea
+          className="min-h-0"
+          contentClassName="flex flex-col gap-3 p-5"
           data-recover-dialog=""
         >
           <DialogTitle>Bring back an artboard from {name}</DialogTitle>
@@ -349,7 +358,7 @@ export function RecoverDialog({
           ) : null}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-xs">
-              If its components or variables have changed since
+              If its components or tokens changed since then
             </legend>
             <Choice<RecoverMode>
               name="recover-mode"
@@ -357,7 +366,7 @@ export function RecoverDialog({
               checked={recover?.mode !== "preserveAppearance"}
               onChange={(mode) => controller.updateRecover({ mode })}
               title="Use current library"
-              detail="The copy uses today's components and variables, so it matches the rest of the design."
+              detail="The copy uses today's components and tokens, so it matches the rest of the design."
             />
             <Choice<RecoverMode>
               name="recover-mode"
@@ -373,10 +382,10 @@ export function RecoverDialog({
               {recover.message}
             </p>
           ) : null}
-        </div>
+        </ScrollArea>
         <Footer>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={controller.cancelRecover}
             disabled={busy}

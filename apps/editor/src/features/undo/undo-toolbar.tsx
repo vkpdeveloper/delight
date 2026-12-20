@@ -93,7 +93,11 @@ export function UndoToolbar({
       <IconButton
         icon={Redo2}
         label={state.redo?.title ?? "Nothing to redo"}
-        shortcut={`⇧${modifier}Z`}
+        // "⇧⌘Z" on a Mac, "Ctrl+Shift+Z" elsewhere, as every other menu
+        // and tooltip writes it.
+        shortcut={
+          modifier.endsWith("+") ? `${modifier}Shift+Z` : `⇧${modifier}Z`
+        }
         disabled={state.redo === undefined || state.busy}
         onClick={() => void controller.redo()}
       />

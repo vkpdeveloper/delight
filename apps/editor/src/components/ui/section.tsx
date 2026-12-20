@@ -27,7 +27,7 @@ export function Section({
       className={cn("group/section border-b last:border-b-0", className)}
     >
       <div className="flex h-9 items-center gap-1 pr-2 pl-1">
-        <Collapsible.Trigger className="group/trigger flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-1 text-left font-medium text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Collapsible.Trigger className="group/trigger flex h-7 min-w-0 flex-1 items-center gap-1 rounded-md px-1 text-left font-medium text-sm outline-none focus-visible:focus-ring">
           <Icon
             icon={ChevronRight}
             className="size-3.5 text-muted-foreground transition-transform duration-150 ease-delight group-data-panel-open/trigger:rotate-90"

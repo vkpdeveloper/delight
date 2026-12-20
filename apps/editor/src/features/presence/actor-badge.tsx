@@ -53,7 +53,7 @@ export function ActorBadge({
         ref={trigger}
         aria-pressed={pressed}
         className={cn(
-          "inline-flex min-w-0 items-center gap-1.5 rounded-md text-foreground text-xs outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+          "inline-flex min-w-0 items-center gap-1.5 rounded-md text-foreground text-xs outline-none transition-colors duration-100 focus-visible:focus-ring",
           size === "avatar" ? "p-0.5" : "px-1 py-0.5",
           onClick === undefined ? "cursor-default" : "hover:bg-accent",
           className,

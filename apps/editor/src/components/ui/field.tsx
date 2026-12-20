@@ -23,7 +23,7 @@ export function Field({
   return (
     <label
       className={cn(
-        "flex h-7 min-w-0 items-center gap-1.5 rounded-md bg-field px-2 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring hover:ring-1 hover:ring-border focus-within:hover:ring-2",
+        "flex h-7 min-w-0 items-center gap-1.5 rounded-md bg-field px-2 text-sm transition-shadow focus-within:focus-ring hover:inset-ring hover:inset-ring-border",
         className,
       )}
     >

@@ -166,7 +166,7 @@ export function SearchPanel({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onInputKey}
-          className="h-8 w-full rounded-md bg-input px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-md bg-input px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:focus-ring"
         />
       </div>
       <p
@@ -198,7 +198,7 @@ export function SearchPanel({
                   data-result={result.key}
                   onClick={() => open(result)}
                   onKeyDown={onResultKey}
-                  className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent focus-visible:focus-ring"
                 >
                   <span className="mt-0.5">
                     <KindIcon kind={result.kind} />
