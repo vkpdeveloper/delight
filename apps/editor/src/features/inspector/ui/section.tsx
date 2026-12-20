@@ -35,7 +35,7 @@ export function Section({
             type="button"
             aria-expanded={open}
             aria-controls={`${id}-body`}
-            className="max-w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="max-w-full truncate rounded-sm text-left outline-none focus-visible:focus-ring"
             onClick={() => setOpen((value) => !value)}
           >
             {title}

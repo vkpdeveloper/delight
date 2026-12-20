@@ -9,14 +9,14 @@ import { cn } from "@/lib/utils";
  * reads as a raised key rather than a flat block of color.
  */
 export const buttonVariants = cva(
-  "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium text-sm outline-none transition-[color,background-color,box-shadow,filter,scale] duration-120 ease-delight focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card active:scale-97 active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
+  "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium text-sm outline-none transition-[color,background-color,box-shadow,filter,scale] duration-120 ease-delight focus-visible:focus-ring active:scale-97 active:duration-75 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-brand text-white shadow-raised inset-shadow-brand hover:brightness-110 active:brightness-95",
+          "bg-brand text-white shadow-raised inset-shadow-brand [--focus-ring:white] hover:brightness-110 active:brightness-95",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-raised ring-1 ring-border hover:bg-accent",
+          "bg-secondary text-secondary-foreground shadow-raised inset-ring inset-ring-border hover:bg-accent",
         ghost:
           "text-foreground hover:bg-accent aria-pressed:bg-iris-soft aria-pressed:text-iris data-popup-open:bg-accent",
         destructive: "text-destructive hover:bg-destructive/10",

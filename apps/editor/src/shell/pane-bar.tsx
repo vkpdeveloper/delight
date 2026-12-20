@@ -14,7 +14,7 @@ import { formatShortcut } from "@/shell/shortcuts";
 import { PresenceSlot } from "@/shell/slot-content";
 
 const pill =
-  "pointer-events-auto flex h-10 min-w-0 items-center gap-1 rounded-xl bg-island px-1.5 shadow-island ring-1 ring-border";
+  "pointer-events-auto flex h-10 min-w-0 items-center gap-1 rounded-xl bg-island px-1.5 shadow-island inset-ring inset-ring-border";
 
 /**
  * The top bar of the narrow layouts. In the agent pane it opens the two

@@ -211,7 +211,7 @@ describe("references and impact", () => {
     expect(refs.tokenPaths).toEqual([
       "button.primary.fill → action.primary (Light, Dark)",
     ]);
-    expect(refs.layerPaths).toEqual(["Settings › Save link › color"]);
+    expect(refs.layerPaths).toEqual(["Settings › Save link › Text color"]);
   });
 
   it("groups affected artboards by the mode they show", () => {

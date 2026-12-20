@@ -14,7 +14,10 @@ import {
   type Op,
   type VariableId,
 } from "@delight/protocol";
+import { ChevronLeft } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { AssetsPanel } from "@/features/assets";
 import { LiveAttributionSlot } from "@/features/attribution/live";
 import { Inspector, type InspectorEdit } from "@/features/inspector";
@@ -318,13 +321,15 @@ function LibrarySlot(_props: PanelSlotProps) {
   if (tokensOpen) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <button
-          type="button"
-          className="shrink-0 px-3 py-2 text-left text-[13px] text-[var(--dl-text-muted,inherit)] hover:text-[var(--dl-text,inherit)]"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mx-2 mt-1 mb-1 self-start pl-1.5 text-muted-foreground hover:text-foreground"
           onClick={() => setTokensOpen(false)}
         >
-          ← Components
-        </button>
+          <Icon icon={ChevronLeft} />
+          Components
+        </Button>
         <div className="min-h-0 flex-1">
           <TokensEditor
             library={view.library}

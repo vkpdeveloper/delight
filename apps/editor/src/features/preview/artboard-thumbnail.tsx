@@ -127,7 +127,7 @@ export function ArtboardThumbnail({
         // The edge of an artboard shown whole, drawn at screen size so it
         // stays a crisp hairline whatever the scale.
         <div
-          className="absolute rounded-[2px] ring-1 ring-border"
+          className="absolute rounded-[2px] inset-ring inset-ring-border"
           style={{
             left: fit.x,
             top: fit.y,

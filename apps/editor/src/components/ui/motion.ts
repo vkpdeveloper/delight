@@ -17,7 +17,7 @@ export const tipMotion =
  * the popover elevation and the one hairline.
  */
 export const popupSurface =
-  "rounded-xl bg-popover text-popover-foreground shadow-popover ring-1 ring-border outline-none";
+  "rounded-xl bg-popover text-popover-foreground shadow-popover inset-ring inset-ring-border outline-none";
 
 /** The tooltip chip: the one inverted surface in the editor. */
 export const tipSurface =
@@ -30,7 +30,7 @@ export const tipSurface =
  * Destructive rows read red, icon included.
  */
 export const menuItemClass =
-  "group/item flex h-7.5 cursor-default select-none items-center gap-2 rounded-md px-2 text-sm outline-none transition-colors duration-75 data-disabled:opacity-50 data-highlighted:bg-accent [&_svg]:text-muted-foreground data-highlighted:[&_svg]:text-foreground";
+  "group/item flex h-7.5 cursor-default select-none items-center gap-2 whitespace-nowrap rounded-md px-2 text-sm outline-none transition-colors duration-75 data-disabled:opacity-50 data-highlighted:bg-accent [&_svg]:text-muted-foreground data-highlighted:[&_svg]:text-foreground";
 
 export const menuItemDestructiveClass =
   "text-destructive [&_svg]:text-destructive data-highlighted:bg-destructive/10 data-highlighted:[&_svg]:text-destructive";

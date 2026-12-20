@@ -13,7 +13,6 @@ import type {
   VariableValue,
 } from "@delight/protocol";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { propertyLabel } from "@/features/inspector/model/values";
 import {
   Badge,
   Button,
@@ -37,6 +36,7 @@ import {
   modeName,
   type Parsed,
   planRename,
+  propKeyWords,
   referencesTo,
   resolve,
   TIERS,
@@ -300,7 +300,7 @@ function DetailsBody({
           })}
         </ol>
       </section>
-      <nav aria-label="Token actions" className="grid grid-cols-2 gap-1.5">
+      <nav aria-label="Token actions" className="flex flex-wrap gap-1.5">
         {actions.map((action) => (
           <Button
             key={action.kind}
@@ -660,8 +660,7 @@ function BindBody({
           return (
             <li key={key} className="flex items-center gap-2 text-xs">
               <span className="min-w-0 flex-1 truncate">
-                {target.nodeName} ›{" "}
-                <span className="font-mono">{target.propKey}</span>
+                {target.nodeName} › {propKeyWords(target.propKey)}
               </span>
               <Button
                 size="xs"
@@ -760,14 +759,14 @@ function UsagesBody({
             >
               <span className="min-w-0 flex-1 truncate">
                 {usage.artboardName} › {usage.nodeName} ›{" "}
-                {propertyLabel(usage.propKey)}
+                {propKeyWords(usage.propKey)}
                 {usage.instance ? " (instance)" : ""}
               </span>
               <Button
                 size="xs"
                 variant="ghost"
                 disabled={runner.pending}
-                aria-label={`Unbind ${propertyLabel(usage.propKey).toLowerCase()} on ${usage.nodeName}`}
+                aria-label={`Unbind ${propKeyWords(usage.propKey).toLowerCase()} on ${usage.nodeName}`}
                 onClick={async () => {
                   const result = await runner.run({
                     ops: [unbindOp(usage.nodeId, usage.propKey)],

@@ -24,6 +24,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { humanizeName } from "@/lib/words";
 import { RenderNode } from "./render";
 import { RenderContext, type RenderEnvironment } from "./render-context";
 import {
@@ -50,15 +51,7 @@ const NEAR_VIEW_MARGIN = "240px";
 /** Space kept clear around a scaled thumbnail, in pixels. */
 const FIT_PADDING = 6;
 
-/** `DropdownMenuItem` as words: `Dropdown menu item`. */
-export function humanizeName(name: string): string {
-  const words = name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export { humanizeName };
 
 function hasVisibleText(definition: ComponentDefinition): boolean {
   return definition.properties.some(

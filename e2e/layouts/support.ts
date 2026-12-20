@@ -150,7 +150,7 @@ export async function expectInSight(
 
 /** The inspector's variant control for the selected Button. */
 export function variantField(scope: Page | Locator): Locator {
-  return scope.getByRole("combobox", { name: "variant" });
+  return scope.getByRole("combobox", { name: "Variant" });
 }
 
 /** Reads the Button's variant back from the runtime through MCP. */

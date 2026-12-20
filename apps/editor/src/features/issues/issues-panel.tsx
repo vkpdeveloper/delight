@@ -7,6 +7,7 @@
 import type { IssueStatus, Severity } from "@delight/protocol";
 import { AnimatePresence, motion } from "motion/react";
 import { useId, useMemo, useState } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { ActorBadge } from "@/features/presence";
 import { cn } from "@/lib/utils";
 import { IssueRow } from "./issue-row";
@@ -60,7 +61,7 @@ function FilterSelect({
         onChange={(event) =>
           onChange(event.target.value === "" ? undefined : event.target.value)
         }
-        className="h-7 min-w-0 max-w-40 truncate rounded-md bg-secondary px-2 text-xs ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-7 min-w-0 max-w-40 truncate rounded-md bg-secondary px-2 text-xs inset-ring inset-ring-border outline-none focus-visible:focus-ring"
       >
         <option value="">{`Any ${label.toLowerCase()}`}</option>
         {options.map((option) => (
@@ -113,15 +114,15 @@ export function IssuesPanel({
       className="flex h-full min-h-0 flex-col"
       data-issues-panel=""
     >
-      <div className="flex flex-col gap-2 border-border border-b p-2">
-        <fieldset aria-label="Status" className="flex min-w-0 gap-1">
+      <div className="flex flex-col gap-2 border-border border-b px-3 py-2">
+        <fieldset aria-label="Status" className="flex min-w-0 flex-wrap gap-1">
           {STATUS_TABS.map((tab) => (
             <button
               key={tab.value}
               type="button"
               aria-pressed={status === tab.value}
               onClick={() => set({ status: tab.value })}
-              className="h-7 rounded-md px-2 text-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-iris-soft aria-pressed:text-iris"
+              className="h-7 shrink-0 whitespace-nowrap rounded-md px-2 text-xs outline-none transition-colors hover:bg-accent focus-visible:focus-ring aria-pressed:bg-iris-soft aria-pressed:text-iris"
             >
               {tab.label}{" "}
               <span className="text-muted-foreground tabular-nums">
@@ -208,7 +209,7 @@ export function IssuesPanel({
       </div>
 
       {lines.length > 0 ? (
-        <ul aria-label="Checks" className="flex flex-col gap-0.5 px-3 py-2">
+        <ul aria-label="Checks" className="flex flex-col gap-0.5 px-5 py-2">
           {lines.map((line) => (
             <li
               key={line.family}
@@ -235,33 +236,35 @@ export function IssuesPanel({
             : "Nothing matches these filters."}
         </p>
       ) : (
-        <ul className="scrollbar-quiet flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
-          <AnimatePresence initial={false}>
-            {groups.map((group) => (
-              <motion.li
-                key={group.key}
-                layout="position"
-                {...listMotion(reduced)}
-                data-issue-id={group.lead.id}
-                data-rule={group.lead.rule}
-                data-status={group.lead.status}
-              >
-                <IssueRow
-                  group={group}
-                  actor={actor}
-                  places={places}
-                  canEdit={canEdit}
-                  origin={origin}
-                  renderActor={renderActor}
-                  onReveal={onReveal}
-                  onApplyFix={onApplyFix}
-                  onRecordException={onRecordException}
-                  onSendToAgent={onSendToAgent}
-                />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
+        <ScrollArea className="min-h-0 flex-1">
+          <ul className="flex flex-col gap-1 px-3 py-2">
+            <AnimatePresence initial={false}>
+              {groups.map((group) => (
+                <motion.li
+                  key={group.key}
+                  layout="position"
+                  {...listMotion(reduced)}
+                  data-issue-id={group.lead.id}
+                  data-rule={group.lead.rule}
+                  data-status={group.lead.status}
+                >
+                  <IssueRow
+                    group={group}
+                    actor={actor}
+                    places={places}
+                    canEdit={canEdit}
+                    origin={origin}
+                    renderActor={renderActor}
+                    onReveal={onReveal}
+                    onApplyFix={onApplyFix}
+                    onRecordException={onRecordException}
+                    onSendToAgent={onSendToAgent}
+                  />
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        </ScrollArea>
       )}
     </section>
   );

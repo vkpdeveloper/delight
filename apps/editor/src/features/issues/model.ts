@@ -263,8 +263,11 @@ export function conditionChips(issue: Issue, places: IssuePlaces): string[] {
     const mode = places.modeName(collectionId, modeId);
     if (mode !== undefined) chips.push(mode);
   }
-  if (conditions.state !== undefined && conditions.state !== "")
-    chips.push(conditions.state);
+  if (conditions.state !== undefined && conditions.state !== "") {
+    // "focus-visible" reads "Focus visible", like the other chips.
+    const words = conditions.state.replace(/-/g, " ");
+    chips.push(words.charAt(0).toUpperCase() + words.slice(1));
+  }
   return chips;
 }
 

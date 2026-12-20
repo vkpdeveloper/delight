@@ -1,6 +1,7 @@
 // Small accessible building blocks shared by the library, tokens and assets
 // features. Styling comes only from the editor's theme tokens.
 
+import { ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type InputHTMLAttributes,
@@ -14,6 +15,8 @@ import {
   Button as SharedButton,
   type ButtonProps as SharedButtonProps,
 } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { PanelSearch } from "@/components/ui/panel-section";
 import { readableError } from "@/lib/readable-error";
 import { cn } from "@/lib/utils";
 import { drawerMotion, sectionMotion } from "./motion";
@@ -37,7 +40,7 @@ export function Button({
 }
 
 const fieldClass =
-  "h-7 w-full min-w-0 rounded-md bg-input px-2 text-xs text-foreground tabular-nums placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring aria-invalid:outline-2 aria-invalid:outline-destructive";
+  "h-7 w-full min-w-0 rounded-md bg-input px-2 text-xs text-foreground tabular-nums placeholder:text-muted-foreground focus-visible:focus-ring aria-invalid:outline-2 aria-invalid:-outline-offset-2 aria-invalid:outline-destructive";
 
 export interface TextFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
@@ -124,7 +127,7 @@ export function SelectField({
   );
 }
 
-/** A search box with a visually hidden label. */
+/** A search box like the Layers and Pages ones: the glass, then the words. */
 export function SearchField({
   label,
   value,
@@ -134,16 +137,7 @@ export function SearchField({
   value: string;
   onChange: (value: string) => void;
 }) {
-  return (
-    <TextField
-      label={label}
-      hideLabel
-      type="search"
-      placeholder={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
+  return <PanelSearch label={label} value={value} onValueChange={onChange} />;
 }
 
 export interface CollapsibleProps {
@@ -175,15 +169,15 @@ export function Collapsible({
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => onOpenChange(!open)}
-          className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex h-7 min-w-0 flex-1 items-center rounded-md pr-1 pl-1 text-left text-sm font-medium text-foreground hover:bg-accent focus-visible:focus-ring"
         >
           <motion.span
             aria-hidden="true"
-            className="inline-block text-muted-foreground"
+            className="flex text-muted-foreground"
             animate={{ rotate: open ? 90 : 0 }}
             transition={reduced ? { duration: 0 } : { duration: 0.12 }}
           >
-            ›
+            <Icon icon={ChevronRight} />
           </motion.span>
           <span className="truncate">{title}</span>
         </button>
@@ -284,7 +278,7 @@ function DrawerBody({
       ref={ref}
       open
       aria-labelledby={titleId}
-      className="absolute inset-y-0 right-0 left-auto z-10 m-0 flex h-full w-full max-w-96 flex-col gap-3 overflow-y-auto border-0 border-l border-border bg-popover p-3 text-popover-foreground shadow-popover"
+      className="scrollbar-quiet absolute inset-y-0 right-0 left-auto z-10 m-0 flex h-full w-full max-w-96 flex-col gap-3 overflow-y-auto border-0 border-l border-border bg-popover p-3 text-popover-foreground shadow-popover"
       {...motionProps}
     >
       <header className="flex items-center justify-between gap-2">
@@ -327,7 +321,8 @@ export function Notice({
       className={cn(
         "flex flex-col gap-1 rounded-md px-2.5 py-2 text-xs",
         tone === "error" && "bg-destructive/10 text-destructive",
-        tone === "warning" && "bg-muted text-foreground ring-1 ring-border",
+        tone === "warning" &&
+          "bg-muted text-foreground inset-ring inset-ring-border",
         tone === "info" && "bg-muted text-muted-foreground",
       )}
     >

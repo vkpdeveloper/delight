@@ -42,7 +42,7 @@ interface LabPatch {
 const agentColor = "#e5484d";
 
 const button =
-  "rounded-md px-2.5 h-7 text-sm ring-1 ring-border bg-secondary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "rounded-md px-2.5 h-7 text-sm inset-ring inset-ring-border bg-secondary hover:bg-accent focus-visible:focus-ring";
 
 export function MotionLab() {
   return (
@@ -149,7 +149,7 @@ function MotionLabBody() {
   return (
     <div className="flex gap-4 p-4 text-sm text-foreground">
       <Presence show={panelOpen} kind="panel" aria-label="Sample panel">
-        <div className="w-48 rounded-lg bg-card p-3 ring-1 ring-border">
+        <div className="w-48 rounded-lg bg-card p-3 inset-ring inset-ring-border">
           A panel that slides and fades.
         </div>
       </Presence>
@@ -180,7 +180,7 @@ function MotionLabBody() {
           </button>
         </div>
         <p className="text-muted-foreground">{status}</p>
-        <div className="relative h-[280px] w-[400px] overflow-hidden rounded-lg bg-card ring-1 ring-border">
+        <div className="relative h-[280px] w-[400px] overflow-hidden rounded-lg bg-card inset-ring inset-ring-border">
           <AnimatePresence>
             {cards.map((card) => {
               const spot = spots[card.spot] ?? { x: 0, y: 0 };
@@ -192,7 +192,7 @@ function MotionLabBody() {
                     if (element) elements.current.set(card.id, element);
                     else elements.current.delete(card.id);
                   }}
-                  className="absolute h-10 w-24 rounded-md bg-muted ring-1 ring-border"
+                  className="absolute h-10 w-24 rounded-md bg-muted inset-ring inset-ring-border"
                   style={{ left: spot.x, top: spot.y }}
                   initial={preset.initial}
                   animate={preset.animate}

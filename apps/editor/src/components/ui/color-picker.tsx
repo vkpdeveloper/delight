@@ -54,7 +54,7 @@ import { cn } from "@/lib/utils";
  * follows the text field inside, not the swatch button, which has its own.
  */
 export const colorFieldBox =
-  "flex h-7 min-w-0 items-center rounded-md bg-field has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring";
+  "flex h-7 min-w-0 items-center rounded-md bg-field has-[input:focus-visible]:focus-ring";
 
 const inputClass =
   "h-full w-full min-w-0 bg-transparent text-xs text-foreground tabular-nums outline-none placeholder:text-faint disabled:cursor-not-allowed focus-visible:outline-none";
@@ -75,7 +75,7 @@ export function ColorSwatch({
     <span
       aria-hidden="true"
       className={cn(
-        "relative block size-4 shrink-0 overflow-hidden rounded-sm bg-checker ring-1 ring-border ring-inset",
+        "relative block size-4 shrink-0 overflow-hidden rounded-sm bg-checker hairline-over",
         className,
       )}
     >
@@ -440,7 +440,7 @@ export function ColorPicker({
         aria-valuetext={`Saturation ${Math.round(hsva.s * 100)}%, brightness ${Math.round(hsva.v * 100)}%`}
         aria-disabled={disabled || undefined}
         data-color-area=""
-        className="relative h-36 w-full touch-none select-none overflow-hidden rounded-md outline-none ring-1 ring-border ring-inset focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative h-36 w-full touch-none select-none overflow-hidden rounded-md outline-none inset-ring inset-ring-border focus-visible:focus-ring"
         style={{
           backgroundColor: hueCss(hsva.h),
           backgroundImage:
@@ -464,7 +464,7 @@ export function ColorPicker({
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-raised ring-2 ring-white"
+          className="pointer-events-none absolute size-4.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-raised inset-ring-2 inset-ring-white"
           style={{
             left: `${hsva.s * 100}%`,
             top: `${(1 - hsva.v) * 100}%`,
@@ -480,7 +480,7 @@ export function ColorPicker({
             aria-label="Pick a color from the screen"
             title="Pick a color from the screen"
             disabled={disabled}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:focus-ring disabled:opacity-50"
             onClick={pickFromScreen}
           >
             <Icon icon={Pipette} />
@@ -582,7 +582,7 @@ function ChannelSlider({
       <Slider.Control className="flex h-3 w-full touch-none select-none items-center">
         <Slider.Track
           className={cn(
-            "relative h-3 w-full rounded-full ring-1 ring-border ring-inset",
+            "relative h-3 w-full rounded-full hairline-over",
             checker && "bg-checker",
           )}
         >
@@ -594,7 +594,7 @@ function ChannelSlider({
           <Slider.Thumb
             aria-label={label}
             getAriaValueText={(_formatted, raw) => valueText(raw)}
-            className="size-3.5 rounded-full shadow-raised ring-2 ring-white outline-none has-focus-visible:ring-ring"
+            className="size-4.5 rounded-full shadow-raised inset-ring-2 inset-ring-white outline-none has-focus-visible:inset-ring-ring"
             style={{ backgroundColor: thumb }}
           />
         </Slider.Track>
@@ -651,7 +651,7 @@ export function ColorPopover({
         disabled={disabled}
         aria-label={`Pick ${label.toLowerCase()}`}
         className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+          "flex size-5 shrink-0 items-center justify-center rounded-sm outline-none focus-visible:focus-ring disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
       >

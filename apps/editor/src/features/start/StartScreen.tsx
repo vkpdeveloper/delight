@@ -10,6 +10,7 @@ import type { ProjectSummary } from "@delight/protocol";
 import {
   ArrowDownUp,
   Clock,
+  Folder,
   LayoutGrid,
   LayoutList,
   Moon,
@@ -40,6 +41,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/ui/menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tip, TooltipProvider } from "@/components/ui/tooltip";
 import { createDrawQueue } from "@/features/preview";
 import { readableError } from "@/lib/readable-error";
@@ -48,7 +50,7 @@ import { installFrameProbe } from "@/motion";
 import type { Theme } from "@/shell/editor-store";
 import { DelightMark } from "@/shell/glyphs";
 import { applyTheme, initialTheme, saveTheme } from "@/shell/preferences";
-import { isMac } from "@/shell/shortcuts";
+import { formatShortcut, isMac } from "@/shell/shortcuts";
 import { ConnectAgentDialog } from "./connect-agent-dialog";
 import { createCoverCache } from "./cover-cache";
 import { LocateDialog, NewProjectDialog, RenameDialog } from "./dialogs";
@@ -350,12 +352,15 @@ export function StartScreen({
   }, [lists, shownView, searching, query, sort]);
 
   const title = searching ? "Search" : VIEW_TITLES[shownView];
-  const mod = isMac() ? "⌘K" : "Ctrl K";
+  const mod = formatShortcut({ code: "KeyK", mod: true });
 
   return (
     <TooltipProvider>
       <CoverContext.Provider value={covers}>
-        <div className="grid min-h-dvh grid-cols-1 bg-canvas text-foreground md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-[1fr_auto]">
+        <ScrollArea
+          className="h-dvh bg-canvas"
+          contentClassName="grid min-h-dvh grid-cols-1 bg-canvas text-foreground md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-[1fr_auto]"
+        >
           {/* The sidebar's surface: the search and views stay at the top of
               the screen and the agent card at its bottom as the page scrolls. */}
           <div
@@ -370,7 +375,7 @@ export function StartScreen({
               <DelightMark />
               <span className="font-semibold text-sm">Delight</span>
             </div>
-            <label className="flex h-8 items-center gap-2 rounded-md bg-field px-2 text-sm transition-shadow hover:ring-1 hover:ring-border has-[input:focus]:ring-2 has-[input:focus]:ring-ring">
+            <label className="flex h-8 items-center gap-2 rounded-md bg-field px-2 text-sm transition-shadow hover:inset-ring hover:inset-ring-border has-[input:focus]:focus-ring">
               <Icon icon={Search} className="text-muted-foreground" />
               <input
                 ref={searchRef}
@@ -395,7 +400,7 @@ export function StartScreen({
                     setQuery("");
                     searchRef.current?.focus();
                   }}
-                  className="-mr-1 inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="-mr-1 inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring"
                 >
                   <Icon icon={X} />
                 </button>
@@ -416,9 +421,9 @@ export function StartScreen({
                         setView(each);
                         setQuery("");
                       }}
-                      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-muted-foreground text-sm outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-iris-soft aria-[current=page]:font-medium aria-[current=page]:text-iris"
+                      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-muted-foreground text-sm outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:focus-ring aria-[current=page]:bg-iris-soft aria-[current=page]:font-medium aria-[current=page]:text-iris"
                     >
-                      <Icon icon={each === "recent" ? Clock : LayoutGrid} />
+                      <Icon icon={each === "recent" ? Clock : Folder} />
                       <span className="flex-1">{VIEW_TITLES[each]}</span>
                       {lists ? (
                         <span className="text-xs tabular-nums">
@@ -437,12 +442,14 @@ export function StartScreen({
             aria-busy={overview === null && loadError === null}
           >
             <header className="flex flex-wrap items-center gap-3">
-              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+              <div className="flex min-w-0 flex-auto items-baseline gap-2">
                 <h1 className="truncate font-semibold text-xl tracking-tight">
                   {title}
                 </h1>
-                {lists ? (
-                  <span className="text-muted-foreground text-sm tabular-nums">
+                {/* The sidebar already counts each view; a search's count
+                    is the one number shown only here. */}
+                {lists && searching ? (
+                  <span className="shrink-0 whitespace-nowrap text-muted-foreground text-sm tabular-nums">
                     {shown.length === 1
                       ? "1 project"
                       : `${shown.length} projects`}
@@ -497,18 +504,22 @@ export function StartScreen({
                   />
                 </fieldset>
               </div>
-              <Tip label="New project" shortcut="N">
-                <Button
-                  variant="default"
-                  size="lg"
-                  aria-keyshortcuts="N"
-                  onClick={() => setDialog({ kind: "new" })}
-                  disabled={overview === null || busy !== null}
-                >
-                  <Icon icon={Plus} />
-                  New project
-                </Button>
-              </Tip>
+              {lists !== null &&
+              lists.all.length === 0 &&
+              lists.recent.length === 0 ? null : (
+                <Tip label="New project" shortcut="N">
+                  <Button
+                    variant="default"
+                    size="md"
+                    aria-keyshortcuts="N"
+                    onClick={() => setDialog({ kind: "new" })}
+                    disabled={overview === null || busy !== null}
+                  >
+                    <Icon icon={Plus} />
+                    New project
+                  </Button>
+                </Tip>
+              )}
             </header>
 
             {loadError !== null ? (
@@ -526,7 +537,7 @@ export function StartScreen({
             {notice !== null ? (
               <div
                 role="status"
-                className="flex items-start justify-between gap-3 rounded-lg bg-island p-3 text-sm ring-1 ring-border"
+                className="flex items-start justify-between gap-3 rounded-lg bg-island p-3 text-sm inset-ring inset-ring-border"
               >
                 <span className="min-w-0 break-words">{notice}</span>
                 <Button
@@ -608,7 +619,7 @@ export function StartScreen({
                 />
               ) : (
                 <Empty
-                  icon={<Icon icon={LayoutGrid} className="size-6" />}
+                  icon={<Icon icon={Folder} className="size-6" />}
                   title="No projects yet"
                   body="Press New project to start one."
                 />
@@ -624,7 +635,7 @@ export function StartScreen({
                   aria-labelledby="connect-agent"
                   aria-describedby="connect-agent-description"
                   onClick={() => setAgentOpen(true)}
-                  className="flex items-start gap-2 rounded-lg bg-canvas p-2.5 text-left outline-none ring-1 ring-border transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex items-start gap-2 rounded-lg bg-canvas p-2 text-left outline-none inset-ring inset-ring-border transition-colors hover:bg-accent focus-visible:focus-ring"
                 >
                   <Icon icon={Plug} className="text-muted-foreground" />
                   <span className="flex min-w-0 flex-col gap-0.5">
@@ -642,7 +653,7 @@ export function StartScreen({
                     </span>
                   </span>
                 </button>
-                <div className="flex h-8 items-center justify-between gap-2 pl-1">
+                <div className="flex h-8 items-center justify-between gap-2 pl-2">
                   <span id="home-theme" className="text-muted-foreground">
                     Theme
                   </span>
@@ -671,7 +682,7 @@ export function StartScreen({
               </div>
             </footer>
           ) : null}
-        </div>
+        </ScrollArea>
 
         {overview ? (
           <ConnectAgentDialog
@@ -736,7 +747,7 @@ function Loading() {
         {[0, 1, 2, 3].map((each) => (
           <div
             key={each}
-            className="flex flex-col rounded-2xl bg-island p-1.5 ring-1 ring-border"
+            className="flex flex-col rounded-2xl bg-island p-1.5 inset-ring inset-ring-border"
           >
             <div className="aspect-[16/10] animate-shimmer rounded-lg bg-skeleton" />
             <div className="flex flex-col gap-2 px-1.5 pt-3 pb-2">
@@ -766,7 +777,7 @@ function Empty({
       aria-label={title}
       className="flex animate-rise-in flex-col items-center gap-3 rounded-xl px-6 py-16 text-center"
     >
-      <div className="flex size-14 items-center justify-center rounded-2xl bg-island text-muted-foreground shadow-island ring-1 ring-border">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-island text-muted-foreground shadow-island inset-ring inset-ring-border">
         {icon}
       </div>
       <h2 className="max-w-md font-semibold text-2xl tracking-tight text-balance">

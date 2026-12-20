@@ -46,7 +46,7 @@ export function NodeAttributionCard({
   return (
     <section
       aria-label={`Who changed ${node.name}`}
-      className={cn("flex flex-col gap-1 border-b px-2 py-2", className)}
+      className={cn("flex flex-col gap-1 border-b px-3 py-2", className)}
       data-node-attribution=""
       data-node-id={node.id}
       data-last-actor-id={known?.id}
@@ -115,7 +115,7 @@ export function NodeHistoryPopover({
   return (
     <Popover.Root>
       <Popover.Trigger
-        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-2xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent"
+        className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-2xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:focus-ring data-popup-open:bg-accent"
         data-node-history-trigger=""
       >
         <Icon icon={History} className="size-3.5" />
@@ -135,7 +135,7 @@ export function NodeHistoryPopover({
             className={cn(
               popupSurface,
               popupMotion,
-              "max-h-(--available-height) w-80 overflow-y-auto p-1",
+              "scrollbar-quiet max-h-(--available-height) w-80 overflow-y-auto p-1",
             )}
             data-node-history=""
             data-node-id={node.id}

@@ -9,7 +9,7 @@ export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   return (
     <kbd
       className={cn(
-        "inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-sm bg-raised px-1 font-sans font-medium dark:bg-muted text-2xs text-muted-foreground tabular-nums ring-1 ring-border inset-shadow-key",
+        "inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-sm bg-raised px-1 font-sans font-medium dark:bg-muted text-2xs text-muted-foreground tabular-nums inset-ring inset-ring-border inset-shadow-key",
         className,
       )}
       {...props}

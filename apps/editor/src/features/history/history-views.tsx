@@ -8,6 +8,7 @@ import { motion } from "motion/react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select } from "@/components/ui/select";
 import { ActorBadge } from "@/features/presence";
 import { cn } from "@/lib/utils";
@@ -83,9 +84,9 @@ function ViewFrame({
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-island px-4 py-2.5">
         {header}
       </header>
-      <div className="scrollbar-quiet min-h-0 flex-1 overflow-auto p-4">
+      <ScrollArea horizontal className="min-h-0 flex-1" contentClassName="p-4">
         {children}
-      </div>
+      </ScrollArea>
     </motion.section>
   );
 }
@@ -539,7 +540,7 @@ function ChangeSummary({
       ) : null}
       {variables.length ? (
         <>
-          <dt className="text-muted-foreground">Variables</dt>
+          <dt className="text-muted-foreground">Tokens</dt>
           <dd>{variables.join(", ")}</dd>
         </>
       ) : null}

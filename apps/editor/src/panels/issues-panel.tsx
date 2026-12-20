@@ -1,5 +1,6 @@
 import { CircleAlert, CircleX, Info, LocateFixed } from "lucide-react";
 import { Icon } from "@/components/ui/icon";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Issue, IssueSeverity } from "@/data/model";
 import { ruleName } from "@/features/issues";
 import { cn } from "@/lib/utils";
@@ -30,11 +31,13 @@ export function IssuesPanel() {
   }
 
   return (
-    <ul className="scrollbar-quiet flex h-full flex-col gap-1 overflow-y-auto p-2">
-      {issues.map((issue) => (
-        <IssueRow key={issue.id} issue={issue} />
-      ))}
-    </ul>
+    <ScrollArea className="h-full">
+      <ul className="flex flex-col gap-1 p-2">
+        {issues.map((issue) => (
+          <IssueRow key={issue.id} issue={issue} />
+        ))}
+      </ul>
+    </ScrollArea>
   );
 }
 
@@ -54,7 +57,7 @@ function IssueRow({ issue }: { issue: Issue }) {
       <button
         type="button"
         onClick={() => actions.focusNode(issue.nodeId)}
-        className="group/issue flex w-full items-start gap-2 rounded-lg p-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        className="group/issue flex w-full items-start gap-2 rounded-lg p-2 text-left outline-none transition-colors hover:bg-accent focus-visible:focus-ring"
       >
         <Icon
           icon={severity.icon}

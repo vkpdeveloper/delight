@@ -166,10 +166,11 @@ export function LocateDialog({
                 <li key={file.fileName}>
                   <Button
                     variant="secondary"
-                    className="w-full justify-start"
+                    className="w-full min-w-0 justify-start"
+                    title={file.fileName}
                     onClick={() => row && onLocate(row, file)}
                   >
-                    {file.fileName}
+                    <span className="truncate">{file.fileName}</span>
                   </Button>
                 </li>
               ))}

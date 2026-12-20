@@ -126,7 +126,7 @@ describe("version history", () => {
     });
     await user.click(within(row).getByRole("button", { name: "Restore…" }));
     const dialog = await screen.findByRole("dialog", {
-      name: "Restore Billing approved?",
+      name: "Restore “Billing approved”?",
     });
     const working = await within(dialog).findByRole("list", {
       name: "Working now",
@@ -140,9 +140,7 @@ describe("version history", () => {
     expect(
       working.querySelector('[data-client-kind="claudeCode"]'),
     ).not.toBeNull();
-    await user.click(
-      within(dialog).getByRole("button", { name: "Restore Billing approved" }),
-    );
+    await user.click(within(dialog).getByRole("button", { name: "Restore" }));
     expect(host.api.restore).toHaveBeenCalledWith(
       host.projectId,
       BILLING_APPROVED,

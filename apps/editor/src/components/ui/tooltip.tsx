@@ -48,7 +48,7 @@ export function Tip({
           >
             {label}
             {shortcut ? (
-              <Kbd className="bg-tip-key text-tip-muted ring-0 inset-shadow-none dark:bg-tip-key">
+              <Kbd className="bg-tip-key text-tip-muted inset-ring-0 inset-shadow-none dark:bg-tip-key">
                 {shortcut}
               </Kbd>
             ) : null}

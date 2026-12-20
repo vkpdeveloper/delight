@@ -493,7 +493,7 @@ function LivePreview({
   }
   return (
     <div
-      className="absolute inset-0 overflow-x-hidden overflow-y-auto bg-background"
+      className="scrollbar-quiet absolute inset-0 overflow-x-hidden overflow-y-auto bg-background"
       style={frame}
       data-page-id={pageId}
     >

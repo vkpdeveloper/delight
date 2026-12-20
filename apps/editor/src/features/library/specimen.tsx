@@ -98,7 +98,7 @@ export function DefaultSpecimen({
   return (
     <div
       data-state={cell.state}
-      className="flex max-w-56 flex-col gap-0.5 rounded-md bg-card px-2 py-1.5 text-xs ring-1 ring-border data-[state=disabled]:opacity-50 data-[state=focus-visible]:outline-2 data-[state=focus-visible]:outline-ring data-[state=hover]:bg-accent"
+      className="flex max-w-56 flex-col gap-0.5 rounded-md bg-card px-2 py-1.5 text-xs inset-ring inset-ring-border data-[state=disabled]:opacity-50 data-[state=focus-visible]:focus-ring data-[state=hover]:bg-accent"
     >
       <span className="font-medium text-foreground">{definition.name}</span>
       <span className="break-words text-muted-foreground">

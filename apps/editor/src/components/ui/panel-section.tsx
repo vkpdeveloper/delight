@@ -56,7 +56,7 @@ export function PanelSectionHeader({
             aria-expanded={open}
             aria-controls={controls}
             onClick={() => onOpenChange(!open)}
-            className="group/section flex h-7 min-w-0 flex-1 items-center rounded-md pr-1 pl-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group/section flex h-7 min-w-0 flex-1 items-center rounded-md pr-1 pl-1 text-left outline-none focus-visible:focus-ring"
           >
             <Icon
               icon={ChevronRight}
@@ -113,7 +113,7 @@ export function PanelSearch({
   return (
     <div
       className={cn(
-        "relative flex h-7 min-w-0 items-center rounded-md bg-field transition-shadow focus-within:ring-2 focus-within:ring-ring",
+        "relative flex h-7 min-w-0 items-center rounded-md bg-field transition-shadow focus-within:focus-ring",
         className,
       )}
     >
@@ -142,7 +142,7 @@ export function PanelSearch({
           aria-label="Close search"
           onPointerDown={(event) => event.preventDefault()}
           onClick={onClose}
-          className="absolute right-0.5 flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-0.5 flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring"
         >
           <Icon icon={X} className="size-3.5" />
         </button>

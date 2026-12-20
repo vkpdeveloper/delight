@@ -125,7 +125,7 @@ export function IssueRow({
             onClick={() => reveal(issue)}
             aria-label={`Show ${where === "" ? "this finding" : where}`}
             data-reveal=""
-            className="group/reveal flex min-w-0 items-start gap-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group/reveal flex min-w-0 items-start gap-1 text-left text-sm outline-none focus-visible:focus-ring"
           >
             <span className="min-w-0 flex-1">{issue.message}</span>
             <Icon
@@ -149,7 +149,7 @@ export function IssueRow({
               {chips.map((chip) => (
                 <li
                   key={chip}
-                  className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs ring-1 ring-border"
+                  className="rounded-sm bg-secondary px-1.5 py-0.5 text-xs inset-ring inset-ring-border"
                 >
                   {chip}
                 </li>
@@ -283,7 +283,7 @@ function FixPreview({
     <fieldset
       aria-label={`Fix for ${ruleName(issue.rule).toLowerCase()}`}
       data-fix-preview=""
-      className="flex min-w-0 flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs ring-1 ring-border"
+      className="flex min-w-0 flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs inset-ring inset-ring-border"
     >
       <p className="font-medium">{fixLabel(fix)}</p>
       <ul className="flex list-disc flex-col gap-0.5 pl-4 text-muted-foreground">
@@ -324,7 +324,7 @@ function ExceptionForm({
     <form
       aria-label={`Exception for ${ruleName(issue.rule).toLowerCase()}`}
       data-exception-form=""
-      className="flex flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs ring-1 ring-border"
+      className="flex flex-col gap-1.5 rounded-md bg-secondary p-2 text-xs inset-ring inset-ring-border"
       onSubmit={(event) => {
         event.preventDefault();
         if (op !== undefined) onSave(op);
@@ -354,7 +354,7 @@ function ExceptionForm({
         onChange={(event) => setReason(event.target.value)}
         rows={2}
         required
-        className="rounded-md bg-background p-1.5 text-xs ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-md bg-background p-1.5 text-xs inset-ring inset-ring-border outline-none focus-visible:focus-ring"
       />
       <p className="text-muted-foreground">
         It opens again if this element changes.

@@ -1,6 +1,7 @@
 import { History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { ActivityEntry, Collaborator } from "@/data/model";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/panels/time";
@@ -37,7 +38,7 @@ export function ActivityPanel() {
   }
 
   return (
-    <div className="scrollbar-quiet flex h-full flex-col overflow-y-auto">
+    <ScrollArea className="h-full" contentClassName="flex min-h-full flex-col">
       {groups.map(({ agent, entries }) => (
         <AgentGroup key={agent.id} agent={agent} entries={entries} />
       ))}
@@ -52,7 +53,7 @@ export function ActivityPanel() {
           Compare with last checkpoint
         </Button>
       </div>
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -112,7 +113,7 @@ function AgentGroup({
                 <button
                   type="button"
                   onClick={() => actions.focusNode(nodeId)}
-                  className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left text-sm outline-none transition-colors hover:bg-accent focus-visible:focus-ring"
                 >
                   {body}
                 </button>

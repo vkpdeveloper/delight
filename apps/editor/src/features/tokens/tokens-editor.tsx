@@ -3,6 +3,7 @@
 // changes it only through the write callback.
 
 import type { ModeId, Variable } from "@delight/protocol";
+import { ChevronRight } from "lucide-react";
 import {
   AnimatePresence,
   LayoutGroup,
@@ -17,6 +18,8 @@ import {
   useMemo,
   useState,
 } from "react";
+import { Icon } from "@/components/ui/icon";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { listLayoutTransition, tween } from "@/features/library/motion";
 import { Badge, Button, Drawer, SearchField } from "@/features/library/ui";
 import { useWrite } from "@/features/library/write";
@@ -115,10 +118,12 @@ function TokensEditorInner({
   };
 
   return (
-    <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-card text-sm text-card-foreground">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-card text-sm text-card-foreground">
+      {/* The editor opens in the left island, so collections sit above the
+          tokens rather than beside them, and the table keeps the width. */}
       <nav
         aria-label="Collections"
-        className="flex w-44 shrink-0 flex-col gap-1 border-r border-border p-2"
+        className="scrollbar-quiet flex max-h-[40%] shrink-0 flex-col gap-1 overflow-y-auto border-b border-border p-2"
       >
         <h2 className="px-1.5 pb-1 text-xs font-medium text-muted-foreground">
           Collections
@@ -139,7 +144,7 @@ function TokensEditorInner({
                     setQuery("");
                   }}
                   className={cn(
-                    "flex h-7 w-full items-center justify-between gap-2 rounded-md px-1.5 text-left text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
+                    "flex h-7 w-full items-center justify-between gap-2 rounded-md px-1.5 text-left text-sm hover:bg-accent focus-visible:focus-ring",
                     current && "bg-accent font-medium",
                   )}
                 >
@@ -164,13 +169,13 @@ function TokensEditorInner({
 
       <section
         aria-label="Tokens"
-        className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2"
       >
         <header className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto truncate text-sm font-medium">
             {searching ? "Search results" : collection?.name}
           </h2>
-          <div className="w-48">
+          <div className="w-full">
             <SearchField
               label="Search tokens"
               value={query}
@@ -208,7 +213,7 @@ function TokensEditorInner({
           ) : null}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-auto">
+        <ScrollArea horizontal className="min-h-0 flex-1">
           {collection === undefined ? (
             <EmptyState>
               No collections yet. Create one to start adding tokens.
@@ -257,7 +262,7 @@ function TokensEditorInner({
                             })
                           }
                           aria-label={`${mode.name}${mode.id === collection.defaultModeId ? ", Default," : ""} mode settings`}
-                          className="flex h-6 max-w-full items-center gap-1.5 rounded-md px-1 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                          className="flex h-6 max-w-full items-center gap-1.5 rounded-md px-1 hover:bg-accent focus-visible:focus-ring"
                         >
                           <span className="truncate">{mode.name}</span>
                           {mode.id === collection.defaultModeId ? (
@@ -286,15 +291,18 @@ function TokensEditorInner({
                               type="button"
                               aria-expanded={isOpen}
                               onClick={() => toggleGroup(group.path)}
-                              className="flex h-6 items-center gap-1.5 rounded-md px-1 text-xs font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                              className="flex h-6 items-center gap-1.5 rounded-md px-1 text-xs font-medium hover:bg-accent focus-visible:focus-ring"
                             >
                               <motion.span
                                 aria-hidden="true"
-                                className="inline-block text-muted-foreground"
+                                className="flex text-muted-foreground"
                                 animate={{ rotate: isOpen ? 90 : 0 }}
                                 transition={tween(reduced, 120)}
                               >
-                                ›
+                                <Icon
+                                  icon={ChevronRight}
+                                  className="size-3.5"
+                                />
                               </motion.span>
                               <span className="font-mono">{group.path}</span>
                               <span className="text-muted-foreground tabular-nums">
@@ -336,7 +344,7 @@ function TokensEditorInner({
               </table>
             </LayoutGroup>
           )}
-        </div>
+        </ScrollArea>
       </section>
 
       <Drawer
@@ -386,8 +394,9 @@ function TokenRow({
           <span className="truncate font-mono" title={variable.name}>
             {leafOf(variable.name)}
           </span>
-          <Badge>{tierLabel(variable.tier)}</Badge>
-          <span className="sr-only">, {typeLabel(variable.type)}</span>
+          <span className="sr-only">
+            , {tierLabel(variable.tier)}, {typeLabel(variable.type)}
+          </span>
         </span>
       </th>
       {modes.map((modeId) => {
@@ -398,7 +407,7 @@ function TokenRow({
               type="button"
               onClick={() => onEdit(modeId)}
               aria-label={`Edit ${variable.name} in ${modeName(index, variable.collectionId, modeId)}${value ? "" : ", no value"}`}
-              className="flex h-7 w-full min-w-0 items-center rounded-md px-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex h-7 w-full min-w-0 items-center rounded-md px-1.5 text-left hover:bg-accent focus-visible:focus-ring"
             >
               <ValuePreview index={index} variable={variable} modeId={modeId} />
             </button>
@@ -439,13 +448,13 @@ function SearchResults({
               <button
                 type="button"
                 onClick={() => onOpen(variable)}
-                className="flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left text-xs hover:bg-accent focus-visible:focus-ring"
               >
                 <span className="min-w-0 flex-1 truncate font-mono">
                   {variable.name}
                 </span>
                 {collection ? (
-                  <span className="w-40 truncate">
+                  <span className="w-24 shrink-0 truncate">
                     <ValuePreview
                       index={index}
                       variable={variable}

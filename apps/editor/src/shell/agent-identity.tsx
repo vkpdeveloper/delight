@@ -23,12 +23,12 @@ export const AGENT_TEXT: Record<AgentColorSlot, string> = {
 };
 
 export const AGENT_RING: Record<AgentColorSlot, string> = {
-  1: "ring-agent-1",
-  2: "ring-agent-2",
-  3: "ring-agent-3",
-  4: "ring-agent-4",
-  5: "ring-agent-5",
-  6: "ring-agent-6",
+  1: "outline-agent-1",
+  2: "outline-agent-2",
+  3: "outline-agent-3",
+  4: "outline-agent-4",
+  5: "outline-agent-5",
+  6: "outline-agent-6",
 };
 
 export const AGENT_BORDER: Record<AgentColorSlot, string> = {
@@ -114,9 +114,13 @@ export function Avatar({ collaborator, size = "md", className }: AvatarProps) {
         size === "md" ? "size-6 text-2xs" : "size-5 text-[10px]",
         agent
           ? logo
-            ? cn("rounded-md ring-[1.5px]", AGENT_RING[slot])
+            ? // The agent's color edge sits inside the tile, over its logo.
+              cn(
+                "rounded-md outline-[1.5px] -outline-offset-[1.5px]",
+                AGENT_RING[slot],
+              )
             : cn("rounded-md text-agent-foreground", AGENT_BG[slot])
-          : "rounded-full bg-muted text-foreground ring-1 ring-border",
+          : "rounded-full bg-muted text-foreground inset-ring inset-ring-border",
         className,
       )}
     >

@@ -47,7 +47,7 @@ export function MenuContent({
             popupSurface,
             popupMotion,
             menuPadding,
-            "max-h-(--available-height) min-w-48 overflow-y-auto",
+            "scrollbar-quiet max-h-(--available-height) min-w-48 overflow-y-auto",
             className,
           )}
         >

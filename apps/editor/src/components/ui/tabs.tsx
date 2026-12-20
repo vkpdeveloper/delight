@@ -17,7 +17,8 @@ export function Tabs({
 
 /**
  * The segmented control: a 28px track with the active item raised. The
- * raised pill slides between items with the island easing.
+ * raised pill slides between items with the island easing. Items share the
+ * track evenly, but never get narrower than their own label and badge.
  */
 export function SegmentedList({
   className,
@@ -27,7 +28,7 @@ export function SegmentedList({
   return (
     <BaseTabs.List
       className={cn(
-        "relative z-0 grid h-7 shrink-0 auto-cols-fr grid-flow-col rounded-md bg-segment p-0.5",
+        "relative z-0 grid h-7 shrink-0 auto-cols-[minmax(max-content,1fr)] grid-flow-col rounded-md bg-segment p-0.5",
         className,
       )}
       {...props}
@@ -45,7 +46,7 @@ export function SegmentedTab({
   return (
     <BaseTabs.Tab
       className={cn(
-        "flex min-w-0 select-none items-center justify-center gap-1.5 rounded-sm px-2 font-medium text-muted-foreground text-sm outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-active:text-foreground",
+        "flex min-w-0 select-none items-center justify-center gap-1.5 rounded-sm px-2 font-medium text-muted-foreground text-sm outline-none transition-colors hover:text-foreground focus-visible:focus-ring data-active:text-foreground",
         className,
       )}
       {...props}
@@ -60,7 +61,7 @@ export function TabsPanel({
   return (
     <BaseTabs.Panel
       className={cn(
-        "min-h-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-hidden:hidden",
+        "min-h-0 flex-1 outline-none focus-visible:focus-ring data-hidden:hidden",
         className,
       )}
       {...props}

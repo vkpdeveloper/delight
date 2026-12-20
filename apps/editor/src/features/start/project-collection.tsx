@@ -161,7 +161,7 @@ export function ProjectCollection({
             firstKeys.has(row.key) && "animate-rise-in",
             layout === "grid"
               ? cn(
-                  "flex flex-col rounded-2xl bg-island p-1.5 ring-1 ring-border transition-[box-shadow,translate] duration-200 ease-delight hover:shadow-island hover:ring-foreground/12 has-data-popup-open:shadow-island",
+                  "flex flex-col rounded-2xl bg-island p-1.5 inset-ring inset-ring-border transition-[box-shadow,translate] duration-200 ease-delight hover:shadow-island hover:inset-ring-foreground/12 has-data-popup-open:shadow-island",
                   // No lift with reduced motion, from the system or the
                   // editor's own setting.
                   !reduced && "hover:-translate-y-0.5",
@@ -215,6 +215,12 @@ function ProjectItem({
   const why = statusMessage(row);
   const line = editLine(row, now);
   const tool = line.actor ? actorToolLabel(line.actor) : undefined;
+  // The list's Opened column, left empty when the line under the name
+  // already says when it was opened.
+  const opened =
+    row.openedAt !== undefined
+      ? `Opened ${relativeTime(row.openedAt, now)}`
+      : "";
 
   const openMenu = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (
@@ -272,7 +278,7 @@ function ProjectItem({
       className={cn(
         "block max-w-full truncate rounded-sm text-left outline-none",
         // The button's hit area and focus ring cover the whole card.
-        "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-iris focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-canvas",
+        "after:absolute after:inset-0 after:content-[''] focus-visible:after:focus-ring",
         layout === "grid" ? "after:rounded-2xl" : "after:rounded-lg",
       )}
     >
@@ -295,7 +301,8 @@ function ProjectItem({
   if (layout === "list") {
     return (
       <>
-        <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-canvas ring-1 ring-border">
+        {/* Too small for the placeholder's words; its icon says enough. */}
+        <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-md bg-canvas hairline-over [&_[data-cover-placeholder]>span]:hidden">
           <ProjectCover row={row} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -313,10 +320,8 @@ function ProjectItem({
         <span className="hidden w-24 shrink-0 text-muted-foreground text-xs tabular-nums md:block">
           {artboardCount(row)}
         </span>
-        <span className="hidden w-28 shrink-0 text-muted-foreground text-xs lg:block">
-          {row.openedAt !== undefined
-            ? `Opened ${relativeTime(row.openedAt, now)}`
-            : ""}
+        <span className="hidden w-32 shrink-0 whitespace-nowrap text-muted-foreground text-xs lg:block">
+          {opened === line.text ? "" : opened}
         </span>
         {menu}
       </>
@@ -327,7 +332,7 @@ function ProjectItem({
     <>
       {/* The cover sits in a tinted well inside the card, and leans in a
           little when the card is hovered. */}
-      <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-canvas ring-1 ring-border/60 ring-inset">
+      <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-canvas hairline-over">
         <div
           className={cn(
             "absolute inset-0 transition-[scale] duration-400 ease-delight",
@@ -352,7 +357,8 @@ function ProjectItem({
             </p>
           ) : null}
         </div>
-        {menu}
+        {/* Level with the name's line rather than hanging below it. */}
+        <div className="-mt-1.5 shrink-0">{menu}</div>
       </div>
     </>
   );
@@ -363,7 +369,7 @@ function OpenBadge() {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-island px-2 font-medium text-2xs text-foreground shadow-raised ring-1 ring-border"
+      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-island px-2 font-medium text-2xs text-foreground shadow-raised inset-ring inset-ring-border"
     >
       <span className="size-1.5 rounded-full bg-iris" />
       Open
@@ -396,7 +402,7 @@ function ProjectMenu({
         aria-label={`More actions for ${row.name}`}
         tabIndex={tabbable ? 0 : -1}
         onFocus={onFocus}
-        className="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent data-popup-open:text-foreground"
+        className="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:focus-ring data-popup-open:bg-accent data-popup-open:text-foreground"
       >
         <Icon icon={Ellipsis} />
       </MenuTrigger>

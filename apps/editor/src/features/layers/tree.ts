@@ -168,8 +168,18 @@ export function labelOf(item: TreeItem): string {
   if (item.node.name !== "") {
     return item.node.name;
   }
-  return textOf(item.node) || item.node.kind;
+  return textOf(item.node) || KIND_WORDS[item.node.kind];
 }
+
+/** What an unnamed layer is called in the tree. */
+const KIND_WORDS: Record<Node["kind"], string> = {
+  frame: "Frame",
+  group: "Group",
+  text: "Text",
+  shape: "Shape",
+  image: "Image",
+  instance: "Instance",
+};
 
 /** Every artboard and node that has children: "expand all". */
 export function parentsWithChildren(tree: LayerTree): Set<string> {

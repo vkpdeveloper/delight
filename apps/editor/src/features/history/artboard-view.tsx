@@ -98,7 +98,7 @@ export function ArtboardView({
     >
       <div ref={ref} className="w-full min-w-0">
         <div
-          className="overflow-hidden rounded-md bg-card shadow-sm ring-1 ring-border"
+          className="overflow-hidden rounded-md bg-card shadow-sm hairline-over"
           style={{
             width: props.width * scale,
             height: props.artboard.height * scale,

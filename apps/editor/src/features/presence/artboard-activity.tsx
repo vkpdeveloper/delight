@@ -43,7 +43,7 @@ export function ArtboardActivityTag({
     <button
       aria-label={formatActivityLine(actor, activity)}
       className={cn(
-        "pointer-events-auto inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-xs leading-4 outline-none transition-[filter] duration-100 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "pointer-events-auto inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full pr-2.5 text-xs leading-4 outline-none transition-[filter] duration-100 hover:brightness-105 focus-visible:focus-ring",
         kind === undefined ? "pl-2.5" : "pl-[3px]",
         LABEL_SHADOW,
         className,

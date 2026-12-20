@@ -11,6 +11,7 @@ import type {
 } from "@delight/protocol";
 import { useId, useMemo, useState } from "react";
 import { ColorPopover } from "@/components/ui/color-picker";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Badge,
   SearchField,
@@ -95,7 +96,7 @@ export function ValueEditor({
           <label
             key={option}
             className={cn(
-              "flex h-6 flex-1 cursor-pointer items-center justify-center rounded-sm text-xs font-medium has-focus-visible:outline-2 has-focus-visible:outline-ring",
+              "flex h-6 flex-1 cursor-pointer items-center justify-center rounded-sm text-xs font-medium has-focus-visible:focus-ring",
               mode === option
                 ? "bg-card text-foreground shadow-raised"
                 : "text-muted-foreground",
@@ -169,44 +170,42 @@ export function AliasPicker({
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-1 text-xs text-muted-foreground">{label}</legend>
-      <SearchField
-        label={`Search ${label.toLowerCase()}`}
-        value={query}
-        onChange={setQuery}
-      />
+      <SearchField label="Search tokens" value={query} onChange={setQuery} />
       {candidates.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           No tokens of this type can be used here.
         </p>
       ) : (
-        <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
-          {candidates.map((candidate) => {
-            const resolved = resolve(
-              index,
-              candidate.id,
-              modeId ?? Object.keys(candidate.values)[0] ?? "",
-            );
-            return (
-              <li key={candidate.id}>
-                <label className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs hover:bg-accent has-[:checked]:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring">
-                  <input
-                    type="radio"
-                    name={name}
-                    value={candidate.id}
-                    checked={selected === candidate.id}
-                    onChange={() => onSelect(candidate.id)}
-                    className="sr-only"
-                  />
-                  {resolved.ok ? <Swatch value={resolved.value} /> : null}
-                  <span className="min-w-0 flex-1 truncate font-mono">
-                    {candidate.name}
-                  </span>
-                  <Badge>{tierLabel(candidate.tier)}</Badge>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
+        <ScrollArea className="max-h-56">
+          <ul className="flex flex-col gap-0.5">
+            {candidates.map((candidate) => {
+              const resolved = resolve(
+                index,
+                candidate.id,
+                modeId ?? Object.keys(candidate.values)[0] ?? "",
+              );
+              return (
+                <li key={candidate.id}>
+                  <label className="flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs hover:bg-accent has-[:checked]:bg-accent has-focus-visible:focus-ring">
+                    <input
+                      type="radio"
+                      name={name}
+                      value={candidate.id}
+                      checked={selected === candidate.id}
+                      onChange={() => onSelect(candidate.id)}
+                      className="sr-only"
+                    />
+                    {resolved.ok ? <Swatch value={resolved.value} /> : null}
+                    <span className="min-w-0 flex-1 truncate font-mono">
+                      {candidate.name}
+                    </span>
+                    <Badge>{tierLabel(candidate.tier)}</Badge>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </ScrollArea>
       )}
     </fieldset>
   );
@@ -220,7 +219,7 @@ export function Swatch({ value }: { value: VariableValue }) {
   return (
     <span
       aria-hidden="true"
-      className="size-3.5 shrink-0 rounded-sm ring-1 ring-border"
+      className="size-3.5 shrink-0 rounded-sm inset-ring inset-ring-border"
       style={{ backgroundColor: value.value }}
     />
   );
@@ -549,9 +548,12 @@ function PropValueField({
       ? "Enter a number such as 14 or 14px."
       : undefined;
   return (
-    <div className="grid grid-cols-[5.5rem_1fr] items-start gap-2">
+    <div className="grid grid-cols-[5.5rem_1fr] items-end gap-2">
+      {/* The value beside it carries the visible name, so this one's
+          "source" label is for screen readers only. */}
       <SelectField
         label={`${label} source`}
+        hideLabel
         value={value.kind === "token" ? value.variableId : LITERAL}
         options={[
           { value: LITERAL, label: "Value" },
@@ -573,7 +575,7 @@ function PropValueField({
         }}
       />
       {value.kind === "token" ? (
-        <p className="pt-5 text-xs text-muted-foreground">
+        <p className="self-end pb-1.5 text-xs text-muted-foreground">
           {label} uses{" "}
           <span className="font-mono text-foreground">
             {formatPropValue(index, value)}
@@ -806,7 +808,7 @@ function ShadowEditor({
           <button
             type="button"
             onClick={() => update(drafts.filter((d) => d.key !== draft.key))}
-            className="self-end rounded-md pb-1.5 text-xs text-destructive hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="self-end rounded-md pb-1.5 text-xs text-destructive hover:underline focus-visible:focus-ring"
           >
             Remove
           </button>
@@ -827,7 +829,7 @@ function ShadowEditor({
             }),
           ])
         }
-        className="self-start rounded-md text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        className="self-start rounded-md text-xs font-medium text-primary hover:underline focus-visible:focus-ring"
       >
         Add shadow
       </button>

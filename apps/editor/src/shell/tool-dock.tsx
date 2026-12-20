@@ -46,7 +46,7 @@ const TOOL_ICON: Record<EditorTool, LucideIcon> = {
  * from the last tool to the new one; tools press in while held.
  */
 const toolClass =
-  "relative isolate flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none transition-[color,background-color,scale] duration-120 ease-delight not-data-pressed:hover:bg-accent not-data-pressed:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-92 data-disabled:opacity-40 data-pressed:text-primary-foreground";
+  "relative isolate flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none transition-[color,background-color,scale] duration-120 ease-delight not-data-pressed:hover:bg-accent not-data-pressed:hover:text-foreground focus-visible:focus-ring active:scale-92 data-disabled:opacity-40 data-pressed:text-primary-foreground data-pressed:[--focus-ring:var(--primary-foreground)]";
 
 /** The active tool's disc, shared by every tool so it can glide between them. */
 function ActiveDisc() {
@@ -81,7 +81,7 @@ export function ToolDock({
   return (
     <div
       className={cn(
-        "flex h-11 items-center gap-0.5 rounded-full bg-island p-1 shadow-island ring-1 ring-border",
+        "flex h-11 items-center gap-0.5 rounded-full bg-island p-1 shadow-island inset-ring inset-ring-border",
         className,
       )}
     >
@@ -133,7 +133,7 @@ function ZoomMenu() {
       <Tip label="Zoom" side="top">
         <MenuTrigger
           aria-label={`Zoom, ${percent}`}
-          className="group/zoom flex h-9 min-w-16 items-center justify-center gap-0.5 rounded-full px-2.5 font-medium text-sm text-muted-foreground tabular-nums outline-none transition-[color,background-color,scale] duration-120 ease-delight hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 data-popup-open:bg-accent data-popup-open:text-foreground"
+          className="group/zoom flex h-9 min-w-16 items-center justify-center gap-0.5 rounded-full px-2.5 font-medium text-sm text-muted-foreground tabular-nums outline-none transition-[color,background-color,scale] duration-120 ease-delight hover:bg-accent hover:text-foreground focus-visible:focus-ring active:scale-95 data-popup-open:bg-accent data-popup-open:text-foreground"
         >
           {percent}
           <Icon

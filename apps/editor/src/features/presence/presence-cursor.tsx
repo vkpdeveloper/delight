@@ -174,7 +174,7 @@ export function PresenceCursor({
           ref={labelRef}
           aria-label={name}
           className={cn(
-            "pointer-events-auto absolute flex flex-col items-start gap-0.5 whitespace-nowrap py-[3px] text-left text-xs leading-4 outline-none transition-transform duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            "pointer-events-auto absolute flex flex-col items-start gap-0.5 whitespace-nowrap py-[3px] text-left text-xs leading-4 outline-none transition-transform duration-150 ease-out focus-visible:focus-ring",
             // The corner nearest the pointer stays tight, so the label reads
             // as part of the cursor; the rest is fully round.
             writeLabel === undefined

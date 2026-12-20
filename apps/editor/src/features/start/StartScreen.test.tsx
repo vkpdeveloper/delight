@@ -104,8 +104,9 @@ describe("projects home", () => {
     expect(
       screen.getByRole("heading", { name: "Make your first project" }),
     ).toBeInTheDocument();
+    // The empty state carries the one New project button.
     expect(screen.getAllByRole("button", { name: "New project" })).toHaveLength(
-      2,
+      1,
     );
   });
 

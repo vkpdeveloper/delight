@@ -21,7 +21,7 @@ export function RightPanel() {
       onValueChange={(value: RightTab) => actions.setRightTab(value)}
       className="min-h-0 flex-1"
     >
-      <SegmentedList aria-label="Inspector" className="mx-2 mb-1">
+      <SegmentedList aria-label="Inspector" className="mx-3 mb-1">
         <SegmentedTab value="design">Design</SegmentedTab>
         <SegmentedTab value="activity">Activity</SegmentedTab>
         <SegmentedTab value="issues">

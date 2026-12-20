@@ -101,7 +101,7 @@ export function LayerMenu({ items, x, y, onClose }: LayerMenuProps) {
         className={cn(
           popupSurface,
           menuPadding,
-          "z-50 max-h-[calc(100dvh-16px)] min-w-48 origin-top-left overflow-y-auto text-sm",
+          "scrollbar-quiet z-50 max-h-[calc(100dvh-16px)] min-w-48 origin-top-left overflow-y-auto text-sm",
         )}
         style={position.style}
         initial={reduced ? false : { opacity: 0, y: -4, scale: 0.96 }}

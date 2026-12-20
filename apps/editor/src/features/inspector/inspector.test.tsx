@@ -57,11 +57,14 @@ describe("Inspector", () => {
   it("changes only the inspected instance's variant at 360 px with no sideways scroll", () => {
     const { edits } = setup([fixtureNodes.upgrade]);
     const panel = screen.getByRole("region", { name: "Inspector" });
-    expect(panel.className).toContain("overflow-x-hidden");
+    const scroller = Array.from(panel.querySelectorAll("div")).find(
+      (element) => element.style.overflowX === "hidden",
+    );
+    expect(scroller).toBeTruthy();
     expect(panel.className).toContain("min-w-0");
     expect(panel.className).toContain("w-full");
 
-    fireEvent.change(screen.getByRole("combobox", { name: "variant" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Variant" }), {
       target: { value: "secondary" },
     });
 
@@ -188,7 +191,8 @@ describe("Inspector", () => {
     expect(screen.getByText("Edits apply from 768 px up")).toBeTruthy();
     expect((textbox("Gap") as HTMLInputElement).value).toBe("24");
     expect(button("Clear gap at md")).toBeTruthy();
-    expect(screen.getAllByText("from Base").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("From Base").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Set at md").length).toBeGreaterThan(0);
 
     typeAndEnter(textbox("Gap"), "32");
     expect(onlyOp(edits)).toEqual({
@@ -200,22 +204,32 @@ describe("Inspector", () => {
   });
 
   it("binds a property to a token picked from the compatible list", () => {
-    const { edits } = setup([fixtureNodes.title]);
-    fireEvent.click(button("Bind text color to a token"));
-    const list = screen.getByRole("list", { name: "Tokens for text color" });
-    const names = within(list)
-      .getAllByRole("button")
-      .map((entry) => entry.textContent ?? "");
-    expect(names[0]).toContain("action.primary");
-    expect(names.some((name) => name.includes("space.4"))).toBe(false);
+    const { edits } = setup([fixtureNodes.card]);
+    fireEvent.click(button("Bind gap to a token"));
+    const list = screen.getByRole("list", { name: "Tokens for gap" });
+    const entries = within(list).getAllByRole("button");
+    const names = entries.map((entry) => entry.textContent ?? "");
+    expect(names.some((name) => name.includes("space.4"))).toBe(true);
+    expect(names.some((name) => name.includes("action.primary"))).toBe(false);
 
-    fireEvent.click(within(list).getAllByRole("button")[0] as HTMLElement);
+    const space = entries.find((entry) =>
+      (entry.textContent ?? "").includes("space.4"),
+    );
+    if (space === undefined) throw new Error("no space.4 entry");
+    fireEvent.click(space);
     expect(onlyOp(edits)).toEqual({
       op: "patchNode",
-      nodeId: fixtureNodes.title.id,
-      set: { color: { kind: "token", variableId: "var_actionprimary" } },
+      nodeId: fixtureNodes.card.id,
+      set: { gap: { kind: "token", variableId: "var_spacefour" } },
       unset: [],
     });
+  });
+
+  it("offers color tokens in the swatch, not beside the label", () => {
+    setup([fixtureNodes.title]);
+    expect(
+      screen.queryByRole("button", { name: "Bind text color to a token" }),
+    ).toBeNull();
   });
 
   it("edits through the Tailwind view and refuses classes it cannot read", () => {
@@ -259,7 +273,10 @@ describe("Inspector", () => {
   it("disables a property the component reserves for its variants", () => {
     setup([fixtureNodes.upgrade]);
     expect((textbox("Fill") as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getAllByText("Set by the variant").length).toBeGreaterThan(0);
+    // The reason shows when the dimmed field's label is hovered.
+    expect(screen.getAllByTitle("Set by the variant").length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("offers only compatible components to swap to", () => {
@@ -282,15 +299,15 @@ describe("Inspector", () => {
     const onSelectNode = vi.fn();
     const onLocateDefinition = vi.fn();
     setup([fixtureNodes.upgrade], { onSelectNode, onLocateDefinition });
-    fireEvent.click(button("Select Arrow icon in leadingIcon"));
+    fireEvent.click(button("Select Arrow icon in leading icon"));
     expect(onSelectNode).toHaveBeenCalledWith(fixtureNodes.icon.id);
-    fireEvent.click(button("Locate definition of Button"));
+    fireEvent.click(button("Go to the Button component"));
     expect(onLocateDefinition).toHaveBeenCalledWith("cmp_button01");
   });
 
   it("edits a declared component property", () => {
     const { edits } = setup([fixtureNodes.upgrade]);
-    typeAndEnter(textbox("label"), "Upgrade now");
+    typeAndEnter(textbox("Label"), "Upgrade now");
     expect(onlyOp(edits)).toMatchObject({
       op: "setInstance",
       props: { label: "Upgrade now" },

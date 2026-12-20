@@ -105,7 +105,7 @@ function RenameInput({
       ref={ref}
       aria-label="Layer name"
       defaultValue={initial}
-      className="ml-0.5 h-6 min-w-0 flex-1 rounded-sm bg-field px-1 text-sm outline-none ring-2 ring-ring"
+      className="ml-0.5 h-6 min-w-0 flex-1 rounded-sm bg-field px-1 text-sm outline-none inset-ring-2 inset-ring-ring"
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
@@ -173,9 +173,9 @@ function LayerRowView({
       data-layer-id={row.id}
       data-agent-tint={tint?.color}
       data-drop={dropMark}
-      className={`group absolute top-0 right-0 left-0 flex items-center rounded-md text-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${
+      className={`group absolute top-0 right-0 left-0 flex items-center rounded-md text-sm outline-none select-none focus-visible:focus-ring ${
         selected ? "bg-iris-soft text-foreground" : "hover:bg-accent"
-      } ${dropMark === "inside" ? "ring-2 ring-ring ring-inset" : ""}`}
+      } ${dropMark === "inside" ? "inset-ring-2 inset-ring-ring" : ""}`}
       style={{ height: ROW_HEIGHT }}
       initial={reveal && !reduced ? { opacity: 0, y: y - 6 } : false}
       animate={{ opacity: 1, y }}
@@ -275,13 +275,15 @@ function LayerRowView({
           {renderActor(actor)}
         </span>
       ) : null}
+      {/* Actions take no room until the row is hovered or focused, so a
+          name uses the whole row; a pinned lock or hidden eye stays. */}
       {node !== undefined && !renaming ? (
         <span className="ml-1 flex shrink-0 items-center">
           <button
             type="button"
             tabIndex={-1}
             aria-label={`More actions for ${label}`}
-            className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:text-foreground"
+            className="hidden size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground group-hover:flex group-focus-visible:flex"
             onPointerDown={stop}
             onDoubleClick={stop}
             onClick={(event) => {
@@ -297,10 +299,10 @@ function LayerRowView({
             tabIndex={-1}
             aria-label={locked ? `Unlock ${label}` : `Lock ${label}`}
             aria-pressed={locked}
-            className={`flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${
+            className={`size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${
               locked
-                ? ""
-                : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                ? "flex"
+                : "hidden group-hover:flex group-focus-visible:flex"
             }`}
             onPointerDown={stop}
             onDoubleClick={stop}
@@ -316,10 +318,10 @@ function LayerRowView({
             tabIndex={-1}
             aria-label={hidden ? `Show ${label}` : `Hide ${label}`}
             aria-pressed={hidden}
-            className={`flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${
+            className={`size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${
               hidden
-                ? ""
-                : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                ? "flex"
+                : "hidden group-hover:flex group-focus-visible:flex"
             }`}
             onPointerDown={stop}
             onDoubleClick={stop}
