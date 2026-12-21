@@ -218,7 +218,16 @@ export function PrototypePreview({
   useEffect(() => {
     if (journey.kind !== "flow") return;
     const flow = flowAt(journey.flow.artboardId);
-    if (flow === journey.flow) return;
+    const was = journey.flow;
+    if (
+      flow &&
+      flow.name === was.name &&
+      flow.description === was.description &&
+      flow.pageId === was.pageId &&
+      flow.screenName === was.screenName
+    ) {
+      return;
+    }
     setJourney(
       flow
         ? { kind: "flow", flow }
