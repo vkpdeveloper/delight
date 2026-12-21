@@ -105,6 +105,30 @@ export interface PrototypeViewportProps {
   className?: string;
 }
 
+/** Menus, lists and dialogs of the editor's own. */
+const POPUP =
+  '[role="menu"],[role="listbox"],[role="dialog"]:not([data-prototype-overlay])';
+
+/**
+ * Whether one of them is open on screen. A closed select can keep its list
+ * in the page, so only one that still takes up room counts.
+ */
+function popupOpen(doc: Document): boolean {
+  for (const element of doc.querySelectorAll(POPUP)) {
+    if (
+      element.hasAttribute("hidden") ||
+      element.hasAttribute("data-closed") ||
+      element.hasAttribute("data-ending-style")
+    ) {
+      continue;
+    }
+    if (element.getClientRects().length > 0) return true;
+    // Layout-free test runs have no boxes; an open popup says so itself.
+    if (element.hasAttribute("data-open")) return true;
+  }
+  return false;
+}
+
 /** How long hotspots stay marked after a click that hit none. */
 const FLASH_MS = 500;
 
@@ -463,6 +487,9 @@ export function PrototypeViewport({
     if (!windowKeys) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
+      // A menu or list that is open, even one that has only just opened and
+      // hasn't taken focus yet, owns its keys: Escape closes it, not Preview.
+      if (popupOpen(document)) return;
       const target = event.target;
       if (target instanceof Element) {
         if (

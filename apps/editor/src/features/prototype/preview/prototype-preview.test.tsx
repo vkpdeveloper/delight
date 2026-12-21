@@ -258,6 +258,39 @@ describe("PrototypePreview", () => {
     expect(container.querySelector("[data-prototype-preview]")).toBeTruthy();
   });
 
+  it("lets Escape close a menu that has just opened, not Preview", async () => {
+    const { onClose } = setup();
+    await user.click(screen.getByRole("button", { name: "Modes" }));
+    await screen.findByRole("menu");
+    // Straight onto the page, as if the menu hadn't taken focus yet.
+    fireEvent.keyDown(document.body, { key: "Escape", code: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("still steps with the arrow keys after a menu has closed", async () => {
+    const { showing, press } = setup();
+    await user.click(screen.getByRole("combobox", { name: "Device" }));
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(document.querySelector('[role="listbox"][data-open]')).toBeNull(),
+    );
+    press("ArrowRight", "ArrowRight");
+    await waitFor(() => expect(showing(SCREENS.receipt)).toBeTruthy());
+  });
+
+  it("gives focus back to where it was when Preview closes", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Preview";
+    document.body.append(opener);
+    opener.focus();
+    const { unmount } = setup();
+    expect(document.activeElement).not.toBe(opener);
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
+  });
+
   it("picks a design mode from the menu", async () => {
     setup();
     await user.click(screen.getByRole("button", { name: "Modes" }));

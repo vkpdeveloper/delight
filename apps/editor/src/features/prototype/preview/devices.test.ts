@@ -122,6 +122,29 @@ describe("devices", () => {
     expect(designHeight(800, 5000)).toBe(1366);
   });
 
+  it("leaves room past a phone screen's end for its rounded corners", () => {
+    const layout = stageLayout({
+      device: { kind: "preset", id: "iphone-16" },
+      screen: { width: 390, height: 600 },
+      room,
+      scaleMode: "fit",
+      showFrame: true,
+      landscape: false,
+    });
+    expect(layout.safeBottom).toBe(layout.frame.screenRadius);
+    expect(layout.touch).toBe(true);
+    const laptop = stageLayout({
+      device: { kind: "preset", id: "laptop" },
+      screen: { width: 390, height: 600 },
+      room,
+      scaleMode: "fit",
+      showFrame: true,
+      landscape: false,
+    });
+    expect(laptop.safeBottom).toBe(0);
+    expect(laptop.touch).toBe(false);
+  });
+
   it("clips a phone's screen inside its bezel", () => {
     const frame = frameMetrics("phone-island");
     expect(frame.screenRadius).toBe(frame.radius - frame.left);
