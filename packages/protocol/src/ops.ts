@@ -33,6 +33,7 @@ import {
 } from "./model";
 import { ExceptionScopeSchema, PolicySchema } from "./policy";
 import { PropKeySchema, PropValueSchema, VariableTypeSchema } from "./props";
+import { FlowSchema, InteractionSchema } from "./prototype";
 
 export const IndexPositionSchema = z.object({
   index: UintSchema,
@@ -74,6 +75,8 @@ export const NewNodeSchema = z.object({
   props: z.record(PropKeySchema, PropValueSchema).default({}),
   instance: InstanceDataSchema.optional(),
   slot: z.string().optional(),
+  /** How the layer responds in a prototype. Left out when there are none. */
+  interactions: z.array(InteractionSchema).optional(),
 });
 export type NewNode = z.infer<typeof NewNodeSchema>;
 
@@ -94,7 +97,10 @@ export const InsertTsxSchema = z.object({
 });
 export type InsertTsx = z.infer<typeof InsertTsxSchema>;
 
-/** Sets and unsets properties and plain fields of one node. */
+/**
+ * Sets and unsets properties and plain fields of one node. `interactions`
+ * replaces the layer's whole list; an empty list removes them all.
+ */
 export const PatchNodeSchema = z.object({
   nodeId: NodeIdSchema,
   name: z.string().optional(),
@@ -102,6 +108,7 @@ export const PatchNodeSchema = z.object({
   locked: z.boolean().optional(),
   set: z.record(PropKeySchema, PropValueSchema).default({}),
   unset: z.array(PropKeySchema).default([]),
+  interactions: z.array(InteractionSchema).optional(),
 });
 export type PatchNode = z.infer<typeof PatchNodeSchema>;
 
@@ -195,6 +202,10 @@ export const UpdateArtboardSchema = z.object({
   /** Replaces the whole mode selection. */
   modes: z.record(CollectionIdSchema, ModeIdSchema).optional(),
   locked: z.boolean().optional(),
+  /** Makes the artboard the start of a prototype flow, or renames it. */
+  flow: FlowSchema.optional(),
+  /** Makes the artboard an ordinary screen again. Left out when false. */
+  removeFlow: z.boolean().optional(),
 });
 export type UpdateArtboard = z.infer<typeof UpdateArtboardSchema>;
 

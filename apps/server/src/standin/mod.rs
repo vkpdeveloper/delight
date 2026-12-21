@@ -494,6 +494,7 @@ impl Standin {
                             rules: Vec::new(),
                             collections: Vec::new(),
                             components: Vec::new(),
+                            flows: Vec::new(),
                             link,
                             next_cursor: None,
                         }

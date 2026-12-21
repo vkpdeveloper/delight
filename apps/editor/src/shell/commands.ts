@@ -52,6 +52,7 @@ export const SHORTCUTS = {
   library: { code: "Digit2", alt: true },
   assets: { code: "Digit3", alt: true },
   design: { code: "Digit8", alt: true },
+  prototype: { code: "Digit7", alt: true },
   activity: { code: "Digit9", alt: true },
   issues: { code: "Digit0", alt: true },
   findLayer: { code: "KeyF", mod: true },
@@ -175,6 +176,14 @@ export function createCommands(
       shortcut: SHORTCUTS.design,
       keywords: "properties",
       run: () => actions.showRight("design"),
+    },
+    {
+      id: "panel.prototype",
+      label: "Show prototype",
+      group: "Panels",
+      shortcut: SHORTCUTS.prototype,
+      keywords: "interactions flows links prototyping",
+      run: () => actions.showRight("prototype"),
     },
     {
       id: "panel.activity",

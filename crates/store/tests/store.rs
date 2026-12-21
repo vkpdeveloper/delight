@@ -103,6 +103,7 @@ fn artboard(page: &Page, index: usize) -> Artboard {
         modes: BTreeMap::new(),
         locked: false,
         last_edited_by: None,
+        flow: None,
     }
 }
 
@@ -121,6 +122,7 @@ fn node(artboard: &ArtboardId, parent: Option<&NodeId>, index: usize, kind: Node
         slot: None,
         last_edited_by: None,
         last_edited_revision: 0,
+        interactions: Vec::new(),
     }
 }
 
@@ -1511,4 +1513,104 @@ fn stats_track_file_log_and_disk() {
     assert!(stats.file_bytes > 0 || stats.wal_bytes > 0);
     #[cfg(unix)]
     assert!(stats.disk_free_bytes.unwrap() > 0);
+}
+
+#[test]
+fn prototype_links_are_indexed_and_outlive_their_targets() {
+    use delight_protocol::{Action, Flow, Interaction, Navigate, TargetNode, Trigger};
+
+    let dir = tempfile::tempdir().unwrap();
+    let (mut store, _) = new_store(dir.path(), &OpenOptions::default());
+    let actor = amber_falcon();
+    let page = page(0);
+    let mut cart = artboard(&page, 0);
+    cart.flow = Some(Flow {
+        name: "Checkout".into(),
+        description: String::new(),
+    });
+    let receipt = artboard(&page, 1);
+    let hint = node(&cart.id, None, 1, NodeKind::Text);
+    let mut pay = node(&cart.id, None, 0, NodeKind::Frame);
+    pay.interactions = vec![
+        Interaction {
+            trigger: Trigger::Click,
+            action: Action::Navigate(Navigate {
+                artboard_id: receipt.id.clone(),
+                transition: None,
+            }),
+            intent: None,
+        },
+        Interaction {
+            trigger: Trigger::WhileHovering,
+            action: Action::Show(TargetNode {
+                node_id: hint.id.clone(),
+            }),
+            intent: None,
+        },
+    ];
+    write(
+        &mut store,
+        &actor,
+        vec![
+            up_page(&page),
+            up_artboard(&cart),
+            up_artboard(&receipt),
+            up_node(&hint),
+            up_node(&pay),
+        ],
+    );
+
+    assert_eq!(
+        store.prototype_links_to(receipt.id.as_str()).unwrap(),
+        vec![pay.id.clone()]
+    );
+    assert_eq!(
+        store.prototype_links_to(hint.id.as_str()).unwrap(),
+        vec![pay.id.clone()]
+    );
+    // Prototype links are not library usages of anything.
+    assert!(store.instance_counts().unwrap().is_empty());
+    let outline = store.page_outline(&page.id).unwrap();
+    let flows: Vec<_> = outline
+        .artboards
+        .iter()
+        .filter_map(|summary| summary.flow.as_ref().map(|flow| flow.name.clone()))
+        .collect();
+    assert_eq!(flows, vec!["Checkout".to_owned()]);
+    assert_eq!(
+        store.node(&pay.id).unwrap().unwrap().interactions,
+        pay.interactions
+    );
+
+    // A deleted screen still finds the link that pointed at it.
+    write(
+        &mut store,
+        &actor,
+        vec![removed(Change::ArtboardRemoved, receipt.id.as_str())],
+    );
+    assert_eq!(
+        store.prototype_links_to(receipt.id.as_str()).unwrap(),
+        vec![pay.id.clone()]
+    );
+
+    // Clearing the links, or deleting the layer, drops them.
+    pay.interactions.truncate(1);
+    write(&mut store, &actor, vec![up_node(&pay)]);
+    assert!(
+        store
+            .prototype_links_to(hint.id.as_str())
+            .unwrap()
+            .is_empty()
+    );
+    write(
+        &mut store,
+        &actor,
+        vec![removed(Change::NodeRemoved, pay.id.as_str())],
+    );
+    assert!(
+        store
+            .prototype_links_to(receipt.id.as_str())
+            .unwrap()
+            .is_empty()
+    );
 }

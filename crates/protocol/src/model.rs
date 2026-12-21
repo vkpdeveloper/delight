@@ -13,6 +13,7 @@ use crate::ids::{
     Revision,
 };
 use crate::props::{PropKey, PropValue};
+use crate::prototype::{Flow, Interaction};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -67,6 +68,9 @@ pub struct Artboard {
     pub locked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_edited_by: Option<ActorId>,
+    /// Present when the artboard starts a prototype flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow: Option<Flow>,
 }
 
 /// What a node is.
@@ -118,6 +122,11 @@ pub struct Node {
     /// The artboard revision of that write.
     #[serde(default)]
     pub last_edited_revision: Revision,
+    /// How the layer responds in a prototype, in order. Left out when there
+    /// are none, so designs without prototypes serialize as they always
+    /// have.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<Interaction>,
 }
 
 fn default_true() -> bool {

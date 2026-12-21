@@ -21,6 +21,7 @@ import {
   UintSchema,
 } from "./ids";
 import { PropKeySchema, PropValueSchema } from "./props";
+import { FlowSchema, InteractionSchema } from "./prototype";
 
 /** Project metadata. One project is one `.delight` file. */
 export const ProjectSchema = z.object({
@@ -63,6 +64,8 @@ export const ArtboardSchema = z.object({
   modes: z.record(CollectionIdSchema, ModeIdSchema).default({}),
   locked: z.boolean().default(false),
   lastEditedBy: ActorIdSchema.optional(),
+  /** Present when the artboard starts a prototype flow. */
+  flow: FlowSchema.optional(),
 });
 export type Artboard = z.infer<typeof ArtboardSchema>;
 
@@ -112,6 +115,11 @@ export const NodeSchema = z.object({
   lastEditedBy: ActorIdSchema.optional(),
   /** The artboard revision of that write. */
   lastEditedRevision: RevisionSchema.default(0),
+  /**
+   * How the layer responds in a prototype, in order. Left out when there are
+   * none, so designs without prototypes serialize as they always have.
+   */
+  interactions: z.array(InteractionSchema).optional(),
 });
 export type Node = z.infer<typeof NodeSchema>;
 

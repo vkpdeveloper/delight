@@ -197,6 +197,7 @@ impl Project {
                     .expect("color"),
             )]),
             unset: Vec::new(),
+            interactions: None,
         })
     }
 
@@ -208,6 +209,7 @@ impl Project {
             locked: None,
             set: BTreeMap::new(),
             unset: Vec::new(),
+            interactions: None,
         })
     }
 
@@ -367,6 +369,8 @@ fn resizing_an_artboard_rechecks_it_whole() {
         height: None,
         modes: None,
         locked: None,
+        flow: None,
+        remove_flow: false,
     });
     project.write(&kuru, vec![op], false);
     assert_eq!(

@@ -14,5 +14,6 @@ export * from "./ops";
 export * from "./policy";
 export * from "./properties";
 export * from "./props";
+export * from "./prototype";
 export * from "./sync";
 export * from "./write";

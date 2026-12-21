@@ -13,6 +13,8 @@ pub mod rule {
     pub const DUPLICATE_CONTROL: &str = "duplicate-control";
     pub const DETACHED_VALUE: &str = "detached-value";
     pub const PREFER_LIBRARY_COMPONENT: &str = "prefer-library-component";
+    pub const PROTOTYPE_BROKEN_LINK: &str = "prototype-broken-link";
+    pub const PROTOTYPE_KEYBOARD_ACCESS: &str = "prototype-keyboard-access";
 }
 
 /// The level a rule has when the policy does not configure it.
@@ -23,7 +25,9 @@ pub fn default_level(rule_id: &str) -> RuleLevel {
         | rule::NO_ARBITRARY_VALUES
         | rule::NO_INLINE_STYLES
         | rule::NO_UNKNOWN_CLASSES
-        | rule::REQUIRE_STATIC_CLASSES => RuleLevel::Warning,
+        | rule::REQUIRE_STATIC_CLASSES
+        | rule::PROTOTYPE_BROKEN_LINK
+        | rule::PROTOTYPE_KEYBOARD_ACCESS => RuleLevel::Warning,
         rule::DUPLICATE_CONTROL | rule::DETACHED_VALUE | rule::PREFER_LIBRARY_COMPONENT => {
             RuleLevel::Suggestion
         }

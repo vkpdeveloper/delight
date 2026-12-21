@@ -26,6 +26,7 @@ use crate::library::{Asset, ComponentDefinition, Variable, VariableCollection, V
 use crate::link::DesignLink;
 use crate::model::{Node, NodeKind, Page, Project};
 use crate::ops::Op;
+use crate::prototype::{Flow, Interaction};
 use crate::write::{CheckStatus, CheckSummary, Expectations, WriteRequest, WriteResult};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -43,7 +44,10 @@ use `find` and `components` to discover them, insert linked instances, and bind 
 tokens instead of raw colors or arbitrary values. Every mutation names the project, a unique \
 operation ID and the revisions you read; on `stale_revision`, read again and retry. A save is \
 not a verified design: run `inspect` and `lint` and resolve blocking issues before you save a \
-checkpoint.";
+checkpoint. To prototype, put `<Interaction on=\"click\" navigate=\"ab_…\" />` inside the layer \
+people act on (open overlays, go back, show, hide, set variants the same way), mark a flow's \
+first screen with `updateArtboard` `flow`, and read the result with `read` format `prototype`: \
+it lists every flow, screen and interaction in plain words, which is what to build in code.";
 
 // ---- project ----
 
@@ -119,6 +123,9 @@ pub struct ArtboardSummary {
     pub revision: Revision,
     #[serde(default)]
     pub modes: ModeSelection,
+    /// Present when the artboard starts a prototype flow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow: Option<Flow>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -157,6 +164,10 @@ pub struct ContextOutput {
     pub collections: Vec<VariableCollection>,
     /// Components most likely to be useful, most used first.
     pub components: Vec<ComponentSummary>,
+    /// Prototype flows, in page and artboard order. Read one with `read`
+    /// format `prototype` and its `artboardId`.
+    #[serde(default)]
+    pub flows: Vec<FlowSummary>,
     pub link: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
@@ -277,6 +288,11 @@ pub enum ReadFormat {
     Nodes,
     /// Names and structure only.
     Outline,
+    /// The prototype: flows, screens and every interaction with a
+    /// plain-English summary. From `artboardId`, the screens it reaches;
+    /// from `pageId`, that page's screens and where they lead; with
+    /// neither, every flow.
+    Prototype,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -328,11 +344,82 @@ pub struct ReadOutput {
     pub nodes: Vec<Node>,
     #[serde(default)]
     pub outline: Vec<OutlineEntry>,
+    /// With format `prototype`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prototype: Option<PrototypeMap>,
     /// Deeper levels were cut; read them by node.
     #[serde(default)]
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+}
+
+/// A prototype flow in one line.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowSummary {
+    /// The flow's first screen.
+    pub artboard_id: ArtboardId,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    /// Screens reachable from the first one, itself included.
+    pub screen_count: u32,
+}
+
+/// A prototype as people and agents read it: which flows start where, and
+/// for each screen, every interaction on its layers.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeMap {
+    #[serde(default)]
+    pub flows: Vec<FlowSummary>,
+    /// The screens read, starting points first, then in the order they are
+    /// reached.
+    #[serde(default)]
+    pub screens: Vec<PrototypeScreen>,
+    /// More screens are reachable than one read returns.
+    #[serde(default)]
+    pub truncated: bool,
+}
+
+/// One screen of a prototype.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeScreen {
+    pub artboard_id: ArtboardId,
+    pub name: String,
+    pub page_id: PageId,
+    pub width: f64,
+    pub height: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flow: Option<Flow>,
+    /// Whether some interaction opens this screen as an overlay.
+    #[serde(default)]
+    pub overlay: bool,
+    /// Screens with an interaction that shows this one.
+    #[serde(default)]
+    pub reached_from: Vec<ArtboardId>,
+    /// Every interaction on this screen's layers, in layer order.
+    #[serde(default)]
+    pub links: Vec<PrototypeLink>,
+}
+
+/// One interaction on one layer, with what it means in words.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PrototypeLink {
+    pub node_id: NodeId,
+    pub node_name: String,
+    /// The element or component the layer is, such as `Button` or `a`.
+    pub element: String,
+    pub interaction: Interaction,
+    /// The interaction as a sentence, such as `Click “Pay now” → go to
+    /// Receipt (push from the right)`.
+    pub summary: String,
+    /// The screen or layer it names no longer exists.
+    #[serde(default)]
+    pub broken: bool,
 }
 
 // ---- canvas ----
@@ -899,6 +986,26 @@ pub struct ExportManifest {
     /// exported element can be traced back to its node.
     #[serde(default)]
     pub node_refs: Vec<ExportNodeRef>,
+    /// Every prototype interaction in the exported scope and what the code
+    /// does with it, so a developer can wire the callbacks to real routes.
+    #[serde(default)]
+    pub interactions: Vec<ExportInteraction>,
+}
+
+/// One prototype interaction as the exported code carries it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportInteraction {
+    pub node_id: NodeId,
+    pub interaction: Interaction,
+    /// The interaction as a sentence.
+    pub summary: String,
+    /// The callback prop the exported component takes for it, such as
+    /// `onPayNow`, when the app has to decide what happens (screen changes
+    /// and overlays). Absent when the code does it on its own: local state,
+    /// scrolling or opening an address.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handler: Option<String>,
 }
 
 /// Where one design layer ended up in the exported source.
@@ -998,7 +1105,7 @@ pub fn tools() -> Vec<ToolDescriptor> {
             false,
             "Call first. Declare your model and reasoning effort in `agent`. Returns a compact \
              project map: pages and artboards with revisions, active rules, modes, the most \
-             useful components and a design link.",
+             useful components, prototype flows and a design link.",
         ),
         tool::<SelectionInput, SelectionOutput>(
             "selection",
@@ -1019,7 +1126,8 @@ pub fn tools() -> Vec<ToolDescriptor> {
             "Read",
             false,
             "Read a bounded subtree as declarative TSX with data-id on each element, as node \
-             records, or as an outline. Returns the revision to pass back when writing.",
+             records, or as an outline. Returns the revision to pass back when writing. Format \
+             `prototype` maps flows and screens with every interaction in plain words.",
         ),
         tool::<CanvasInput, CanvasOutput>(
             "canvas",
@@ -1034,7 +1142,8 @@ pub fn tools() -> Vec<ToolDescriptor> {
             true,
             "Apply an atomic batch: insert TSX or nodes, patch properties, move, wrap, replace \
              or delete, change instances. Needs a unique operationId and the revisions you \
-             read. Use dryRun to see affected definitions, artboards and likely conflicts.",
+             read. Use dryRun to see affected definitions, artboards and likely conflicts. \
+             Prototype with `<Interaction>` elements in TSX or `interactions` on patchNode.",
         ),
         tool::<TokensInput, TokensOutput>(
             "tokens",

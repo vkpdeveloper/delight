@@ -1,5 +1,6 @@
 //! `project`, `context`, `selection`, `find` and `read`.
 
+use super::prototype::PrototypeStart;
 use super::{Handled, McpTools, answer, kind_name};
 use crate::backend::{Availability, Backend};
 use crate::identity::{AgentSession, assign_identity, validate_declaration};
@@ -99,6 +100,7 @@ fn artboard_summary(artboard: &Artboard) -> ArtboardSummary {
         height: artboard.height,
         revision: artboard.revision,
         modes: artboard.modes.clone(),
+        flow: artboard.flow.clone(),
     }
 }
 
@@ -256,6 +258,7 @@ impl<B: Backend> McpTools<B> {
                 .then_with(|| a.name.cmp(&b.name))
         });
         components.truncate(CONTEXT_COMPONENTS);
+        let flows = self.flow_summaries(&project.id)?;
         let link = DesignLink {
             page_id: input.page_id.clone(),
             ..DesignLink::project(project.id.clone())
@@ -267,9 +270,16 @@ impl<B: Backend> McpTools<B> {
             .map(|outline| outline.artboards.len())
             .sum();
         let agent = actor.agent.as_ref();
+        let flow_note = match flows.len() {
+            0 => String::new(),
+            count => format!(
+                " {count} prototype flow(s); read one with `read` format `prototype` and its \
+                 artboardId."
+            ),
+        };
         let summary = format!(
             "{}: {} page(s), {} artboard(s), {} component(s). You are {} ({}, {}, {} effort). \
-             Pass artboard revisions back as `expect` when writing. Link: {}",
+             Pass artboard revisions back as `expect` when writing.{flow_note} Link: {}",
             project.name,
             page.items.len(),
             artboard_count,
@@ -289,6 +299,7 @@ impl<B: Backend> McpTools<B> {
                 rules: policy.rules,
                 collections: library.collections,
                 components,
+                flows,
                 link,
                 next_cursor: page.next_cursor,
             },
@@ -639,9 +650,20 @@ impl<B: Backend> McpTools<B> {
             tsx: None,
             nodes: Vec::new(),
             outline: Vec::new(),
+            prototype: None,
             truncated: false,
             next_cursor: None,
         };
+
+        if input.format == ReadFormat::Prototype {
+            let start = match (&artboard_id, &input.page_id) {
+                (Some(id), _) => PrototypeStart::Screen(id.clone()),
+                (None, Some(page)) => PrototypeStart::Page(page.clone()),
+                (None, None) => PrototypeStart::Flows,
+            };
+            output.artboard_id = artboard_id.clone();
+            return self.read_prototype(start, output, &project.name);
+        }
 
         let Some(artboard_id) = artboard_id else {
             // No artboard: the pages and artboards as an outline.
@@ -740,6 +762,11 @@ impl<B: Backend> McpTools<B> {
                 let summary = format!("{revision_note} {} node(s).", output.nodes.len());
                 answer(&output, summary)
             }
+            ReadFormat::Prototype => self.read_prototype(
+                PrototypeStart::Screen(artboard.id.clone()),
+                output,
+                &project.name,
+            ),
             ReadFormat::Outline => {
                 let outline: Vec<OutlineEntry> = walked
                     .into_iter()

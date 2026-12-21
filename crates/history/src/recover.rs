@@ -21,9 +21,9 @@ use crate::store::SnapshotStore;
 use delight_protocol::{
     AddAsset, Asset, AssetId, CollectionId, ComponentDefinition, ComponentId, CreateArtboard,
     CreateCollection, CreateComponent, CreateVariable, Expectations, InsertNodes, InstanceData,
-    Library, ModeId, NewMode, NewNode, Node, NodeId, Op, OperationId, PageId, Parent, PatchNode,
-    Position, ProjectId, PropKey, PropValue, RecoverMode, ShadowsValue, StringValue, TokenRef,
-    Typography, UpdateArtboard, Variable, VariableId, VariableValue, WriteRequest,
+    Interaction, Library, ModeId, NewMode, NewNode, Node, NodeId, Op, OperationId, PageId, Parent,
+    PatchNode, Position, ProjectId, PropKey, PropValue, RecoverMode, ShadowsValue, StringValue,
+    TokenRef, Typography, UpdateArtboard, Variable, VariableId, VariableValue, WriteRequest,
 };
 use delight_protocol::{ArtboardId, CheckpointId};
 use serde::{Deserialize, Serialize};
@@ -576,6 +576,8 @@ impl<'a> Planner<'a> {
                 height: None,
                 modes: None,
                 locked: Some(true),
+                flow: None,
+                remove_flow: false,
             }));
         }
 
@@ -603,6 +605,18 @@ impl<'a> Planner<'a> {
                     props: instance.props.clone(),
                 }),
                 slot: node.slot.clone(),
+                interactions: recovered_interactions(
+                    node,
+                    &node_ids,
+                    &artboard.id,
+                    &new_artboard,
+                    self.current,
+                    &ValueTargets {
+                        recovered: &source.nodes,
+                        historical: self.historical,
+                        remap: &remap,
+                    },
+                ),
             })
             .collect();
         if !new_nodes.is_empty() {
@@ -626,6 +640,7 @@ impl<'a> Planner<'a> {
                 locked: node.locked.then_some(true),
                 set: BTreeMap::new(),
                 unset: Vec::new(),
+                interactions: None,
             }));
         }
 
@@ -930,6 +945,102 @@ fn shadow_tokens(shadows: &ShadowsValue) -> impl Iterator<Item = &TokenRef> {
         .value
         .iter()
         .filter_map(|shadow| shadow.color_token.as_ref())
+}
+
+/// A recovered layer's prototype interactions. A link to a layer of the
+/// recovered artboard points at its copy, and a link to the artboard itself
+/// at the copy of the artboard. A link to a screen or layer that exists
+/// neither in the copy nor in the project today is left out, since the
+/// write would refuse it.
+fn recovered_interactions(
+    node: &Node,
+    node_ids: &BTreeMap<NodeId, NodeId>,
+    source: &ArtboardId,
+    copy: &ArtboardId,
+    current: &ProjectState,
+    values: &ValueTargets<'_>,
+) -> Vec<Interaction> {
+    if node.interactions.is_empty() {
+        return Vec::new();
+    }
+    let mut list: Vec<Interaction> = node
+        .interactions
+        .iter()
+        .filter(|interaction| {
+            let screen = interaction
+                .artboard()
+                .is_none_or(|id| id == source || current.artboard(id).is_some());
+            let layer = match interaction.node() {
+                None => true,
+                Some(id) => {
+                    node_ids.contains_key(id)
+                        || current
+                            .artboards
+                            .iter()
+                            .any(|snapshot| snapshot.node(id).is_some())
+                }
+            };
+            screen && layer && values.fits(node, interaction, current)
+        })
+        .cloned()
+        .collect();
+    delight_protocol::remap_interactions(&mut list, node_ids);
+    delight_protocol::remap_screens(&mut list, &BTreeMap::from([(source.clone(), copy.clone())]));
+    list
+}
+
+/// What a recovered `set` or `toggle` is checked against: the instance it
+/// changes, from the recovered artboard or the project today, and the
+/// definition that instance will link to after the write (an imported copy
+/// of the historical one, or today's).
+struct ValueTargets<'a> {
+    recovered: &'a [Node],
+    historical: &'a Library,
+    remap: &'a Remap,
+}
+
+impl ValueTargets<'_> {
+    /// Whether a `set` or `toggle` still fits; any other interaction does.
+    fn fits(&self, node: &Node, interaction: &Interaction, current: &ProjectState) -> bool {
+        let (name, value) = match &interaction.action {
+            delight_protocol::Action::Set(action) => (&action.name, Some(&action.value)),
+            delight_protocol::Action::Toggle(action) => (&action.name, None),
+            _ => return true,
+        };
+        let target = match interaction.node() {
+            None => Some(node),
+            Some(id) => self.recovered.iter().find(|n| n.id == *id).or_else(|| {
+                current
+                    .artboards
+                    .iter()
+                    .find_map(|snapshot| snapshot.node(id))
+            }),
+        };
+        let recovered = target.is_some_and(|t| self.recovered.iter().any(|n| n.id == t.id));
+        let Some(component) = target
+            .and_then(|target| target.instance.as_ref())
+            .map(|instance| &instance.component_id)
+        else {
+            return false;
+        };
+        let definition = if recovered && self.remap.components.contains_key(component) {
+            self.historical
+                .components
+                .iter()
+                .find(|c| &c.id == component)
+        } else {
+            current
+                .library
+                .components
+                .iter()
+                .find(|c| &c.id == component)
+        };
+        match (definition, value) {
+            (Some(definition), Some(value)) => delight_protocol::set_fits(definition, name, value),
+            (Some(definition), None) => delight_protocol::toggle_fits(definition, name),
+            (None, _) => false,
+        }
+    }
 }
 
 /// Where the copy goes: right of the rightmost artboard on the page, level

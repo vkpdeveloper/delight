@@ -10,7 +10,10 @@
 //! and [`print`] writes drafts back as TSX with `data-id` on every element
 //! and instance, for the `read` tool. Printing a subtree and parsing it back
 //! gives the same drafts, so an unchanged `replaceTsx` after a `read` changes
-//! nothing. Text written straight inside an element has no tag to carry a
+//! nothing. Interactions are written as Delight's own `<Interaction>`
+//! element inside the layer they belong to (see `docs/prototypes.md`); they
+//! become the draft's `interactions`, never a node of their own.
+//! Text written straight inside an element has no tag to carry a
 //! `data-id`; [`adopt_text_ids`] gives it the identity of the stored text at
 //! the same place.
 //!
@@ -26,7 +29,7 @@ mod text;
 mod tree;
 
 pub use catalog::{Catalog, ComponentInfo, PropertyInfo};
-pub use draft::{Location, NodeDraft, default_name};
+pub use draft::{InteractionDraft, Location, NodeDraft, UNRESOLVED_SCREEN, default_name};
 pub use identity::adopt_text_ids;
 pub use parse::parse;
 pub use print::print;

@@ -461,7 +461,13 @@ fn upsert_node(tx: &Transaction<'_>, node: &Node) -> Result<()> {
         enum_text(&node.kind)?,
         value.to_string(),
     ])?;
-    replace_refs(tx, node.id.as_str(), "node", &value)
+    replace_refs(
+        tx,
+        node.id.as_str(),
+        "node",
+        &value,
+        interaction_targets(node),
+    )
 }
 
 fn upsert_collection(tx: &Transaction<'_>, collection: &VariableCollection) -> Result<()> {
@@ -509,7 +515,13 @@ fn upsert_variable(tx: &Transaction<'_>, variable: &Variable) -> Result<()> {
         to_sql_int(variable.revision)?,
         value.to_string(),
     ])?;
-    replace_refs(tx, variable.id.as_str(), "variable", &value)
+    replace_refs(
+        tx,
+        variable.id.as_str(),
+        "variable",
+        &value,
+        BTreeSet::new(),
+    )
 }
 
 fn upsert_component(tx: &Transaction<'_>, component: &ComponentDefinition) -> Result<()> {
@@ -526,7 +538,13 @@ fn upsert_component(tx: &Transaction<'_>, component: &ComponentDefinition) -> Re
         to_sql_int(component.revision)?,
         value.to_string(),
     ])?;
-    replace_refs(tx, component.id.as_str(), "component", &value)
+    replace_refs(
+        tx,
+        component.id.as_str(),
+        "component",
+        &value,
+        BTreeSet::new(),
+    )
 }
 
 /// Stores an asset and, when it may be embedded, its content.
@@ -654,11 +672,18 @@ pub(crate) fn upsert_actor(tx: &Transaction<'_>, actor: &Actor) -> Result<()> {
     Ok(())
 }
 
-/// Records what `owner` refers to, replacing what it referred to before.
-fn replace_refs(tx: &Transaction<'_>, owner: &str, kind: &str, value: &Value) -> Result<()> {
+/// Records what `owner` refers to, replacing what it referred to before:
+/// what [`collect_refs`] finds in its body, and `extra`.
+fn replace_refs(
+    tx: &Transaction<'_>,
+    owner: &str,
+    kind: &str,
+    value: &Value,
+    extra: BTreeSet<String>,
+) -> Result<()> {
     tx.prepare_cached("DELETE FROM refs WHERE owner_id = ?1")?
         .execute([owner])?;
-    let mut targets = BTreeSet::new();
+    let mut targets = extra;
     collect_refs(value, &mut targets);
     targets.remove(owner);
     for target in targets {
@@ -699,6 +724,22 @@ pub(crate) fn collect_refs(value: &Value, out: &mut BTreeSet<String>) {
         }
         _ => {}
     }
+}
+
+/// The screens and layers a layer's prototype interactions name, so a
+/// deleted screen or layer can find the links that pointed at it. Kept
+/// apart from [`collect_refs`], which finds library references only.
+pub(crate) fn interaction_targets(node: &Node) -> BTreeSet<String> {
+    let mut targets = BTreeSet::new();
+    for interaction in &node.interactions {
+        if let Some(artboard) = interaction.artboard() {
+            targets.insert(artboard.to_string());
+        }
+        if let Some(target) = interaction.node() {
+            targets.insert(target.to_string());
+        }
+    }
+    targets
 }
 
 fn push_ref(value: &Value, out: &mut BTreeSet<String>) {

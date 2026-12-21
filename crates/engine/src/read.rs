@@ -53,6 +53,14 @@ pub trait DocumentRead {
     fn component_instances(&self, id: &ComponentId) -> Vec<NodeId>;
     /// Image nodes whose `assetId` names this asset.
     fn asset_users(&self, id: &AssetId) -> Vec<NodeId>;
+    /// Nodes with an interaction that names this artboard or node (an
+    /// `ab_…` or `n_…` ID), so findings about broken prototype links can be
+    /// checked again when it is deleted or comes back. A store that keeps
+    /// no index of them returns nothing.
+    fn prototype_links_to(&self, target: &str) -> Vec<NodeId> {
+        let _ = target;
+        Vec::new()
+    }
 
     /// The receipt stored for an operation ID, if that write committed.
     fn receipt(&self, operation_id: &OperationId) -> Option<Receipt>;

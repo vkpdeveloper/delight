@@ -15,6 +15,12 @@ export interface RenderEnvironment {
   mode: StageMode;
   selection: ReadonlySet<NodeId>;
   assetUrl?: AssetUrlResolver;
+  /**
+   * Layers a prototype responds to in Preview. Those a keyboard can't
+   * reach on their own get a tab stop and the button role, so the prototype
+   * can be tried without a pointer.
+   */
+  hotspots?: ReadonlySet<NodeId>;
 }
 
 export const RenderContext = createContext<RenderEnvironment | null>(null);
@@ -24,6 +30,10 @@ export interface NodeAttributes {
   "data-node-id": NodeId;
   "data-name": string;
   "data-delight-selected"?: "";
+  /** A layer a prototype responds to, in Preview. */
+  "data-prototype-hotspot"?: "";
+  tabIndex?: number;
+  role?: "button";
 }
 
 /**

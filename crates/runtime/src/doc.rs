@@ -365,6 +365,10 @@ impl DocumentRead for StoreDoc {
         node_usages(self, id.as_str())
     }
 
+    fn prototype_links_to(&self, target: &str) -> Vec<NodeId> {
+        self.read(|store| store.prototype_links_to(target))
+    }
+
     fn receipt(&self, operation_id: &OperationId) -> Option<Receipt> {
         self.read(|store| store.receipt(operation_id))
             .map(|receipt| Receipt {

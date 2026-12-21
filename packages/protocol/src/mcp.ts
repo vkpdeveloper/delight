@@ -53,6 +53,7 @@ import { DesignLinkSchema } from "./link";
 import { NodeKindSchema, NodeSchema, PageSchema, ProjectSchema } from "./model";
 import { OpSchema } from "./ops";
 import { EnforcementSchema, RuleConfigSchema } from "./policy";
+import { FlowSchema, InteractionSchema } from "./prototype";
 import {
   CheckStatusSchema,
   CheckSummarySchema,
@@ -77,7 +78,12 @@ export const SERVER_INSTRUCTIONS = [
   "names the project, a unique operation ID and the revisions you read; on",
   "`stale_revision`, read again and retry. A save is not a verified design:",
   "run `inspect` and `lint` and resolve blocking issues before you save a",
-  "checkpoint.",
+  'checkpoint. To prototype, put `<Interaction on="click" navigate="ab_…" />`',
+  "inside the layer people act on (open overlays, go back, show, hide, set",
+  "variants the same way), mark a flow's first screen with `updateArtboard`",
+  "`flow`, and read the result with `read` format `prototype`: it lists every",
+  "flow, screen and interaction in plain words, which is what to build in",
+  "code.",
 ].join(" ");
 
 // Project.
@@ -139,6 +145,8 @@ export const ArtboardSummarySchema = z.object({
   height: z.number(),
   revision: RevisionSchema,
   modes: ModeSelectionSchema.default({}),
+  /** Present when the artboard starts a prototype flow. */
+  flow: FlowSchema.optional(),
 });
 export type ArtboardSummary = z.infer<typeof ArtboardSummarySchema>;
 
@@ -147,6 +155,57 @@ export const PageOutlineSchema = z.object({
   artboards: z.array(ArtboardSummarySchema),
 });
 export type PageOutline = z.infer<typeof PageOutlineSchema>;
+
+/** A prototype flow in one line. */
+export const FlowSummarySchema = z.object({
+  /** The flow's first screen. */
+  artboardId: ArtboardIdSchema,
+  name: z.string(),
+  description: z.string().default(""),
+  /** Screens reachable from the first one, itself included. */
+  screenCount: UintSchema,
+});
+export type FlowSummary = z.infer<typeof FlowSummarySchema>;
+
+/** One interaction on one layer, with what it means in words. */
+export const PrototypeLinkSchema = z.object({
+  nodeId: NodeIdSchema,
+  nodeName: z.string(),
+  /** The element or component the layer is, such as `Button` or `a`. */
+  element: z.string(),
+  interaction: InteractionSchema,
+  /** The interaction as a sentence. */
+  summary: z.string(),
+  /** The screen or layer it names no longer exists. */
+  broken: z.boolean().default(false),
+});
+export type PrototypeLink = z.infer<typeof PrototypeLinkSchema>;
+
+/** One screen of a prototype. */
+export const PrototypeScreenSchema = z.object({
+  artboardId: ArtboardIdSchema,
+  name: z.string(),
+  pageId: PageIdSchema,
+  width: z.number(),
+  height: z.number(),
+  flow: FlowSchema.optional(),
+  /** Whether some interaction opens this screen as an overlay. */
+  overlay: z.boolean().default(false),
+  /** Screens with an interaction that shows this one. */
+  reachedFrom: z.array(ArtboardIdSchema).default([]),
+  /** Every interaction on this screen's layers, in layer order. */
+  links: z.array(PrototypeLinkSchema).default([]),
+});
+export type PrototypeScreen = z.infer<typeof PrototypeScreenSchema>;
+
+/** A prototype as people and agents read it. */
+export const PrototypeMapSchema = z.object({
+  flows: z.array(FlowSummarySchema).default([]),
+  screens: z.array(PrototypeScreenSchema).default([]),
+  /** More screens are reachable than one read returns. */
+  truncated: z.boolean().default(false),
+});
+export type PrototypeMap = z.infer<typeof PrototypeMapSchema>;
 
 /** A component in one line: what an agent needs to decide whether to use it. */
 export const ComponentSummarySchema = z.object({
@@ -171,6 +230,8 @@ export const ContextOutputSchema = z.object({
   collections: z.array(VariableCollectionSchema),
   /** Components most likely to be useful, most used first. */
   components: z.array(ComponentSummarySchema),
+  /** Prototype flows, in page and artboard order. */
+  flows: z.array(FlowSummarySchema).default([]),
   link: z.string(),
   nextCursor: z.string().optional(),
 });
@@ -262,7 +323,12 @@ export type FindOutput = z.infer<typeof FindOutputSchema>;
  * `nodes`: node records with all properties. `outline`: names and structure
  * only.
  */
-export const ReadFormatSchema = z.enum(["tsx", "nodes", "outline"]);
+export const ReadFormatSchema = z.enum([
+  "tsx",
+  "nodes",
+  "outline",
+  "prototype",
+]);
 export type ReadFormat = z.infer<typeof ReadFormatSchema>;
 
 export const ReadInputSchema = z.object({
@@ -300,6 +366,8 @@ export const ReadOutputSchema = z.object({
   tsx: z.string().optional(),
   nodes: z.array(NodeSchema).default([]),
   outline: z.array(OutlineEntrySchema).default([]),
+  /** With format `prototype`. */
+  prototype: PrototypeMapSchema.optional(),
   /** Deeper levels were cut; read them by node. */
   truncated: z.boolean().default(false),
   nextCursor: z.string().optional(),
@@ -684,6 +752,21 @@ export const ExportNodeRefSchema = z.object({
 });
 export type ExportNodeRef = z.infer<typeof ExportNodeRefSchema>;
 
+/** One prototype interaction as the exported code carries it. */
+export const ExportInteractionSchema = z.object({
+  nodeId: NodeIdSchema,
+  interaction: InteractionSchema,
+  /** The interaction as a sentence. */
+  summary: z.string(),
+  /**
+   * The callback prop the exported component takes for it, such as
+   * `onPayNow`, when the app decides what happens. Absent when the code does
+   * it on its own: local state, scrolling or opening an address.
+   */
+  handler: z.string().optional(),
+});
+export type ExportInteraction = z.infer<typeof ExportInteractionSchema>;
+
 export const ExportManifestSchema = z.object({
   /** Packages and versions the export needs. */
   dependencies: z.array(z.string()).default([]),
@@ -698,6 +781,11 @@ export const ExportManifestSchema = z.object({
    * element can be traced back to its node.
    */
   nodeRefs: z.array(ExportNodeRefSchema).default([]),
+  /**
+   * Every prototype interaction in the exported scope and what the code does
+   * with it, so a developer can wire the callbacks to real routes.
+   */
+  interactions: z.array(ExportInteractionSchema).default([]),
 });
 export type ExportManifest = z.infer<typeof ExportManifestSchema>;
 

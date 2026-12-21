@@ -2,9 +2,12 @@
 
 use crate::SLOT_ELEMENT;
 use crate::catalog::Catalog;
-use crate::draft::NodeDraft;
+use crate::draft::{InteractionDraft, NodeDraft};
 use crate::text::{attribute_value, is_plain_text, number, string_literal, text_child};
-use delight_protocol::{DEFAULT_SLOT, NodeKind, ScalarValue};
+use delight_protocol::{
+    Action, DEFAULT_DURATION_MS, DEFAULT_SLOT, Easing, Edge, INTERACTION_ELEMENT, NodeKind,
+    OverlayPosition, ScalarValue, Transition, Trigger,
+};
 use std::fmt::Write as _;
 
 const INDENT: &str = "  ";
@@ -15,7 +18,10 @@ const INDENT: &str = "  ";
 ///
 /// Attributes come in a fixed order: `data-id`, `data-name`, variant axes
 /// and component properties in the definition's order, `src`, `alt`,
-/// `aria-label`, then `className`. Parsing the result gives the same drafts.
+/// `aria-label`, then `className`. A layer's interactions print as
+/// `<Interaction>` elements: after the text of a text element, and before
+/// the children of any other element. Parsing the result gives the same
+/// drafts.
 pub fn print(drafts: &[NodeDraft], catalog: &Catalog) -> String {
     let mut out = String::new();
     match drafts {
@@ -47,7 +53,35 @@ fn write_node(out: &mut String, draft: &NodeDraft, depth: usize, catalog: &Catal
 
     if draft.kind == NodeKind::Text {
         out.push('>');
-        out.push_str(&text_child(draft.text.as_deref().unwrap_or_default()));
+        let text = draft.text.as_deref().unwrap_or_default();
+        if draft.interactions.is_empty() {
+            out.push_str(&text_child(text));
+        } else {
+            // The text on its own line, then what the element does.
+            out.push('\n');
+            out.push_str(&INDENT.repeat(depth + 1));
+            if is_plain_text(text) {
+                out.push_str(text);
+            } else {
+                let _ = write!(out, "{{{}}}", string_literal(text));
+            }
+            write_interactions(out, &draft.interactions, depth + 1);
+            out.push('\n');
+            out.push_str(&INDENT.repeat(depth));
+        }
+        let _ = write!(out, "</{name}>");
+        return;
+    }
+    if !draft.interactions.is_empty() {
+        out.push('>');
+        write_interactions(out, &draft.interactions, depth + 1);
+        if draft.kind == NodeKind::Instance {
+            write_slotted_children(out, &draft.children, depth + 1, catalog);
+        } else {
+            write_children(out, &draft.children, depth + 1, catalog);
+        }
+        out.push('\n');
+        out.push_str(&INDENT.repeat(depth));
         let _ = write!(out, "</{name}>");
         return;
     }
@@ -214,5 +248,128 @@ pub(crate) fn attribute_name(key: &str) -> &str {
     match key {
         "ariaLabel" => "aria-label",
         other => other,
+    }
+}
+
+/// Interactions one per line, each after a line break.
+fn write_interactions(out: &mut String, interactions: &[InteractionDraft], depth: usize) {
+    for draft in interactions {
+        out.push('\n');
+        out.push_str(&INDENT.repeat(depth));
+        out.push('<');
+        out.push_str(INTERACTION_ELEMENT);
+        write_interaction_attributes(out, draft);
+        out.push_str(" />");
+    }
+}
+
+/// An `<Interaction>`'s attributes in a fixed order: `on` and its detail,
+/// the action and its details, the overlay settings, the transition, then
+/// `intent`. Defaults are left out, so parsing gives the same interaction.
+fn write_interaction_attributes(out: &mut String, draft: &InteractionDraft) {
+    let interaction = &draft.interaction;
+    let _ = write!(out, " on=\"{}\"", interaction.trigger.name());
+    match &interaction.trigger {
+        Trigger::KeyDown(key) => {
+            let _ = write!(out, " shortcut={}", attribute_value(&key.shortcut));
+        }
+        Trigger::AfterDelay(delay) => {
+            let _ = write!(out, " delay={{{}}}", delay.delay_ms);
+        }
+        _ => {}
+    }
+    let screen = |id: &delight_protocol::ArtboardId| {
+        attribute_value(draft.screen_name.as_deref().unwrap_or(id.as_str()))
+    };
+    let kind = interaction.action.name();
+    let mut transition: Option<&Transition> = None;
+    match &interaction.action {
+        Action::Navigate(action) => {
+            let _ = write!(out, " {kind}={}", screen(&action.artboard_id));
+            transition = action.transition.as_ref();
+        }
+        Action::SwapOverlay(action) => {
+            let _ = write!(out, " {kind}={}", screen(&action.artboard_id));
+            transition = action.transition.as_ref();
+        }
+        Action::OpenOverlay(action) => {
+            let _ = write!(out, " {kind}={}", screen(&action.artboard_id));
+            if action.position != OverlayPosition::default() {
+                let _ = write!(out, " position=\"{}\"", action.position.as_str());
+            }
+            if let Some(backdrop) = action.backdrop {
+                write_bool(out, "backdrop", backdrop);
+            }
+            if let Some(close) = action.close_on_outside_click {
+                write_bool(out, "closeOnOutsideClick", close);
+            }
+            transition = action.transition.as_ref();
+        }
+        Action::Back(action) => {
+            let _ = write!(out, " {kind}");
+            transition = action.transition.as_ref();
+        }
+        Action::CloseOverlay(action) => {
+            let _ = write!(out, " {kind}");
+            transition = action.transition.as_ref();
+        }
+        Action::ScrollTo(target)
+        | Action::Show(target)
+        | Action::Hide(target)
+        | Action::ToggleVisibility(target) => {
+            let _ = write!(out, " {kind}=\"{}\"", target.node_id);
+        }
+        Action::OpenUrl(action) => {
+            let _ = write!(out, " {kind}={}", attribute_value(&action.url));
+        }
+        Action::Set(action) => {
+            let _ = write!(out, " {kind}={}", attribute_value(&action.name));
+            match &action.value {
+                ScalarValue::String(value) => {
+                    let _ = write!(out, " value={}", attribute_value(value));
+                }
+                ScalarValue::Number(value) => {
+                    let _ = write!(out, " value={{{}}}", number(*value));
+                }
+                ScalarValue::Bool(value) => {
+                    let _ = write!(out, " value={{{value}}}");
+                }
+            }
+            if let Some(target) = &action.node_id {
+                let _ = write!(out, " target=\"{target}\"");
+            }
+        }
+        Action::Toggle(action) => {
+            let _ = write!(out, " {kind}={}", attribute_value(&action.name));
+            if let Some(target) = &action.node_id {
+                let _ = write!(out, " target=\"{target}\"");
+            }
+        }
+    }
+    if let Some(transition) = transition {
+        let _ = write!(out, " transition=\"{}\"", transition.animation.as_str());
+        if transition.animation.is_directional()
+            && let Some(from) = transition.from
+            && from != Edge::Right
+        {
+            let _ = write!(out, " from=\"{}\"", from.as_str());
+        }
+        if transition.duration_ms != DEFAULT_DURATION_MS {
+            let _ = write!(out, " duration={{{}}}", transition.duration_ms);
+        }
+        if transition.easing != Easing::default() {
+            let _ = write!(out, " easing=\"{}\"", transition.easing.as_str());
+        }
+    }
+    if let Some(intent) = &interaction.intent {
+        let _ = write!(out, " intent={}", attribute_value(intent));
+    }
+}
+
+fn write_bool(out: &mut String, name: &str, value: bool) {
+    if value {
+        let _ = write!(out, " {name}");
+    } else {
+        let _ = write!(out, " {name}={{false}}");
     }
 }

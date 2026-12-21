@@ -1,0 +1,73 @@
+{
+  "type": "ReadOutput",
+  "value": {
+    "projectId": "prj_0193f2a4c1d27000",
+    "generation": 3,
+    "documentRevision": 42,
+    "libraryRevision": 17,
+    "nodes": [],
+    "outline": [],
+    "prototype": {
+      "flows": [
+        {
+          "artboardId": "ab_0193f2a4c1d27210",
+          "name": "Checkout",
+          "description": "From a full cart to the receipt, on a phone.",
+          "screenCount": 2
+        }
+      ],
+      "screens": [
+        {
+          "artboardId": "ab_0193f2a4c1d27210",
+          "name": "Checkout / Cart",
+          "pageId": "pg_0193f2a4c1d27101",
+          "width": 390,
+          "height": 844,
+          "flow": {
+            "name": "Checkout",
+            "description": "From a full cart to the receipt, on a phone."
+          },
+          "overlay": false,
+          "reachedFrom": [],
+          "links": [
+            {
+              "nodeId": "n_0193f2a4c1d27640",
+              "nodeName": "Pay now",
+              "element": "Button",
+              "interaction": {
+                "trigger": {
+                  "kind": "click"
+                },
+                "action": {
+                  "kind": "navigate",
+                  "artboardId": "ab_0193f2a4c1d27211",
+                  "transition": {
+                    "animation": "push",
+                    "from": "right",
+                    "durationMs": 300,
+                    "easing": "easeOut"
+                  }
+                },
+                "intent": "Pay and show the receipt"
+              },
+              "summary": "Click “Pay now” → go to Checkout / Receipt (push from the right). Means: Pay and show the receipt",
+              "broken": false
+            }
+          ]
+        },
+        {
+          "artboardId": "ab_0193f2a4c1d27211",
+          "name": "Checkout / Receipt",
+          "pageId": "pg_0193f2a4c1d27101",
+          "width": 390,
+          "height": 844,
+          "overlay": false,
+          "reachedFrom": ["ab_0193f2a4c1d27210"],
+          "links": []
+        }
+      ],
+      "truncated": false
+    },
+    "truncated": false
+  }
+}

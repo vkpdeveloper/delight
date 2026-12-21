@@ -15,6 +15,11 @@
 //! that could not be verified or expressed is named in the manifest instead
 //! of being dropped silently.
 //!
+//! A prototype keeps its meaning: screen changes become callback props,
+//! in-screen changes become local state, and the manifest lists every
+//! interaction with its sentence (see the `interactions` module). A screen
+//! with no interactions is written exactly as before.
+//!
 //! The project data comes from a [`SnapshotSource`] or an [`ExportSnapshot`].
 //! The runtime reads one from its store for the MCP `export` tool;
 //! [`ExportSnapshot`] is also its own in-memory source, for tests.
@@ -22,6 +27,7 @@
 pub mod classes;
 pub mod components;
 pub mod design_system;
+mod interactions;
 mod json;
 mod jsx;
 pub mod names;
@@ -31,7 +37,8 @@ pub use classes::{ClassMapper, MapContext, MappedClasses, TailwindClasses};
 
 use components::{InstanceUse, KNOWN_VERSIONS};
 use delight_protocol::mcp::{
-    ExportFile, ExportInput, ExportKind, ExportManifest, ExportNodeRef, ExportOutput,
+    ExportFile, ExportInput, ExportInteraction, ExportKind, ExportManifest, ExportNodeRef,
+    ExportOutput,
 };
 use delight_protocol::{
     ALLOWED_TAGS, Artboard, Asset, AssetId, AssetKind, AssetLicense, CheckStatus, CheckSummary,
@@ -40,6 +47,7 @@ use delight_protocol::{
     Page, PageId, Project, ProjectId, PropKey, PropValue, ProtocolError, Revision, ScalarValue,
     VariableId, VariableType, VariableValue,
 };
+use interactions::Wiring;
 use jsx::{Attr, AttrValue, Child, Element, Printer};
 use names::{fmt_num, is_component_name, kebab_case, pascal_case, sha256_hex};
 use serde::{Deserialize, Serialize};
@@ -236,6 +244,10 @@ pub struct ExportReport {
     pub modes: BTreeMap<CollectionId, ModeId>,
     /// Source-to-node references for every exported layer.
     pub node_refs: Vec<ExportNodeRef>,
+    /// Every prototype interaction on an exported layer, with its sentence
+    /// and the callback prop it became.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interactions: Vec<ExportInteraction>,
     pub omitted: Vec<OmittedNode>,
     pub components: Vec<ComponentRef>,
     pub bindings: Vec<BindingRef>,
@@ -498,6 +510,61 @@ fn asset_file_name(asset: &Asset) -> String {
     format!("{slug}-{hash}.{}", asset_extension(asset))
 }
 
+/// The DOM interface of an element the export writes, for a typed ref.
+/// `None` for components and elements whose interface varies.
+fn dom_interface(tag: &str) -> Option<&'static str> {
+    Some(match tag {
+        "div" => "HTMLDivElement",
+        "p" => "HTMLParagraphElement",
+        "span" => "HTMLSpanElement",
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => "HTMLHeadingElement",
+        "form" => "HTMLFormElement",
+        "fieldset" => "HTMLFieldSetElement",
+        "ul" => "HTMLUListElement",
+        "ol" => "HTMLOListElement",
+        "li" => "HTMLLIElement",
+        "label" => "HTMLLabelElement",
+        "img" => "HTMLImageElement",
+        "table" => "HTMLTableElement",
+        "section" | "header" | "footer" | "main" | "nav" | "aside" | "article" | "strong"
+        | "em" | "small" | "figure" | "figcaption" => "HTMLElement",
+        _ => return None,
+    })
+}
+
+/// A doc comment: on one line when it fits, otherwise one sentence after
+/// another, filled to 80 columns.
+fn doc_comment(printer: &mut Printer, indent: usize, docs: &[String]) {
+    let docs: Vec<String> = docs.iter().map(|d| d.replace("*/", "*\\/")).collect();
+    if let [only] = docs.as_slice() {
+        let line = format!("/** {only} */");
+        if indent * 2 + line.chars().count() <= 80 {
+            printer.line(indent, &line);
+            return;
+        }
+    }
+    let room = 80usize.saturating_sub(indent * 2 + 3).max(20);
+    printer.line(indent, "/**");
+    for (i, doc) in docs.iter().enumerate() {
+        if i > 0 {
+            printer.line(indent, " *");
+        }
+        let mut line = String::new();
+        for word in doc.split_whitespace() {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > room {
+                printer.line(indent, &format!(" * {line}"));
+                line.clear();
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        printer.line(indent, &format!(" * {line}"));
+    }
+    printer.line(indent, " */");
+}
+
 struct Exporter<'a> {
     snapshot: &'a ExportSnapshot,
     options: &'a ExportOptions,
@@ -517,6 +584,11 @@ struct Exporter<'a> {
     families: BTreeSet<String>,
     unverified: Vec<String>,
     lossy: Vec<String>,
+    /// What the prototype adds: callbacks, state, refs and effects.
+    wiring: Wiring,
+    /// The DOM interface of each scroll target's element, once built;
+    /// `None` for a component, which gets a callback ref.
+    ref_types: BTreeMap<NodeId, Option<&'static str>>,
 }
 
 impl<'a> Exporter<'a> {
@@ -567,7 +639,21 @@ impl<'a> Exporter<'a> {
             families: BTreeSet::new(),
             unverified: Vec::new(),
             lossy: Vec::new(),
+            wiring: Wiring::default(),
+            ref_types: BTreeMap::new(),
         }
+    }
+
+    /// Works out what the prototype adds to an export of `roots`.
+    fn wire(&mut self, roots: &[&'a Node], fixed_roots: bool) {
+        let wiring = interactions::wire(self.snapshot, roots, &self.children, fixed_roots);
+        for note in &wiring.lossy {
+            self.note_lossy(note.clone());
+        }
+        for note in &wiring.unverified {
+            self.note_unverified(note.clone());
+        }
+        self.wiring = wiring;
     }
 
     fn note_lossy(&mut self, note: String) {
@@ -602,7 +688,10 @@ impl<'a> Exporter<'a> {
 
     /// Builds the element for a layer and its visible descendants.
     fn build(&mut self, node: &'a Node, in_instance: bool, depth: usize) -> Option<Child> {
-        if !node.visible {
+        // A layer an interaction shows or hides is rendered while its state
+        // says so, even when the design hides it at first.
+        let shown_while = self.wiring.visibility.get(&node.id).cloned();
+        if !node.visible && shown_while.is_none() {
             self.omitted.push(OmittedNode {
                 node_id: node.id.clone(),
                 name: node.name.clone(),
@@ -655,6 +744,7 @@ impl<'a> Exporter<'a> {
         if let Some(label) = string_prop(node, "ariaLabel") {
             attrs.push(Attr::str("aria-label", label));
         }
+        attrs.extend(self.wiring.handler_attrs(&node.id));
         self.exported.push(node);
 
         let element = match node.kind {
@@ -665,6 +755,8 @@ impl<'a> Exporter<'a> {
                     && attrs.is_empty()
                     && in_instance
                     && kids.is_empty()
+                    && shown_while.is_none()
+                    && !self.wiring.refs.contains_key(&node.id)
                 {
                     return Some(Child::Text {
                         text: content,
@@ -753,7 +845,14 @@ impl<'a> Exporter<'a> {
                 self.element(node, tag, attrs, classes, children)
             }
         };
-        Some(Child::Element(element))
+        let child = Child::Element(element);
+        Some(match shown_while {
+            Some(condition) => Child::Conditional {
+                condition,
+                child: Box::new(child),
+            },
+            None => child,
+        })
     }
 
     fn build_children(&mut self, kids: &[&'a Node], in_instance: bool, depth: usize) -> Vec<Child> {
@@ -763,13 +862,32 @@ impl<'a> Exporter<'a> {
     }
 
     fn element(
-        &self,
+        &mut self,
         node: &Node,
         tag: &str,
         mut attrs: Vec<Attr>,
         classes: Vec<String>,
         children: Vec<Child>,
     ) -> Element {
+        if let Some(name) = self.wiring.refs.get(&node.id) {
+            let interface = dom_interface(tag);
+            let value = match interface {
+                Some(_) => AttrValue::Expr(name.clone()),
+                None => AttrValue::Arrow {
+                    params: "element".to_owned(),
+                    statements: vec![format!("{name}.current = element")],
+                    block: true,
+                },
+            };
+            attrs.insert(
+                0,
+                Attr {
+                    name: "ref".to_owned(),
+                    value,
+                },
+            );
+            self.ref_types.insert(node.id.clone(), interface);
+        }
         if !classes.is_empty() {
             attrs.push(Attr::str("className", classes.join(" ")));
         }
@@ -974,6 +1092,15 @@ impl<'a> Exporter<'a> {
                     name: slot,
                     value: AttrValue::Jsx(children),
                 });
+            }
+        }
+        // Values a prototype changes come from state.
+        for (name, value) in self.wiring.values_for(&node.id) {
+            let bound = AttrValue::Expr(value);
+            let at = own.iter().position(|a| a.name == name);
+            match at {
+                Some(at) => own[at].value = bound,
+                None => own.push(Attr { name, value: bound }),
             }
         }
         let children = self.build_children(&default_kids, true, depth);
@@ -1240,12 +1367,20 @@ impl<'a> Exporter<'a> {
     ) -> (String, Vec<jsx::Location>) {
         let mut printer = Printer::new();
         self.header(&mut printer, title);
+        let mut imports = imports.clone();
+        let hooks = self.wiring.hooks();
+        if !hooks.is_empty() {
+            imports.entry("react".to_owned()).or_default().extend(hooks);
+        }
         if !imports.is_empty() {
             printer.line(0, "");
-            Self::imports(&mut printer, imports);
+            Self::imports(&mut printer, &imports);
         }
         printer.line(0, "");
-        printer.line(0, &format!("export function {name}() {{"));
+        self.signature(&mut printer, name, &imports);
+        if self.hooks_body(&mut printer) {
+            printer.line(0, "");
+        }
         printer.line(1, "return (");
         printer.child(root, 2);
         printer.line(1, ");");
@@ -1255,8 +1390,144 @@ impl<'a> Exporter<'a> {
         printer.finish()
     }
 
+    /// The component's props type, when the prototype gives it callbacks,
+    /// and its first line.
+    fn signature(
+        &self,
+        printer: &mut Printer,
+        name: &str,
+        imports: &BTreeMap<String, BTreeSet<String>>,
+    ) {
+        let callbacks = &self.wiring.callbacks;
+        if callbacks.is_empty() {
+            printer.line(0, &format!("export function {name}() {{"));
+            return;
+        }
+        let taken = |n: &str| imports.values().any(|names| names.contains(n));
+        let mut props = format!("{name}Props");
+        let mut n = 2;
+        while taken(&props) {
+            props = format!("{name}Props{n}");
+            n += 1;
+        }
+        printer.line(0, &format!("export interface {props} {{"));
+        for callback in callbacks {
+            doc_comment(printer, 1, &callback.docs);
+            let signature = if callback.active {
+                "(active: boolean) => void"
+            } else {
+                "() => void"
+            };
+            printer.line(1, &format!("{}?: {signature};", callback.name));
+        }
+        printer.line(0, "}");
+        printer.line(0, "");
+        let params: Vec<&str> = callbacks.iter().map(|c| c.name.as_str()).collect();
+        let one_line = format!(
+            "export function {name}({{ {} }}: {props}) {{",
+            params.join(", ")
+        );
+        if one_line.chars().count() <= 80 {
+            printer.line(0, &one_line);
+            return;
+        }
+        printer.line(0, &format!("export function {name}({{"));
+        for param in params {
+            printer.line(1, &format!("{param},"));
+        }
+        printer.line(0, &format!("}}: {props}) {{"));
+    }
+
+    /// The state, refs and effects the prototype needs, at the top of the
+    /// component. Whether it wrote anything.
+    fn hooks_body(&self, printer: &mut Printer) -> bool {
+        let wiring = &self.wiring;
+        if wiring.hooks().is_empty() {
+            return false;
+        }
+        for state in &wiring.states {
+            let type_arg = state
+                .type_arg
+                .as_ref()
+                .map(|t| format!("<{t}>"))
+                .unwrap_or_default();
+            printer.line(
+                1,
+                &format!(
+                    "const [{}, {}] = useState{type_arg}({});",
+                    state.value, state.setter, state.initial
+                ),
+            );
+        }
+        let mut refs: Vec<(&NodeId, &String)> = wiring.refs.iter().collect();
+        refs.sort_by(|a, b| a.1.cmp(b.1));
+        for (node, name) in refs {
+            let declaration = match self.ref_types.get(node) {
+                Some(Some(interface)) => format!("useRef<{interface}>(null)"),
+                _ => "useRef<HTMLElement | null>(null)".to_owned(),
+            };
+            printer.line(1, &format!("const {name} = {declaration};"));
+        }
+        let deps = |uses: &[String]| format!("}}, [{}]);", uses.join(", "));
+        if !wiring.keys.is_empty() {
+            if !wiring.states.is_empty() || !wiring.refs.is_empty() {
+                printer.line(0, "");
+            }
+            printer.line(1, "useEffect(() => {");
+            if wiring.key_typing_guard {
+                printer.line(2, "function isTyping(event: KeyboardEvent) {");
+                printer.line(3, "const target = event.target;");
+                printer.line(3, "return (");
+                printer.line(4, "target instanceof HTMLElement &&");
+                printer.line(
+                    4,
+                    "(target.isContentEditable || target.matches(\"input, textarea, select\"))",
+                );
+                printer.line(3, ");");
+                printer.line(2, "}");
+            }
+            printer.line(2, "function handleKeyDown(event: KeyboardEvent) {");
+            for key in &wiring.keys {
+                printer.line(3, &format!("if ({}) {{", key.condition));
+                if key.prevent_default {
+                    printer.line(4, "event.preventDefault();");
+                }
+                for statement in &key.statements {
+                    printer.line(4, &format!("{statement};"));
+                }
+                printer.line(3, "}");
+            }
+            printer.line(2, "}");
+            printer.line(2, "window.addEventListener(\"keydown\", handleKeyDown);");
+            printer.line(
+                2,
+                "return () => window.removeEventListener(\"keydown\", handleKeyDown);",
+            );
+            printer.line(1, &deps(wiring.key_uses.as_slice()));
+        }
+        for (i, delay) in wiring.delays.iter().enumerate() {
+            if i > 0
+                || !wiring.keys.is_empty()
+                || !wiring.states.is_empty()
+                || !wiring.refs.is_empty()
+            {
+                printer.line(0, "");
+            }
+            printer.line(1, "useEffect(() => {");
+            printer.line(2, "const timer = window.setTimeout(() => {");
+            for statement in &delay.statements {
+                printer.line(3, &format!("{statement};"));
+            }
+            printer.line(2, &format!("}}, {});", delay.delay_ms));
+            printer.line(2, "return () => window.clearTimeout(timer);");
+            printer.line(1, &deps(delay.uses.as_slice()));
+        }
+        true
+    }
+
     fn react(mut self) -> Result<Export, ProtocolError> {
         let tops = self.kids(None);
+        self.wire(&tops, false);
         let children = self.build_children(&tops, false, 0);
         let (mode_attrs, dark) = theme::root_mode_attributes(self.library, &self.modes);
         let has_var = |name: &str| {
@@ -1380,6 +1651,7 @@ impl<'a> Exporter<'a> {
     }
 
     fn tsx(mut self, node: &'a Node) -> Result<Export, ProtocolError> {
+        self.wire(&[node], true);
         let Some(root) = self.build(node, false, 0) else {
             return Err(invalid(
                 "That layer is hidden or has nothing to export.",
@@ -1493,6 +1765,15 @@ impl<'a> Exporter<'a> {
             plan.refs.iter().map(|r| r.component_id.clone()).collect();
         let open_issues = self.open_issues(&exported_components, whole_artboard);
 
+        let exported_ids: BTreeSet<&NodeId> = self.exported.iter().map(|n| &n.id).collect();
+        let interactions: Vec<ExportInteraction> = self
+            .wiring
+            .interactions
+            .iter()
+            .filter(|i| exported_ids.contains(&i.node_id))
+            .cloned()
+            .collect();
+
         let mut node_refs: Vec<ExportNodeRef> = Vec::new();
         for location in locations {
             let Some(node) = self.exported.iter().find(|n| n.id == location.node) else {
@@ -1529,6 +1810,7 @@ impl<'a> Exporter<'a> {
             entry: entry.clone(),
             modes: self.modes.clone(),
             node_refs: node_refs.clone(),
+            interactions: interactions.clone(),
             omitted: self.omitted.clone(),
             components: plan.refs.clone(),
             bindings: self.bindings.clone(),
@@ -1562,6 +1844,7 @@ impl<'a> Exporter<'a> {
                 unverified,
                 lossy: self.lossy.clone(),
                 node_refs,
+                interactions,
             },
             open_issues,
         };

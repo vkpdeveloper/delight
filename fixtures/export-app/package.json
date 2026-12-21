@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "export": "cargo run --quiet --manifest-path ../../Cargo.toml -p delight-export --example export_fixture -- ../../crates/export/fixtures/billing.json .",
+    "export": "cargo run --quiet --manifest-path ../../Cargo.toml -p delight-export --example export_fixture -- ../../crates/export/fixtures/billing.json . && cargo run --quiet --manifest-path ../../Cargo.toml -p delight-export --example export_fixture -- ../../crates/export/fixtures/prototype.json .",
     "typecheck": "tsc --noEmit",
     "build": "bun run export && tsc --noEmit && vite build && bun verify.mjs",
     "dev": "bun run export && vite"

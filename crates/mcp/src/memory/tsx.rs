@@ -2,10 +2,14 @@
 //! something to show before the engine's printer (W1-03) is wired in.
 //!
 //! It prints the structure only: the element for each node, `data-id` and
-//! `data-name`, instance variants and properties, and text content. Styles
-//! are left out; the real printer emits the Tailwind classes.
+//! `data-name`, instance variants and properties, text content and
+//! prototype interactions. Styles are left out; the real printer emits the
+//! Tailwind classes.
 
-use delight_protocol::{Library, Node, NodeId, NodeKind, PropKey, PropValue, ScalarValue};
+use delight_protocol::{
+    Action, DEFAULT_DURATION_MS, Easing, Edge, Interaction, Library, Node, NodeId, NodeKind,
+    PropKey, PropValue, ScalarValue, Transition, Trigger,
+};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -99,6 +103,113 @@ pub fn print(nodes: &[Node], roots: &[NodeId], library: &Library) -> String {
     out
 }
 
+fn scalar(value: &ScalarValue) -> String {
+    match value {
+        ScalarValue::String(text) => quote(text),
+        ScalarValue::Number(number) => format!("{{{number}}}"),
+        ScalarValue::Bool(flag) => format!("{{{flag}}}"),
+    }
+}
+
+fn transition_attributes(transition: Option<&Transition>, out: &mut String) {
+    let Some(transition) = transition else {
+        return;
+    };
+    let transition = transition.normalized();
+    let _ = write!(out, " transition={}", quote(transition.animation.as_str()));
+    if let Some(from) = transition.from
+        && from != Edge::Right
+    {
+        let _ = write!(out, " from={}", quote(from.as_str()));
+    }
+    if transition.duration_ms != DEFAULT_DURATION_MS {
+        let _ = write!(out, " duration={{{}}}", transition.duration_ms);
+    }
+    if transition.easing != Easing::default() {
+        let _ = write!(out, " easing={}", quote(transition.easing.as_str()));
+    }
+}
+
+/// One interaction as Delight's `<Interaction>` element.
+pub fn interaction_markup(interaction: &Interaction) -> String {
+    let mut out = format!("<Interaction on={}", quote(interaction.trigger.name()));
+    match &interaction.trigger {
+        Trigger::KeyDown(key) => {
+            let _ = write!(out, " shortcut={}", quote(&key.shortcut));
+        }
+        Trigger::AfterDelay(delay) => {
+            let _ = write!(out, " delay={{{}}}", delay.delay_ms);
+        }
+        _ => {}
+    }
+    match &interaction.action {
+        Action::Navigate(action) => {
+            let _ = write!(out, " navigate={}", quote(action.artboard_id.as_str()));
+            transition_attributes(action.transition.as_ref(), &mut out);
+        }
+        Action::Back(action) => {
+            out.push_str(" back");
+            transition_attributes(action.transition.as_ref(), &mut out);
+        }
+        Action::OpenOverlay(action) => {
+            let _ = write!(out, " openOverlay={}", quote(action.artboard_id.as_str()));
+            let _ = write!(out, " position={}", quote(action.position.as_str()));
+            if let Some(backdrop) = action.backdrop {
+                let _ = write!(out, " backdrop={{{backdrop}}}");
+            }
+            if let Some(close) = action.close_on_outside_click {
+                let _ = write!(out, " closeOnOutsideClick={{{close}}}");
+            }
+            transition_attributes(action.transition.as_ref(), &mut out);
+        }
+        Action::SwapOverlay(action) => {
+            let _ = write!(out, " swapOverlay={}", quote(action.artboard_id.as_str()));
+            transition_attributes(action.transition.as_ref(), &mut out);
+        }
+        Action::CloseOverlay(action) => {
+            out.push_str(" closeOverlay");
+            transition_attributes(action.transition.as_ref(), &mut out);
+        }
+        Action::ScrollTo(target) => {
+            let _ = write!(out, " scrollTo={}", quote(target.node_id.as_str()));
+        }
+        Action::OpenUrl(action) => {
+            let _ = write!(out, " openUrl={}", quote(&action.url));
+        }
+        Action::Set(action) => {
+            let _ = write!(
+                out,
+                " set={} value={}",
+                quote(&action.name),
+                scalar(&action.value)
+            );
+            if let Some(target) = &action.node_id {
+                let _ = write!(out, " target={}", quote(target.as_str()));
+            }
+        }
+        Action::Toggle(action) => {
+            let _ = write!(out, " toggle={}", quote(&action.name));
+            if let Some(target) = &action.node_id {
+                let _ = write!(out, " target={}", quote(target.as_str()));
+            }
+        }
+        Action::Show(target) => {
+            let _ = write!(out, " show={}", quote(target.node_id.as_str()));
+        }
+        Action::Hide(target) => {
+            let _ = write!(out, " hide={}", quote(target.node_id.as_str()));
+        }
+        Action::ToggleVisibility(target) => {
+            let _ = write!(out, " toggleVisibility={}", quote(target.node_id.as_str()));
+        }
+    }
+    if let Some(intent) = &interaction.intent {
+        let _ = write!(out, " intent={}", quote(intent));
+    }
+    out.push_str(" />");
+    out
+}
+
 fn print_node(
     node: &Node,
     children: &BTreeMap<&NodeId, Vec<&Node>>,
@@ -114,6 +225,20 @@ fn print_node(
         .get(&node.id)
         .map(Vec::as_slice)
         .unwrap_or_default();
+    if !node.interactions.is_empty() {
+        let _ = writeln!(out, "{indent}<{tag}{attrs}>");
+        if let Some(text) = text {
+            let _ = writeln!(out, "{indent}  {}", escape_text(text));
+        }
+        for interaction in &node.interactions {
+            let _ = writeln!(out, "{indent}  {}", interaction_markup(interaction));
+        }
+        for child in kids {
+            print_node(child, children, library, depth + 1, out);
+        }
+        let _ = writeln!(out, "{indent}</{tag}>");
+        return;
+    }
     match (text, kids.is_empty()) {
         (None, true) => {
             let _ = writeln!(out, "{indent}<{tag}{attrs} />");

@@ -35,6 +35,7 @@ mod errors;
 mod fingerprint;
 mod memory;
 pub mod order;
+mod prototype;
 mod queue;
 mod read;
 mod staged;
@@ -52,7 +53,7 @@ pub use queue::{FairQueue, QueueLimits};
 pub use read::{Commit, DocumentRead, DocumentStore, Receipt, sorted_children};
 pub use time::{now_rfc3339, rfc3339};
 pub use tokens::resolve_variable;
-pub use tsx::{NoTsx, Tsx, TsxDraft, outline_markup};
+pub use tsx::{NoTsx, Tsx, TsxDraft, TsxInteraction, outline_markup};
 pub use writer::{Prepared, ProjectWriter, WriteOutcome};
 
 #[doc(no_inline)]

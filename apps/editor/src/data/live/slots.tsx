@@ -34,6 +34,7 @@ import {
   ThumbnailProvider,
   thumbnailModes,
 } from "@/features/preview";
+import { LivePrototypeSlot } from "@/features/prototype/live";
 import { TokensEditor, type TokenUsage } from "@/features/tokens";
 import { useEditor, useEditorState } from "@/shell/context";
 import type {
@@ -417,6 +418,7 @@ export const LIVE_SLOTS: ShellSlots = {
   library: LibrarySlot,
   assets: AssetsSlot,
   inspector: InspectorSlot,
+  prototype: LivePrototypeSlot,
   activity: LiveAttributionSlot,
   presence: PresenceSlot,
   issues: LiveIssuesSlot,

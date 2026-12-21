@@ -312,6 +312,7 @@ pub fn export_design_system(
         entry: THEME_PATH.to_owned(),
         modes,
         node_refs: Vec::new(),
+        interactions: Vec::new(),
         omitted: Vec::new(),
         components: plan.refs.clone(),
         bindings: Vec::new(),
@@ -345,6 +346,7 @@ pub fn export_design_system(
             unverified,
             lossy,
             node_refs: Vec::new(),
+            interactions: Vec::new(),
         },
         open_issues,
     };

@@ -1,5 +1,5 @@
-//! Delight's design lint: rules on changed nodes and markup, fixes the
-//! issue list can apply as ops, the issue lifecycle (stale runs, exceptions,
+//! Delight's design lint: rules on changed nodes and markup (prototype
+//! interactions included), fixes the issue list can apply as ops, the issue lifecycle (stale runs, exceptions,
 //! root-cause groups) and the adapter that runs the official `@shadcn/lint`.
 //!
 //! Every finding is a [`delight_protocol::Issue`], so people and agents read
@@ -46,6 +46,7 @@ pub use index::LibraryIndex;
 pub use lifecycle::{LintRun, Reconciled, RootCauseGroup, group_root_causes, reconcile};
 pub use markup::{BuiltinReader, Markup, MarkupError, MarkupReader};
 pub use policy::{RulePolicy, rule};
+pub use rules::prototype::{INTERACTIVE_KINDS, component_kind, is_interactive};
 pub use shadcn::{RunnerConfig, ShadcnLint, ShadcnReport};
 
 use delight_protocol::{
@@ -86,6 +87,17 @@ impl<'a> Target<'a> {
     }
 }
 
+/// What the prototype rules need to know beyond the library: which screens
+/// and layers exist anywhere in the project. Without it, lint can't tell a
+/// link that points at another artboard's layer from a broken one, so it
+/// reports neither.
+pub trait PrototypeTargets {
+    /// Whether an artboard with this ID exists.
+    fn screen_exists(&self, id: &ArtboardId) -> bool;
+    /// A node anywhere in the project.
+    fn node(&self, id: &NodeId) -> Option<Node>;
+}
+
 /// Everything lint needs to know about the project.
 pub struct LintContext<'a> {
     pub project_id: ProjectId,
@@ -97,6 +109,7 @@ pub struct LintContext<'a> {
     pub now: String,
     classes: Box<dyn ClassResolver + 'a>,
     reader: Box<dyn MarkupReader + 'a>,
+    targets: Option<Box<dyn PrototypeTargets + 'a>>,
 }
 
 impl<'a> LintContext<'a> {
@@ -119,6 +132,7 @@ impl<'a> LintContext<'a> {
             now: now.into(),
             classes: Box::new(classes),
             reader: Box::new(BuiltinReader),
+            targets: None,
         }
     }
 
@@ -138,6 +152,18 @@ impl<'a> LintContext<'a> {
     pub fn with_reader(mut self, reader: impl MarkupReader + 'a) -> Self {
         self.reader = Box::new(reader);
         self
+    }
+
+    /// Lets the prototype rules check that screens and layers named by
+    /// interactions exist.
+    pub fn with_targets(mut self, targets: impl PrototypeTargets + 'a) -> Self {
+        self.targets = Some(Box::new(targets));
+        self
+    }
+
+    /// The project lookups for prototype rules, when given.
+    pub fn targets(&self) -> Option<&dyn PrototypeTargets> {
+        self.targets.as_deref()
     }
 
     pub fn classes(&self) -> &dyn ClassResolver {
@@ -183,16 +209,18 @@ impl<'a> LintContext<'a> {
         Ok(rules::markup::lint(self, target, &markup))
     }
 
-    /// Checks node properties. `nodes` are the artboard's nodes (needed for
-    /// context); `changed` limits findings to the changed nodes, or every
-    /// node when `None`.
+    /// Checks node properties and prototype interactions. `nodes` are the
+    /// artboard's nodes (needed for context); `changed` limits findings to
+    /// the changed nodes, or every node when `None`.
     pub fn lint_nodes(
         &self,
         target: Target<'_>,
         nodes: &[Node],
         changed: Option<&[NodeId]>,
     ) -> Vec<Issue> {
-        rules::nodes::lint(self, target, nodes, changed)
+        let mut issues = rules::nodes::lint(self, target, nodes, changed);
+        issues.extend(rules::prototype::lint(self, target, nodes, changed));
+        issues
     }
 
     /// Checks component definitions' own classes: every definition, or the

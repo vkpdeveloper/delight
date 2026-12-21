@@ -55,6 +55,8 @@ export interface ShellSlotProps {
   assets: PanelSlotProps;
   /** The inspector for the selection, in the right island and the sheet. */
   inspector: PanelSlotProps;
+  /** What layers do when people use them, and flows, in the right island. */
+  prototype: PanelSlotProps;
   /** Who changed what, in the right island and the sheet. */
   activity: PanelSlotProps;
   /** Issues on demand, in the right island and the sheet. */

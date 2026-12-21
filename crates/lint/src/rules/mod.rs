@@ -3,6 +3,7 @@
 pub mod definitions;
 pub mod markup;
 pub mod nodes;
+pub mod prototype;
 
 use crate::classes::ClassInfo;
 use crate::{LintContext, Target};

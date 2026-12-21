@@ -192,6 +192,7 @@ impl Store {
                 height: artboard.height,
                 revision: artboard.revision,
                 modes: artboard.modes,
+                flow: artboard.flow,
             })
             .collect();
         Ok(PageOutline { page, artboards })
@@ -376,6 +377,21 @@ impl Store {
                 artboard_id: artboard.map(ArtboardId),
             })
             .collect())
+    }
+
+    /// Layers whose prototype interactions name `target`, a screen or a
+    /// layer, by the reference index. A target that was deleted still
+    /// finds the links that pointed at it.
+    pub fn prototype_links_to(&self, target: &str) -> Result<Vec<NodeId>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT owner_id FROM refs
+             WHERE target_id = ?1 AND owner_kind = 'node'
+             ORDER BY owner_id",
+        )?;
+        let ids = stmt
+            .query_map([target], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(ids.into_iter().map(NodeId).collect())
     }
 
     /// Nodes and variables bound to a variable, directly or by alias.

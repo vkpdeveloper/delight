@@ -53,6 +53,17 @@ pub fn pascal_case(name: &str, fallback: &str) -> String {
     out
 }
 
+/// `Upgrade button` becomes `upgradeButton`, for local identifiers. Falls
+/// back like [`pascal_case`], so it always starts with a lowercase letter.
+pub fn camel_case(name: &str, fallback: &str) -> String {
+    let pascal = pascal_case(name, fallback);
+    let mut chars = pascal.chars();
+    match chars.next() {
+        Some(first) => first.to_ascii_lowercase().to_string() + chars.as_str(),
+        None => pascal,
+    }
+}
+
 /// `CardHeader` becomes `card-header`.
 pub fn kebab_case(name: &str) -> String {
     words(name)
@@ -131,6 +142,9 @@ mod tests {
         assert_eq!(pascal_case("billing", "Artboard"), "Billing");
         assert_eq!(pascal_case("3 columns", "Artboard"), "Artboard3Columns");
         assert_eq!(pascal_case("  ", "Artboard"), "Artboard");
+        assert_eq!(camel_case("Upgrade button", "Layer"), "upgradeButton");
+        assert_eq!(camel_case("3 dots", "Layer"), "layer3Dots");
+        assert_eq!(camel_case("", "Layer"), "layer");
         assert_eq!(kebab_case("CardHeader"), "card-header");
         assert_eq!(kebab_case("Payment method"), "payment-method");
         assert_eq!(css_var_name("--primary"), "primary");

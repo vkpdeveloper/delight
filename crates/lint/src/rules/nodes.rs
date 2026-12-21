@@ -334,6 +334,7 @@ impl NodeChecker<'_, '_> {
                 locked: None,
                 set: BTreeMap::from([(key.clone(), value)]),
                 unset: Vec::new(),
+                interactions: None,
             })],
         }
     }

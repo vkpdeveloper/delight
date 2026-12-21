@@ -116,6 +116,7 @@ fn node(
         slot: None,
         last_edited_by: None,
         last_edited_revision: 1,
+        interactions: Vec::new(),
     }
 }
 
@@ -133,6 +134,7 @@ fn artboard(id: &ArtboardId, page: &PageId, name: &str, x: f64) -> Artboard {
         modes: BTreeMap::new(),
         locked: false,
         last_edited_by: None,
+        flow: None,
     }
 }
 
@@ -341,6 +343,13 @@ impl Source for Reader<'_> {
         Ok(self.world.writer.read(|doc| doc.variables()))
     }
 
+    fn component(
+        &self,
+        id: &delight_protocol::ComponentId,
+    ) -> Result<Option<delight_protocol::ComponentDefinition>, ProtocolError> {
+        Ok(self.world.writer.read(|doc| doc.component(id)))
+    }
+
     fn actor(&self, id: &ActorId) -> Option<Actor> {
         [&self.world.maya, &self.world.amber]
             .into_iter()
@@ -506,6 +515,7 @@ fn patch(id: &NodeId, set: Vec<(&str, PropValue)>) -> Op {
             .map(|(key, value)| (PropKey::new(key), value))
             .collect(),
         unset: Vec::new(),
+        interactions: None,
     })
 }
 
@@ -517,6 +527,7 @@ fn rename(id: &NodeId, name: &str) -> Op {
         locked: None,
         set: BTreeMap::new(),
         unset: Vec::new(),
+        interactions: None,
     })
 }
 
@@ -528,6 +539,7 @@ fn lock(id: &NodeId, locked: bool) -> Op {
         locked: Some(locked),
         set: BTreeMap::new(),
         unset: Vec::new(),
+        interactions: None,
     })
 }
 
@@ -1113,6 +1125,7 @@ fn text_node(name: &str) -> NewNode {
         props: BTreeMap::from([(PropKey::new("content"), words(name))]),
         instance: None,
         slot: None,
+        interactions: Vec::new(),
     }
 }
 
@@ -1131,6 +1144,273 @@ fn insert_frame(ids: &Ids, name: &str) -> Op {
             props: BTreeMap::new(),
             instance: None,
             slot: None,
+            interactions: Vec::new(),
         }],
     })
+}
+
+// ---- Prototypes ----
+
+mod prototypes {
+    use super::*;
+    use delight_protocol::{
+        Action, DeleteArtboard, Flow, Interaction, Navigate, TargetNode, Trigger, UpdateArtboard,
+    };
+
+    fn click(action: Action) -> Interaction {
+        Interaction {
+            trigger: Trigger::Click,
+            action,
+            intent: None,
+        }
+    }
+
+    fn go_to(screen: &ArtboardId) -> Interaction {
+        click(Action::Navigate(Navigate {
+            artboard_id: screen.clone(),
+            transition: None,
+        }))
+    }
+
+    fn show(layer: &NodeId) -> Interaction {
+        click(Action::Show(TargetNode {
+            node_id: layer.clone(),
+        }))
+    }
+
+    fn set_interactions(id: &NodeId, interactions: Vec<Interaction>) -> Op {
+        Op::PatchNode(PatchNode {
+            node_id: id.clone(),
+            name: None,
+            visible: None,
+            locked: None,
+            set: BTreeMap::new(),
+            unset: Vec::new(),
+            interactions: Some(interactions),
+        })
+    }
+
+    fn set_flow(board: &ArtboardId, flow: Option<Flow>, remove_flow: bool) -> Op {
+        Op::UpdateArtboard(UpdateArtboard {
+            artboard_id: board.clone(),
+            name: None,
+            x: None,
+            y: None,
+            width: None,
+            height: None,
+            modes: None,
+            locked: None,
+            flow,
+            remove_flow,
+        })
+    }
+
+    fn interactions(world: &World, id: &NodeId) -> Vec<Interaction> {
+        world.node(id).unwrap().interactions
+    }
+
+    fn flow(world: &World, board: &ArtboardId) -> Option<Flow> {
+        world.writer.read(|doc| doc.artboard(board).unwrap().flow)
+    }
+
+    #[test]
+    fn undo_and_redo_put_interactions_back() {
+        let world = World::new();
+        let ids = &world.ids;
+        let links = vec![show(&ids.title), go_to(&ids.other_board)];
+        world.write(
+            &world.maya,
+            "Link the card",
+            vec![set_interactions(&ids.card, links.clone())],
+        );
+        assert_eq!(interactions(&world, &ids.card), links);
+
+        world.undo(&world.maya).unwrap();
+        assert!(interactions(&world, &ids.card).is_empty());
+        world.redo(&world.maya).unwrap();
+        assert_eq!(interactions(&world, &ids.card), links);
+
+        // A deleted layer comes back with its links, including one to a
+        // layer that comes back with it.
+        world.write(
+            &world.maya,
+            "Delete the card",
+            vec![Op::DeleteNodes(DeleteNodes {
+                node_ids: vec![ids.card.clone()],
+            })],
+        );
+        world.undo(&world.maya).unwrap();
+        assert_eq!(interactions(&world, &ids.card), links);
+    }
+
+    #[test]
+    fn a_link_to_a_screen_deleted_since_stays_out() {
+        let world = World::new();
+        let ids = &world.ids;
+        world.write(
+            &world.maya,
+            "Link the card",
+            vec![set_interactions(
+                &ids.card,
+                vec![go_to(&ids.other_board), show(&ids.sidebar)],
+            )],
+        );
+        world.write(
+            &world.maya,
+            "Delete the card",
+            vec![Op::DeleteNodes(DeleteNodes {
+                node_ids: vec![ids.card.clone()],
+            })],
+        );
+        world.write(
+            &world.amber,
+            "Clear the archive",
+            vec![Op::DeletePage(DeletePage {
+                page_id: ids.other_page.clone(),
+            })],
+        );
+
+        world.undo(&world.maya).unwrap();
+        assert_eq!(interactions(&world, &ids.card), vec![show(&ids.sidebar)]);
+    }
+
+    #[test]
+    fn someone_elses_later_link_change_stops_undo() {
+        let world = World::new();
+        let ids = &world.ids;
+        world.write(
+            &world.maya,
+            "Link the card",
+            vec![set_interactions(&ids.card, vec![show(&ids.title)])],
+        );
+        world.later(60_000);
+        world.write(
+            &world.amber,
+            "Relink the card",
+            vec![set_interactions(&ids.card, vec![show(&ids.sidebar)])],
+        );
+        let error = conflict(world.undo(&world.maya));
+        assert!(error.message.contains("Amber Falcon"), "{error}");
+        assert_eq!(interactions(&world, &ids.card), vec![show(&ids.sidebar)]);
+    }
+
+    #[test]
+    fn a_set_its_component_no_longer_takes_stays_out() {
+        use delight_protocol::{
+            ComponentDefinition, CreateComponent, InstanceData, ScalarValue, SetValue,
+            UpdateComponent,
+        };
+        let world = World::new();
+        let ids = &world.ids;
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../protocol/fixtures/component-button.json"
+        ))
+        .unwrap();
+        let mut button: ComponentDefinition =
+            serde_json::from_value(fixture["value"].clone()).unwrap();
+        button.specimen_artboard_id = None;
+        world.write(
+            &world.amber,
+            "Add the button",
+            vec![Op::CreateComponent(CreateComponent {
+                definition: Box::new(button.clone()),
+            })],
+        );
+        let id = NodeId::generate();
+        let set = click(Action::Set(SetValue {
+            node_id: None,
+            name: "size".into(),
+            value: ScalarValue::String("lg".into()),
+        }));
+        world.write(
+            &world.maya,
+            "Add a button",
+            vec![Op::InsertNodes(InsertNodes {
+                parent: Parent {
+                    artboard_id: ids.board.clone(),
+                    node_id: None,
+                },
+                position: Position::End,
+                nodes: vec![NewNode {
+                    id: Some(id.clone()),
+                    parent_id: None,
+                    kind: NodeKind::Instance,
+                    name: "Buy".into(),
+                    props: BTreeMap::new(),
+                    instance: Some(InstanceData {
+                        component_id: button.id.clone(),
+                        variants: BTreeMap::new(),
+                        props: BTreeMap::from([(
+                            "label".to_owned(),
+                            ScalarValue::String("Buy".into()),
+                        )]),
+                    }),
+                    slot: None,
+                    interactions: vec![set.clone(), show(&ids.title)],
+                }],
+            })],
+        );
+        world.write(
+            &world.maya,
+            "Delete the button",
+            vec![Op::DeleteNodes(DeleteNodes {
+                node_ids: vec![id.clone()],
+            })],
+        );
+        // The axis `size` becomes `scale`, so `set size` no longer fits.
+        let mut renamed = button.clone();
+        for axis in &mut renamed.variants {
+            if axis.name == "size" {
+                axis.name = "scale".into();
+            }
+        }
+        world.write(
+            &world.amber,
+            "Rename size",
+            vec![Op::UpdateComponent(UpdateComponent {
+                definition: Box::new(renamed),
+                migration: None,
+            })],
+        );
+
+        world.undo(&world.maya).unwrap();
+        assert_eq!(interactions(&world, &id), vec![show(&ids.title)]);
+    }
+
+    #[test]
+    fn undo_puts_a_flow_back() {
+        let world = World::new();
+        let ids = &world.ids;
+        let checkout = Flow {
+            name: "Checkout".into(),
+            description: String::new(),
+        };
+        world.write(
+            &world.maya,
+            "Start the checkout flow",
+            vec![set_flow(&ids.board, Some(checkout.clone()), false)],
+        );
+        world.undo(&world.maya).unwrap();
+        assert_eq!(flow(&world, &ids.board), None);
+        world.redo(&world.maya).unwrap();
+        assert_eq!(flow(&world, &ids.board), Some(checkout.clone()));
+
+        world.write(
+            &world.maya,
+            "End the flow",
+            vec![set_flow(&ids.board, None, true)],
+        );
+        world.undo(&world.maya).unwrap();
+        assert_eq!(flow(&world, &ids.board), Some(checkout.clone()));
+
+        world.write(
+            &world.maya,
+            "Delete the desktop",
+            vec![Op::DeleteArtboard(DeleteArtboard {
+                artboard_id: ids.board.clone(),
+            })],
+        );
+        world.undo(&world.maya).unwrap();
+        assert_eq!(flow(&world, &ids.board), Some(checkout));
+    }
 }

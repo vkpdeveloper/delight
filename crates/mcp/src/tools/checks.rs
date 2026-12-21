@@ -5,11 +5,14 @@ use super::{Handled, McpTools, answer, modes_label};
 use crate::backend::{Availability, Backend};
 use crate::util::{error, invalid_request, missing, not_found, sha256_hex};
 use delight_protocol::mcp::{
-    ExportFile, ExportInput, ExportKind, ExportManifest, ExportNodeRef, ExportOutput, InspectInput,
-    InspectOutput, RenderResult,
+    ExportFile, ExportInput, ExportInteraction, ExportKind, ExportManifest, ExportNodeRef,
+    ExportOutput, InspectInput, InspectOutput, RenderResult,
 };
-use delight_protocol::{CheckNotRun, CheckStatus, ErrorCode, IssueStatus, Node, ProtocolError};
-use std::collections::BTreeSet;
+use delight_protocol::{
+    ArtboardId, CheckNotRun, CheckStatus, ErrorCode, IssueStatus, Node, NodeId, ProjectId,
+    ProtocolError, PrototypeNames, describe,
+};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The most renders one `inspect` call asks for.
 const MAX_RENDERS: usize = 48;
@@ -219,6 +222,7 @@ impl<B: Backend> McpTools<B> {
         };
         let path = format!("{}.tsx", file_name(&artboard.name));
         let node_refs = node_refs(&tsx, &path, &nodes);
+        let interactions = self.markup_interactions(project, &nodes)?;
         let mut unverified = vec!["visual: render_unavailable".to_owned()];
         if !input.modes.is_empty() || !input.widths.is_empty() {
             unverified.push("widths and modes only apply to PNG exports".into());
@@ -239,9 +243,72 @@ impl<B: Backend> McpTools<B> {
                 unverified,
                 lossy: Vec::new(),
                 node_refs,
+                interactions,
             },
             open_issues: Vec::new(),
         })
+    }
+}
+
+impl<B: Backend> McpTools<B> {
+    /// The interactions a TSX export carries as `<Interaction>` elements,
+    /// each with its sentence. The markup keeps them as they are, so none
+    /// becomes a callback.
+    fn markup_interactions(
+        &self,
+        project: &ProjectId,
+        nodes: &[Node],
+    ) -> Result<Vec<ExportInteraction>, ProtocolError> {
+        if nodes.iter().all(|node| node.interactions.is_empty()) {
+            return Ok(Vec::new());
+        }
+        let mut names = MarkupNames::default();
+        for artboard in self.backend.artboards(project, None)? {
+            names.screens.insert(artboard.id, artboard.name);
+        }
+        for node in nodes {
+            names.layers.insert(node.id.clone(), node.name.clone());
+        }
+        for node in nodes {
+            for interaction in &node.interactions {
+                if let Some(target) = interaction.node()
+                    && !names.layers.contains_key(target)
+                    && let Some(found) = self.backend.node(project, target)?
+                {
+                    names.layers.insert(found.id, found.name);
+                }
+            }
+        }
+        Ok(nodes
+            .iter()
+            .flat_map(|node| {
+                node.interactions
+                    .iter()
+                    .map(|interaction| ExportInteraction {
+                        node_id: node.id.clone(),
+                        interaction: interaction.clone(),
+                        summary: describe(interaction, &node.name, &names),
+                        handler: None,
+                    })
+            })
+            .collect())
+    }
+}
+
+/// Screen and layer names for the sentences of a TSX export.
+#[derive(Default)]
+struct MarkupNames {
+    screens: BTreeMap<ArtboardId, String>,
+    layers: BTreeMap<NodeId, String>,
+}
+
+impl PrototypeNames for MarkupNames {
+    fn screen(&self, id: &ArtboardId) -> Option<String> {
+        self.screens.get(id).cloned()
+    }
+
+    fn layer(&self, id: &NodeId) -> Option<String> {
+        self.layers.get(id).cloned()
     }
 }
 

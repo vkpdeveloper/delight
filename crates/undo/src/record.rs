@@ -120,6 +120,7 @@ impl Record {
                 put("height", json!(artboard.height));
                 put("modes", to_value(&artboard.modes));
                 put("locked", json!(artboard.locked));
+                put("flow", to_value(&artboard.flow));
             }
             Self::Node(node) => {
                 put("artboard", json!(node.artboard_id));
@@ -131,6 +132,7 @@ impl Record {
                 put("locked", json!(node.locked));
                 put("instance", to_value(&node.instance));
                 put("slot", json!(node.slot));
+                put("interactions", to_value(&node.interactions));
                 for (key, value) in &node.props {
                     put(&format!("props.{}", key.as_str()), to_value(value));
                 }
@@ -173,6 +175,8 @@ pub fn describe_field(field: &str) -> String {
         "parent" | "order" | "page" | "artboard" => "its place".to_owned(),
         "exists" => "whether it exists".to_owned(),
         "cssName" => "CSS name".to_owned(),
+        "interactions" => "its prototype interactions".to_owned(),
+        "flow" => "its prototype flow".to_owned(),
         other => other.to_owned(),
     }
 }

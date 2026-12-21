@@ -21,9 +21,9 @@ use delight_protocol::mcp::{
 };
 use delight_protocol::{
     Actor, ActorId, AgentSessionId, Artboard, ArtboardId, Asset, AssetId, Checkpoint, CheckpointId,
-    Comparison, ComponentId, Generation, HistoryEntry, Issue, Library, Node, NodeId, OperationId,
-    Page, PageId, Policy, Project, ProjectId, ProtocolError, RestorePlan, Variable, VersionRef,
-    WriteRequest, WriteResult,
+    Comparison, ComponentDefinition, ComponentId, Generation, HistoryEntry, Issue, Library, Node,
+    NodeId, OperationId, Page, PageId, Policy, Project, ProjectId, ProtocolError, RestorePlan,
+    Variable, VersionRef, WriteRequest, WriteResult,
 };
 use delight_undo::{Source, StepInfo, UndoService};
 use std::collections::{BTreeMap, HashMap};
@@ -113,6 +113,15 @@ impl<B: Backend> Source for Reader<'_, B> {
 
     fn variables(&self) -> Result<Vec<Variable>, ProtocolError> {
         Ok(self.backend.library(self.project)?.variables)
+    }
+
+    fn component(&self, id: &ComponentId) -> Result<Option<ComponentDefinition>, ProtocolError> {
+        Ok(self
+            .backend
+            .library(self.project)?
+            .components
+            .into_iter()
+            .find(|component| component.id == *id))
     }
 
     fn actor(&self, id: &ActorId) -> Option<Actor> {

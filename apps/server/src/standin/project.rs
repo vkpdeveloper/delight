@@ -963,6 +963,7 @@ mod tests {
                     props: BTreeMap::new(),
                     instance: None,
                     slot: None,
+                    interactions: Vec::new(),
                 }],
             })],
             dry_run: false,

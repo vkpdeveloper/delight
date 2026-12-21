@@ -1,13 +1,14 @@
 //! Artboard, page and project operations.
 
 use crate::errors::{Result, invalid_op, locked};
+use crate::prototype::check_flow;
 use crate::read::{DocumentRead, sorted_children};
 use crate::staged::{Siblings, Staged, bounds, new_keys};
 use crate::validate::{check_coordinate, check_modes, check_name, check_size};
 use delight_protocol::{
     Artboard, ArtboardId, CreateArtboard, CreatePage, DeleteArtboard, DeletePage,
     DuplicateArtboard, DuplicatePage, EntityKind, MoveArtboard, MovePage, Node, NodeId, Page,
-    PageId, Position, RenamePage, RenameProject, UpdateArtboard,
+    PageId, Position, RenamePage, RenameProject, UpdateArtboard, remap_interactions, remap_screens,
 };
 use std::collections::{BTreeMap, VecDeque};
 
@@ -70,8 +71,16 @@ impl Staged<'_> {
     }
 
     /// Copies an artboard's nodes onto another artboard with new IDs,
-    /// keeping their structure, order, bindings and component links.
-    fn copy_nodes(&mut self, from: &ArtboardId, to: &ArtboardId) {
+    /// keeping their structure, order, bindings, component links and
+    /// interactions. Interactions that work on a copied layer point at its
+    /// copy, and those that show a screen in `screens` (original to copy)
+    /// show the copy.
+    fn copy_nodes(
+        &mut self,
+        from: &ArtboardId,
+        to: &ArtboardId,
+        screens: &BTreeMap<ArtboardId, ArtboardId>,
+    ) {
         // Breadth first, so parents come before children.
         let mut queue: VecDeque<Option<NodeId>> = VecDeque::from([None]);
         let mut originals: Vec<Node> = Vec::new();
@@ -95,6 +104,8 @@ impl Staged<'_> {
                     .cloned()
                     .unwrap_or_else(|| parent.clone())
             });
+            remap_interactions(&mut copy.interactions, &new_ids);
+            remap_screens(&mut copy.interactions, screens);
             self.record_created(EntityKind::Node, copy.id.to_string());
             self.set_node_unchecked(copy);
         }
@@ -126,6 +137,7 @@ impl Staged<'_> {
             modes: op.modes.clone(),
             locked: false,
             last_edited_by: None,
+            flow: None,
         });
         Ok(())
     }
@@ -137,7 +149,9 @@ impl Staged<'_> {
             && op.y.is_none()
             && op.width.is_none()
             && op.height.is_none()
-            && op.modes.is_none();
+            && op.modes.is_none()
+            && op.flow.is_none()
+            && !op.remove_flow;
         if artboard.locked && !only_lock {
             return Err(locked(
                 "artboardId",
@@ -167,6 +181,19 @@ impl Staged<'_> {
         if let Some(modes) = &op.modes {
             check_modes(self, modes, "modes")?;
             artboard.modes = modes.clone();
+        }
+        if op.flow.is_some() && op.remove_flow {
+            return Err(invalid_op(
+                "removeFlow",
+                "Send `flow` to start or rename a flow, or `removeFlow` to end it, not both.",
+            ));
+        }
+        if let Some(flow) = &op.flow {
+            check_flow(flow, "flow")?;
+            artboard.flow = Some(flow.clone());
+        }
+        if op.remove_flow {
+            artboard.flow = None;
         }
         if let Some(is_locked) = op.locked {
             artboard.locked = is_locked;
@@ -235,8 +262,13 @@ impl Staged<'_> {
             modes: original.modes.clone(),
             locked: false,
             last_edited_by: None,
+            // A copy of a screen is not the start of the same flow again.
+            flow: None,
         });
-        self.copy_nodes(&original.id, &id);
+        // A link from the screen to itself goes to the copy, as it would
+        // in a duplicated page.
+        let screens = BTreeMap::from([(original.id.clone(), id.clone())]);
+        self.copy_nodes(&original.id, &id, &screens);
         Ok(())
     }
 
@@ -315,8 +347,14 @@ impl Staged<'_> {
             name,
             order,
         });
-        for artboard in sorted_artboards(self, &original.id) {
-            let copy_id = ArtboardId::generate();
+        // The copy's screens link to each other, not back to the originals.
+        let artboards = sorted_artboards(self, &original.id);
+        let screens: BTreeMap<ArtboardId, ArtboardId> = artboards
+            .iter()
+            .map(|artboard| (artboard.id.clone(), ArtboardId::generate()))
+            .collect();
+        for artboard in artboards {
+            let copy_id = screens[&artboard.id].clone();
             self.record_created(EntityKind::Artboard, copy_id.to_string());
             self.set_artboard(Artboard {
                 id: copy_id.clone(),
@@ -326,7 +364,7 @@ impl Staged<'_> {
                 last_edited_by: None,
                 ..artboard.clone()
             });
-            self.copy_nodes(&artboard.id, &copy_id);
+            self.copy_nodes(&artboard.id, &copy_id, &screens);
         }
         Ok(())
     }

@@ -2,7 +2,7 @@
 
 use delight_engine::{
     DocumentRead, Engine, FairQueue, MemoryDocument, Notice, ProjectWriter, QueueLimits, Role, Tsx,
-    TsxDraft, WriteContext, resolve_variable,
+    TsxDraft, TsxInteraction, WriteContext, resolve_variable,
 };
 use delight_protocol::sync::Change;
 use delight_protocol::{
@@ -90,6 +90,7 @@ impl Fixture {
                 modes: BTreeMap::new(),
                 locked: false,
                 last_edited_by: None,
+                flow: None,
             });
             doc.seed_node(frame(root, id, "Page"));
         }
@@ -236,6 +237,7 @@ impl Fixture {
                 props: BTreeMap::from([("label".to_owned(), ScalarValue::String(label.into()))]),
             }),
             slot: None,
+            interactions: Vec::new(),
         }
     }
 
@@ -266,6 +268,7 @@ fn frame(id: &NodeId, artboard: &ArtboardId, name: &str) -> Node {
         slot: None,
         last_edited_by: None,
         last_edited_revision: 1,
+        interactions: Vec::new(),
     }
 }
 
@@ -283,6 +286,7 @@ fn text(name: &str, content: &str) -> NewNode {
         )]),
         instance: None,
         slot: None,
+        interactions: Vec::new(),
     }
 }
 
@@ -414,6 +418,36 @@ impl Tsx for StubTsx {
                 }),
                 slot: None,
                 children: Vec::new(),
+                interactions: Vec::new(),
+            }]);
+        }
+        // `link:<name>` is a button that goes to the screen with that name.
+        if let Some(name) = source.strip_prefix("link:") {
+            return Ok(vec![TsxDraft {
+                id: None,
+                kind: NodeKind::Instance,
+                name: "Next".into(),
+                props: BTreeMap::new(),
+                instance: Some(InstanceData {
+                    component_id: self.button.clone(),
+                    variants: BTreeMap::new(),
+                    props: BTreeMap::new(),
+                }),
+                slot: None,
+                children: Vec::new(),
+                interactions: vec![TsxInteraction {
+                    interaction: delight_protocol::Interaction {
+                        trigger: delight_protocol::Trigger::Click,
+                        action: delight_protocol::Action::Navigate(delight_protocol::Navigate {
+                            artboard_id: ArtboardId("ab_unresolved".into()),
+                            transition: None,
+                        }),
+                        intent: None,
+                    },
+                    screen_name: Some(name.to_owned()),
+                    line: 2,
+                    column: 3,
+                }],
             }]);
         }
         // `same:<id>` prints a node back exactly as it is stored.
@@ -443,6 +477,16 @@ fn draft_of(view: &dyn DocumentRead, id: &NodeId) -> Option<TsxDraft> {
         instance: node.instance,
         slot: node.slot,
         children,
+        interactions: node
+            .interactions
+            .into_iter()
+            .map(|interaction| TsxInteraction {
+                interaction,
+                screen_name: None,
+                line: 0,
+                column: 0,
+            })
+            .collect(),
     })
 }
 
@@ -647,6 +691,7 @@ fn a_new_artboard_can_be_created_filled_and_edited_in_one_batch() {
                     }),
                 )]),
                 unset: Vec::new(),
+                interactions: None,
             }),
         ],
     );
@@ -685,6 +730,7 @@ fn every_changed_node_and_artboard_names_its_last_editor() {
                         locked: None,
                         set: BTreeMap::new(),
                         unset: Vec::new(),
+                        interactions: None,
                     }),
                 ],
             ),
@@ -869,6 +915,7 @@ fn a_dark_value_change_moves_only_dark_resolution() {
                         }),
                     )]),
                     unset: Vec::new(),
+                    interactions: None,
                 })],
             ),
         )
@@ -1238,6 +1285,7 @@ fn patch(fx: &Fixture, key: &str, value: PropValue) -> WriteRequest {
             locked: None,
             set: BTreeMap::from([(PropKey::new(key), value)]),
             unset: Vec::new(),
+            interactions: None,
         })],
     )
 }
@@ -1596,4 +1644,549 @@ fn a_flooding_agent_does_not_starve_another() {
     assert_eq!(limited.code, ErrorCode::RateLimited);
     assert!(limited.details.retry_after_ms.is_some());
     queue.push("cobalt", 0).unwrap();
+}
+
+// ---- Prototypes ----
+
+mod prototypes {
+    use super::*;
+    use delight_protocol::{
+        Action, Animation, DeleteArtboard, DuplicateArtboard, DuplicatePage, Easing, Edge, Flow,
+        Interaction, Navigate, OpenUrl, SetValue, TargetNode, ToggleValue, Transition, Trigger,
+        UpdateArtboard,
+    };
+
+    fn click(action: Action) -> Interaction {
+        Interaction {
+            trigger: Trigger::Click,
+            action,
+            intent: None,
+        }
+    }
+
+    fn navigate(to: &ArtboardId, animation: Option<Animation>) -> Interaction {
+        click(Action::Navigate(Navigate {
+            artboard_id: to.clone(),
+            transition: animation.map(|animation| Transition {
+                animation,
+                from: None,
+                duration_ms: 300,
+                easing: Easing::EaseOut,
+            }),
+        }))
+    }
+
+    fn set_interactions(node: &NodeId, interactions: Vec<Interaction>) -> Op {
+        Op::PatchNode(PatchNode {
+            node_id: node.clone(),
+            name: None,
+            visible: None,
+            locked: None,
+            set: BTreeMap::new(),
+            unset: Vec::new(),
+            interactions: Some(interactions),
+        })
+    }
+
+    /// A Pay button on the desktop artboard, at desktop revision 2.
+    fn with_button(fx: &Fixture, writer: &ProjectWriter<MemoryDocument>) -> NodeId {
+        let pay = NodeId::generate();
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 1)]),
+                    vec![fx.insert_into(
+                        &fx.desktop,
+                        &fx.desktop_root,
+                        vec![with_id(fx.button_instance("Pay", "Pay now"), &pay)],
+                    )],
+                ),
+            )
+            .unwrap();
+        pay
+    }
+
+    fn stored(writer: &ProjectWriter<MemoryDocument>, id: &NodeId) -> Vec<Interaction> {
+        writer.read(|doc| doc.node(id).unwrap().interactions)
+    }
+
+    #[test]
+    fn interactions_are_stored_with_their_transitions_filled_in() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let pay = with_button(&fx, &writer);
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 2)]),
+                    vec![set_interactions(
+                        &pay,
+                        vec![
+                            navigate(&fx.mobile, Some(Animation::Push)),
+                            Interaction {
+                                trigger: Trigger::WhileHovering,
+                                action: Action::Set(SetValue {
+                                    node_id: None,
+                                    name: "variant".into(),
+                                    value: ScalarValue::String("secondary".into()),
+                                }),
+                                intent: Some("Show it can be pressed".into()),
+                            },
+                            click(Action::Toggle(ToggleValue {
+                                node_id: Some(pay.clone()),
+                                name: "variant".into(),
+                            })),
+                        ],
+                    )],
+                ),
+            )
+            .unwrap();
+        let list = stored(&writer, &pay);
+        assert_eq!(list.len(), 3);
+        let Action::Navigate(go) = &list[0].action else {
+            panic!("navigate first");
+        };
+        assert_eq!(go.transition.as_ref().unwrap().from, Some(Edge::Right));
+    }
+
+    #[test]
+    fn new_interactions_must_name_what_exists() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let pay = with_button(&fx, &writer);
+        let attempt = |interaction: Interaction| {
+            fails(writer.write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 2)]),
+                    vec![set_interactions(&pay, vec![interaction])],
+                ),
+            ))
+        };
+
+        let error = attempt(navigate(&ArtboardId::generate(), None));
+        assert_eq!(error.code, ErrorCode::NotFound);
+        assert_eq!(
+            error.details.path.as_deref(),
+            Some("ops[0].interactions[0].action.artboardId")
+        );
+
+        let error = attempt(click(Action::Show(TargetNode {
+            node_id: NodeId::generate(),
+        })));
+        assert_eq!(error.code, ErrorCode::NotFound);
+
+        let error = attempt(click(Action::Set(SetValue {
+            node_id: None,
+            name: "variant".into(),
+            value: ScalarValue::String("tertiary".into()),
+        })));
+        assert_eq!(error.code, ErrorCode::TypeMismatch);
+
+        let error = attempt(click(Action::Set(SetValue {
+            node_id: None,
+            name: "colour".into(),
+            value: ScalarValue::String("red".into()),
+        })));
+        assert_eq!(error.code, ErrorCode::UnknownProperty);
+
+        let error = attempt(click(Action::Toggle(ToggleValue {
+            node_id: None,
+            name: "label".into(),
+        })));
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+
+        let error = attempt(click(Action::Set(SetValue {
+            node_id: Some(fx.desktop_root.clone()),
+            name: "variant".into(),
+            value: ScalarValue::String("primary".into()),
+        })));
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+
+        let error = attempt(click(Action::OpenUrl(OpenUrl {
+            url: "javascript:alert(1)".into(),
+        })));
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+
+        let error = attempt(Interaction {
+            trigger: Trigger::KeyDown(delight_protocol::KeyTrigger {
+                shortcut: "Hyper+K".into(),
+            }),
+            action: Action::Back(delight_protocol::Back::default()),
+            intent: None,
+        });
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+
+        let error = fails(writer.write(
+            &amber(),
+            &fx.request(
+                on(&[(&fx.desktop, 2)]),
+                vec![set_interactions(
+                    &pay,
+                    vec![navigate(&fx.mobile, None), navigate(&fx.mobile, None)],
+                )],
+            ),
+        ));
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+        assert_eq!(
+            error.details.path.as_deref(),
+            Some("ops[0].interactions[1]")
+        );
+        assert!(stored(&writer, &pay).is_empty());
+    }
+
+    #[test]
+    fn a_link_to_a_deleted_screen_never_blocks_other_edits() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let pay = with_button(&fx, &writer);
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 2)]),
+                    vec![set_interactions(&pay, vec![navigate(&fx.mobile, None)])],
+                ),
+            )
+            .unwrap();
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    document(1),
+                    vec![Op::DeleteArtboard(DeleteArtboard {
+                        artboard_id: fx.mobile.clone(),
+                    })],
+                ),
+            )
+            .unwrap();
+
+        // Renaming the layer keeps the dangling link without checking it.
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 3)]),
+                    vec![Op::PatchNode(PatchNode {
+                        node_id: pay.clone(),
+                        name: Some("Pay now button".into()),
+                        visible: None,
+                        locked: None,
+                        set: BTreeMap::new(),
+                        unset: Vec::new(),
+                        interactions: None,
+                    })],
+                ),
+            )
+            .unwrap();
+        // Replacing the markup with itself keeps it too.
+        let outcome = writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 4)]),
+                    vec![Op::ReplaceTsx(ReplaceTsx {
+                        node_id: pay.clone(),
+                        tsx: format!("same:{pay}"),
+                    })],
+                ),
+            )
+            .unwrap();
+        assert!(outcome.commit.unwrap().is_empty());
+        // Adding a valid interaction beside it is fine; the old link stays.
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 4)]),
+                    vec![set_interactions(
+                        &pay,
+                        vec![
+                            navigate(&fx.mobile, None),
+                            click(Action::Back(delight_protocol::Back::default())),
+                        ],
+                    )],
+                ),
+            )
+            .unwrap();
+        assert_eq!(stored(&writer, &pay).len(), 2);
+        // A new link to a missing screen is still refused.
+        let error = fails(writer.write(
+            &amber(),
+            &fx.request(
+                on(&[(&fx.desktop, 5)]),
+                vec![set_interactions(
+                    &pay,
+                    vec![navigate(&ArtboardId::generate(), None)],
+                )],
+            ),
+        ));
+        assert_eq!(error.code, ErrorCode::NotFound);
+    }
+
+    #[test]
+    fn a_layer_written_later_in_the_same_op_can_be_named() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let (pay, hint) = (NodeId::generate(), NodeId::generate());
+        let mut button = with_id(fx.button_instance("Pay", "Pay now"), &pay);
+        button.interactions = vec![click(Action::Show(TargetNode {
+            node_id: hint.clone(),
+        }))];
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 1)]),
+                    vec![fx.insert_into(
+                        &fx.desktop,
+                        &fx.desktop_root,
+                        vec![button, with_id(text("Hint", "Card saved"), &hint)],
+                    )],
+                ),
+            )
+            .unwrap();
+        assert_eq!(stored(&writer, &pay).len(), 1);
+    }
+
+    #[test]
+    fn duplicates_point_layer_targets_at_their_copies() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let (card, pay, hint) = (NodeId::generate(), NodeId::generate(), NodeId::generate());
+        let mut frame = text("Card", "");
+        frame.kind = NodeKind::Frame;
+        frame.props.clear();
+        frame.id = Some(card.clone());
+        let mut button = with_id(fx.button_instance("Pay", "Pay now"), &pay);
+        button.parent_id = Some(card.clone());
+        button.interactions = vec![
+            click(Action::Show(TargetNode {
+                node_id: hint.clone(),
+            })),
+            navigate(&fx.mobile, None),
+        ];
+        let mut note = with_id(text("Hint", "Card saved"), &hint);
+        note.parent_id = Some(card.clone());
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 1)]),
+                    vec![fx.insert_into(&fx.desktop, &fx.desktop_root, vec![frame, button, note])],
+                ),
+            )
+            .unwrap();
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 2)]),
+                    vec![Op::DuplicateNodes(DuplicateNodes {
+                        node_ids: vec![card.clone()],
+                        parent: None,
+                        offset: None,
+                    })],
+                ),
+            )
+            .unwrap();
+        writer.read(|doc| {
+            let copies: Vec<Node> =
+                delight_engine::sorted_children(doc, &fx.desktop, Some(&fx.desktop_root))
+                    .into_iter()
+                    .filter(|node| node.id != card)
+                    .collect();
+            let copy = &copies[0];
+            let kids = delight_engine::sorted_children(doc, &fx.desktop, Some(&copy.id));
+            let button = kids.iter().find(|node| node.name == "Pay").unwrap();
+            let hint_copy = kids.iter().find(|node| node.name == "Hint").unwrap();
+            assert_eq!(button.interactions[0].node(), Some(&hint_copy.id));
+            assert_eq!(button.interactions[1].artboard(), Some(&fx.mobile));
+        });
+
+        // A duplicated page links its own screens to each other; a
+        // duplicated artboard is not a second start of the same flow.
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 3)]),
+                    vec![Op::UpdateArtboard(UpdateArtboard {
+                        artboard_id: fx.desktop.clone(),
+                        name: None,
+                        x: None,
+                        y: None,
+                        width: None,
+                        height: None,
+                        modes: None,
+                        locked: None,
+                        flow: Some(Flow {
+                            name: "Checkout".into(),
+                            description: String::new(),
+                        }),
+                        remove_flow: false,
+                    })],
+                ),
+            )
+            .unwrap();
+        let copy_page = PageId::generate();
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    document(1),
+                    vec![
+                        Op::DuplicatePage(DuplicatePage {
+                            page_id: fx.page.clone(),
+                            id: Some(copy_page.clone()),
+                            name: None,
+                        }),
+                        Op::DuplicateArtboard(DuplicateArtboard {
+                            artboard_id: fx.desktop.clone(),
+                            id: None,
+                            page_id: None,
+                            name: None,
+                            x: None,
+                            y: None,
+                        }),
+                    ],
+                ),
+            )
+            .unwrap();
+        writer.read(|doc| {
+            let copied = doc.artboards_on_page(&copy_page);
+            let desktop_copy = copied
+                .iter()
+                .find(|artboard| artboard.name == "Billing settings / Desktop")
+                .unwrap();
+            let mobile_copy = copied
+                .iter()
+                .find(|artboard| artboard.name == "Billing settings / Mobile")
+                .unwrap();
+            assert_eq!(
+                desktop_copy.flow.as_ref().map(|f| f.name.as_str()),
+                Some("Checkout")
+            );
+            let mut linked = false;
+            let mut stack = vec![None];
+            while let Some(parent) = stack.pop() {
+                for node in doc.children(&desktop_copy.id, parent.as_ref()) {
+                    if node.name == "Pay" {
+                        assert_eq!(node.interactions[1].artboard(), Some(&mobile_copy.id));
+                        linked = true;
+                    }
+                    stack.push(Some(node.id));
+                }
+            }
+            assert!(linked);
+            let same_page_copy = doc
+                .artboards_on_page(&fx.page)
+                .into_iter()
+                .find(|artboard| artboard.name == "Billing settings / Desktop copy")
+                .unwrap();
+            assert_eq!(same_page_copy.flow, None);
+        });
+    }
+
+    #[test]
+    fn flows_start_end_and_are_checked() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let update = |flow: Option<Flow>, remove_flow: bool| {
+            Op::UpdateArtboard(UpdateArtboard {
+                artboard_id: fx.mobile.clone(),
+                name: None,
+                x: None,
+                y: None,
+                width: None,
+                height: None,
+                modes: None,
+                locked: None,
+                flow,
+                remove_flow,
+            })
+        };
+        let checkout = Flow {
+            name: "Checkout".into(),
+            description: "Cart to receipt.".into(),
+        };
+        writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.mobile, 1)]),
+                    vec![update(Some(checkout.clone()), false)],
+                ),
+            )
+            .unwrap();
+        assert_eq!(
+            writer.read(|doc| doc.artboard(&fx.mobile).unwrap().flow),
+            Some(checkout.clone())
+        );
+        let error = fails(writer.write(
+            &amber(),
+            &fx.request(on(&[(&fx.mobile, 2)]), vec![update(Some(checkout), true)]),
+        ));
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+        let error = fails(writer.write(
+            &amber(),
+            &fx.request(
+                on(&[(&fx.mobile, 2)]),
+                vec![update(
+                    Some(Flow {
+                        name: "  ".into(),
+                        description: String::new(),
+                    }),
+                    false,
+                )],
+            ),
+        ));
+        assert_eq!(error.code, ErrorCode::InvalidOp);
+        writer
+            .write(
+                &amber(),
+                &fx.request(on(&[(&fx.mobile, 2)]), vec![update(None, true)]),
+            )
+            .unwrap();
+        assert_eq!(
+            writer.read(|doc| doc.artboard(&fx.mobile).unwrap().flow),
+            None
+        );
+    }
+
+    #[test]
+    fn markup_can_name_a_screen_by_its_name() {
+        let fx = Fixture::new();
+        let writer = fx.writer();
+        let insert = |name: &str| {
+            Op::InsertTsx(InsertTsx {
+                parent: Parent {
+                    artboard_id: fx.desktop.clone(),
+                    node_id: Some(fx.desktop_root.clone()),
+                },
+                position: Position::End,
+                tsx: format!("link:{name}"),
+            })
+        };
+        let outcome = writer
+            .write(
+                &amber(),
+                &fx.request(
+                    on(&[(&fx.desktop, 1)]),
+                    vec![insert("Billing settings / Mobile")],
+                ),
+            )
+            .unwrap();
+        let created = NodeId(outcome.result.created[0].id.clone());
+        assert_eq!(stored(&writer, &created)[0].artboard(), Some(&fx.mobile));
+
+        let error = fails(writer.write(
+            &amber(),
+            &fx.request(on(&[(&fx.desktop, 2)]), vec![insert("Nowhere")]),
+        ));
+        assert_eq!(error.code, ErrorCode::InvalidTsx);
+        assert_eq!(error.details.line, Some(2));
+    }
 }

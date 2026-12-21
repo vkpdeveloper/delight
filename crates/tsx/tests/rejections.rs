@@ -168,3 +168,125 @@ fn syntax_errors_carry_a_location() {
     );
     assert!(error.details.line.is_some_and(|line| line >= 2));
 }
+
+#[test]
+fn interactions_outside_the_grammar_are_rejected_with_a_correction() {
+    let screen = "ab_0193f2a4c1d27202";
+    let layer = "n_0193f2a4c1d27601";
+    for (source, message) in [
+        (
+            format!("<Interaction on=\"click\" navigate=\"{screen}\" />"),
+            "belongs to the layer around it",
+        ),
+        (
+            format!("<>\n  <div />\n  <Interaction on=\"click\" navigate=\"{screen}\" />\n</>"),
+            "at the top level",
+        ),
+        (
+            format!(
+                "<Button>\n  <Slot name=\"icon\">\n    <Interaction on=\"click\" navigate=\"{screen}\" />\n  </Slot>\n</Button>"
+            ),
+            "directly inside `<Slot>`",
+        ),
+        (
+            format!("<div><Interaction navigate=\"{screen}\" /></div>"),
+            "needs `on`",
+        ),
+        (
+            "<div><Interaction on=\"tap\" back /></div>".to_owned(),
+            "is not a trigger",
+        ),
+        (
+            "<div><Interaction on=\"click\" /></div>".to_owned(),
+            "needs an action",
+        ),
+        (
+            format!("<div><Interaction on=\"click\" back show=\"{layer}\" /></div>"),
+            "takes one action",
+        ),
+        (
+            format!("<div><Interaction on=\"click\" show=\"{layer}\" transition=\"push\" /></div>"),
+            "does not apply to `show`",
+        ),
+        (
+            format!(
+                "<div><Interaction on=\"click\" navigate=\"{screen}\" transition=\"dissolve\" from=\"left\" /></div>"
+            ),
+            "takes no `from`",
+        ),
+        (
+            format!(
+                "<div><Interaction on=\"click\" navigate=\"{screen}\" duration={{300}} /></div>"
+            ),
+            "needs a `transition`",
+        ),
+        (
+            format!("<div><Interaction on=\"click\" navigate=\"{layer}\" /></div>"),
+            "is a layer",
+        ),
+        (
+            "<div><Interaction on=\"click\" navigate=\"ab_nope\" /></div>".to_owned(),
+            "not a valid artboard ID",
+        ),
+        (
+            "<div><Interaction on=\"click\" show=\"Hint\" /></div>".to_owned(),
+            "takes a layer ID",
+        ),
+        (
+            "<div><Interaction on=\"click\" openUrl=\"javascript:alert(1)\" /></div>".to_owned(),
+            "not an address a prototype may open",
+        ),
+        (
+            "<div><Interaction on=\"click\" set=\"variant\" /></div>".to_owned(),
+            "needs a `value`",
+        ),
+        (
+            "<div><Interaction on=\"click\" toggle=\"open\" value=\"yes\" /></div>".to_owned(),
+            "does not apply to `toggle`",
+        ),
+        (
+            "<div><Interaction on=\"keyDown\" back /></div>".to_owned(),
+            "needs a `shortcut`",
+        ),
+        (
+            "<div><Interaction on=\"keyDown\" shortcut=\"Hyper+K\" back /></div>".to_owned(),
+            "is not a key or shortcut",
+        ),
+        (
+            "<div><Interaction on=\"click\" shortcut=\"Escape\" back /></div>".to_owned(),
+            "only goes with `on=\"keyDown\"`",
+        ),
+        (
+            "<div><Interaction on=\"afterDelay\" delay={70000} back /></div>".to_owned(),
+            "whole number of milliseconds",
+        ),
+        (
+            "<div><Interaction on=\"click\" back=\"yes\" /></div>".to_owned(),
+            "takes no value",
+        ),
+        (
+            "<div><Interaction on=\"click\" onClick={go} back /></div>".to_owned(),
+            "Event handlers",
+        ),
+        (
+            "<div><Interaction on=\"click\" data-id=\"n_0193f2a4c1d27601\" back /></div>"
+                .to_owned(),
+            "is not a layer",
+        ),
+        (
+            "<div><Interaction on=\"click\" back>Go</Interaction></div>".to_owned(),
+            "takes no children",
+        ),
+        (
+            "<div><Interaction on=\"click\" back intent=\"  \" /></div>".to_owned(),
+            "`intent` cannot be empty",
+        ),
+    ] {
+        let error = assert_code(&source, ErrorCode::InvalidTsx);
+        assert!(
+            error.message.contains(message),
+            "{source}: {}",
+            error.message
+        );
+    }
+}

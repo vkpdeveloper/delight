@@ -1412,3 +1412,102 @@ fn activity_sequence_and_identity_are_checked() {
             .is_empty()
     );
 }
+
+#[test]
+fn recover_carries_prototype_links_that_still_lead_somewhere() {
+    use delight_protocol::{Action, Interaction, Navigate, TargetNode, Trigger};
+
+    let click = |action: Action| Interaction {
+        trigger: Trigger::Click,
+        action,
+        intent: None,
+    };
+    let go_to = |screen: &ArtboardId| {
+        click(Action::Navigate(Navigate {
+            artboard_id: screen.clone(),
+            transition: None,
+        }))
+    };
+    let show = |layer: &NodeId| {
+        click(Action::Show(TargetNode {
+            node_id: layer.clone(),
+        }))
+    };
+
+    let mut fixture = billing();
+    let (light, dark, heading) = (
+        fixture.light.clone(),
+        fixture.dark.clone(),
+        fixture.heading.clone(),
+    );
+    let board = fixture
+        .state
+        .artboards
+        .iter_mut()
+        .find(|snapshot| snapshot.artboard.id == light)
+        .unwrap();
+    let pay = board
+        .nodes
+        .iter()
+        .find(|node| node.name == "Pay")
+        .unwrap()
+        .id
+        .clone();
+    board
+        .nodes
+        .iter_mut()
+        .find(|node| node.id == heading)
+        .unwrap()
+        .interactions = vec![
+        go_to(&dark),
+        go_to(&light),
+        go_to(&ArtboardId::generate()),
+        show(&pay),
+        show(&NodeId::generate()),
+    ];
+
+    let author = person();
+    let mut history = History::open(MemorySnapshotStore::new());
+    let saved = history
+        .create_checkpoint(
+            &fixture.state,
+            &fixture.assets,
+            named("Billing with links", &author, SAVED_AT),
+        )
+        .unwrap();
+    let recovery = history
+        .recover(
+            &RecoverRequest {
+                checkpoint_id: saved.id,
+                artboard_id: light.clone(),
+                page_id: fixture.page.clone(),
+                mode: RecoverMode::UseCurrentLibrary,
+            },
+            &fixture.state,
+        )
+        .unwrap();
+    let insert = recovery
+        .ops
+        .iter()
+        .find_map(|op| match op {
+            Op::InsertNodes(insert) => Some(insert),
+            _ => None,
+        })
+        .expect("nodes are inserted");
+    let copied = insert
+        .nodes
+        .iter()
+        .find(|node| node.id.as_ref() == recovery.node_ids.get(&heading))
+        .expect("the heading is copied");
+    // The link to the other screen stays, the link to the artboard itself
+    // and to its Pay button point at the copies, and links to a screen and
+    // a layer that never existed are left out.
+    assert_eq!(
+        copied.interactions,
+        vec![
+            go_to(&dark),
+            go_to(&recovery.artboard_id),
+            show(&recovery.node_ids[&pay]),
+        ]
+    );
+}

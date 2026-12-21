@@ -1,7 +1,7 @@
 //! Stored nodes to drafts, for printing.
 
 use crate::catalog::Catalog;
-use crate::draft::{NodeDraft, default_name};
+use crate::draft::{InteractionDraft, NodeDraft, default_name};
 use delight_protocol::{
     AssetId, DEFAULT_SLOT, ErrorCode, Node, NodeId, NodeKind, PropKey, PropValue, ProtocolError,
 };
@@ -207,12 +207,18 @@ impl<'a> Tree<'a> {
             }
         }
         // Text written straight inside an element has no tag to carry a
-        // class, a layer name or attributes, so markup leaves the stored ones
-        // as they are.
+        // class, a layer name, attributes or interactions, so markup leaves
+        // the stored ones as they are.
         if draft.is_bare_text() {
             draft.class_name = None;
             return Ok(draft);
         }
+        draft.interactions = node
+            .interactions
+            .iter()
+            .cloned()
+            .map(InteractionDraft::stored)
+            .collect();
         let attributes: &[&str] = if node.kind == NodeKind::Image {
             &["alt", "ariaLabel"]
         } else {

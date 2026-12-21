@@ -767,6 +767,7 @@ mod tests {
                 .collect(),
             instance: None,
             slot: None,
+            interactions: Vec::new(),
             last_edited_by: None,
             last_edited_revision: 0,
         }

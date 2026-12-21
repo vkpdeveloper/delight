@@ -3,6 +3,7 @@
 
 mod checks;
 mod edits;
+mod prototype;
 mod reads;
 
 use crate::backend::Backend;

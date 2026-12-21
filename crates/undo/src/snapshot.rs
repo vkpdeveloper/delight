@@ -3,8 +3,8 @@
 
 use crate::record::{Entity, Record};
 use delight_protocol::{
-    Actor, ActorId, Artboard, ArtboardId, Node, NodeId, Page, PageId, Project, ProtocolError,
-    Variable, VariableId,
+    Actor, ActorId, Artboard, ArtboardId, ComponentDefinition, ComponentId, Node, NodeId, Page,
+    PageId, Project, ProtocolError, Variable, VariableId,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,6 +22,9 @@ pub trait Source {
     /// The artboard a node is on, if it exists.
     fn locate_node(&self, node: &NodeId) -> Result<Option<ArtboardId>, ProtocolError>;
     fn variables(&self) -> Result<Vec<Variable>, ProtocolError>;
+    /// One component definition, if it is in the library. Undo reads the
+    /// ones a restored prototype `set` or `toggle` names.
+    fn component(&self, id: &ComponentId) -> Result<Option<ComponentDefinition>, ProtocolError>;
     /// One node, if it exists.
     fn node(&self, id: &NodeId) -> Result<Option<Node>, ProtocolError> {
         let Some(artboard) = self.locate_node(id)? else {
@@ -101,6 +104,9 @@ pub struct Snapshot {
     pub full: BTreeSet<ArtboardId>,
     /// Present when variables were read.
     pub variables: Option<BTreeMap<VariableId, Variable>>,
+    /// Component definitions read for prototype interactions undo may put
+    /// back. A definition missing here is not in the library.
+    pub components: BTreeMap<ComponentId, ComponentDefinition>,
 }
 
 impl Snapshot {
@@ -140,6 +146,7 @@ impl Snapshot {
                 .map(|artboard| (artboard.id.clone(), artboard))
                 .collect(),
             nodes: BTreeMap::new(),
+            components: BTreeMap::new(),
             full: BTreeSet::new(),
             variables: None,
         })

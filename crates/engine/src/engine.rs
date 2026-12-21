@@ -704,6 +704,7 @@ fn apply(staged: &mut Staged<'_>, op: &Op) -> Result<()> {
 
 /// What happens to an artboard in this write.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)] // short-lived, one per changed artboard
 enum ArtboardOut {
     /// Upserted with this final record (new revision already set).
     Upsert {
