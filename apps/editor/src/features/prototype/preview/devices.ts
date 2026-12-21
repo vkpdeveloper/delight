@@ -267,19 +267,14 @@ export interface StageLayout {
   safeBottom: number;
 }
 
-/** How far a frame's rounded bottom corners reach into the screen. */
-export function safeBottomOf(style: FrameStyle | "none"): number {
-  switch (style) {
-    case "phone-island":
-    case "phone-hole":
-      return 28;
-    case "phone":
-      return 20;
-    case "tablet":
-      return 12;
-    default:
-      return 0;
-  }
+/**
+ * How far a frame's rounded bottom corners reach into the screen: the whole
+ * corner radius, so even a full-width button at the very end clears them.
+ */
+export function safeBottomOf(frame: FrameMetrics): number {
+  return frame.style === "none" || frame.style === "browser"
+    ? 0
+    : frame.screenRadius;
 }
 
 /** Where everything on the stage goes, and how big it shows. */
@@ -363,7 +358,7 @@ export function stageLayout(input: StageInput): StageLayout {
     canRotate,
     resizable,
     touch: kind !== "desktop",
-    safeBottom: safeBottomOf(frame.style),
+    safeBottom: safeBottomOf(frame),
   };
 }
 

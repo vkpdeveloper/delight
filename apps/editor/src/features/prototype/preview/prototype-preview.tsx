@@ -469,11 +469,24 @@ export function PrototypePreview({
     [onClose, goStep, player, restart, update, toggleFullscreen, toggleUi],
   );
 
-  // The screens take the keyboard as Preview opens.
+  // The screens take the keyboard as Preview opens, and focus goes back to
+  // where it was (the Preview button, say) once Preview closes.
   useEffect(() => {
+    const before =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     rootRef.current
       ?.querySelector<HTMLElement>("[data-prototype-viewport]")
       ?.focus({ preventScroll: true });
+    return () => {
+      if (!before) return;
+      window.requestAnimationFrame(() => {
+        if (before.isConnected && !before.closest("[inert]")) {
+          before.focus({ preventScroll: true });
+        }
+      });
+    };
   }, []);
 
   // ---- names
@@ -609,12 +622,14 @@ export function PrototypePreview({
       <header
         inert={uiHidden}
         className={cn(
-          "absolute inset-x-2 top-2 z-10 flex h-11 items-center gap-1 rounded-xl bg-island px-1.5 shadow-island inset-ring inset-ring-border",
+          "absolute inset-x-2 top-2 z-10 flex h-11 min-w-0 items-center gap-1 overflow-hidden rounded-xl bg-island px-1.5 shadow-island inset-ring inset-ring-border",
           chrome(uiHidden),
         )}
         style={{ translate: uiHidden ? "0 -12px" : "0 0" }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        {/* The buttons never shrink, so nothing slides over them in a
+            narrow window; only the title gives way. */}
+        <div className="flex flex-1 items-center gap-1">
           <IconButton
             label="Close preview"
             icon={X}
@@ -653,7 +668,7 @@ export function PrototypePreview({
           onRotate={() => update({ landscape: !settings.landscape })}
         />
 
-        <div className="flex flex-1 items-center justify-end gap-1">
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:flex-1">
           {collections.length > 0 ? (
             <ModesPicker
               collections={collections}
@@ -730,6 +745,7 @@ export function PrototypePreview({
             shortcut={key(PREVIEW_KEYS.fullscreen)}
             onClick={toggleFullscreen}
             tooltipSide="left"
+            className="hidden sm:inline-flex"
           />
         </div>
       </header>
@@ -911,7 +927,7 @@ function DevicePicker({
             });
           } else onDevice({ kind: "preset", id: value.slice(7) });
         }}
-        className="w-36 sm:w-40"
+        className="w-28 sm:w-40"
       />
       {device.kind === "custom" ? (
         <span className="flex items-center gap-1 text-muted-foreground text-xs">
@@ -1136,7 +1152,7 @@ function Sidebar({
     pages.find((page) => page.id === startPage)?.name ?? "This page";
   const pageStart = firstOnPage(startPage);
   const row =
-    "flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none transition-colors duration-120 ease-delight hover:bg-accent focus-visible:focus-ring aria-[current=true]:bg-iris-soft aria-[current=true]:text-iris";
+    "group flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none transition-colors duration-120 ease-delight hover:bg-accent focus-visible:focus-ring aria-[current=true]:bg-iris-soft aria-[current=true]:text-iris";
   return (
     <div className="scrollbar-quiet flex min-h-0 flex-1 flex-col overflow-y-auto p-1.5">
       <h2 className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
@@ -1159,11 +1175,11 @@ function Sidebar({
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-medium">{flow.name}</span>
                   {flow.description ? (
-                    <span className="line-clamp-2 text-muted-foreground text-xs">
+                    <span className="line-clamp-2 text-muted-foreground text-xs group-aria-[current=true]:text-iris">
                       {flow.description}
                     </span>
                   ) : (
-                    <span className="truncate text-muted-foreground text-xs">
+                    <span className="truncate text-muted-foreground text-xs group-aria-[current=true]:text-iris">
                       Starts on {flow.screenName}
                     </span>
                   )}
@@ -1187,7 +1203,7 @@ function Sidebar({
                 <span className="truncate font-medium">
                   Every screen on {pageName}
                 </span>
-                <span className="truncate text-muted-foreground text-xs">
+                <span className="truncate text-muted-foreground text-xs group-aria-[current=true]:text-iris">
                   In the order they sit on the canvas
                 </span>
               </span>
@@ -1216,14 +1232,14 @@ function Sidebar({
                 aria-current={id === showingId}
                 onClick={() => onScreen(id)}
               >
-                <span className="w-5 shrink-0 text-right text-muted-foreground text-xs tabular-nums">
+                <span className="w-5 shrink-0 text-right text-muted-foreground text-xs tabular-nums group-aria-[current=true]:text-iris">
                   {index + 1}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
                   {artboard?.name ?? "A missing screen"}
                 </span>
                 {artboard ? (
-                  <span className="shrink-0 text-faint text-2xs tabular-nums">
+                  <span className="shrink-0 text-muted-foreground text-2xs tabular-nums group-aria-[current=true]:text-iris">
                     {artboard.width}
                   </span>
                 ) : null}

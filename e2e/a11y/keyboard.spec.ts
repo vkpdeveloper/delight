@@ -222,16 +222,20 @@ test.describe("normal window", () => {
     await page.keyboard.press("Space");
     await expect(layersTab).toHaveAttribute("aria-selected", "true");
 
-    // A toggle button: Space turns Preview on and off.
+    // A toggle button: Space opens Preview, which takes the keyboard for
+    // the prototype; Esc closes it and focus comes back to the toggle.
     const preview = island(page, "Inspector").getByRole("button", {
       name: "Preview",
     });
     await tabTo(page, preview);
     await page.keyboard.press("Space");
     await expect(preview).toHaveAttribute("aria-pressed", "true");
-    await expectFocusOn(preview, "focus stays on Preview");
-    await page.keyboard.press("Space");
+    await expect(
+      page.getByRole("region", { name: "Preview", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(preview).toHaveAttribute("aria-pressed", "false");
+    await expectFocusOn(preview, "focus comes back to Preview");
 
     // A plain button: Enter on Share copies the link and says so.
     const share = island(page, "Inspector").getByRole("button", {

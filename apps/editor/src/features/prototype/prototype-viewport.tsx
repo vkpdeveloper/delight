@@ -105,6 +105,18 @@ export interface PrototypeViewportProps {
   className?: string;
 }
 
+/** Menus, lists and dialogs of the editor's own that are open. */
+const OPEN_POPUP = [
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="dialog"]:not([data-prototype-overlay])',
+]
+  .map(
+    (role) =>
+      `${role}:not([hidden]):not([data-closed]):not([data-ending-style])`,
+  )
+  .join(",");
+
 /** How long hotspots stay marked after a click that hit none. */
 const FLASH_MS = 500;
 
@@ -463,6 +475,9 @@ export function PrototypeViewport({
     if (!windowKeys) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
+      // A menu or list that is open, even one that has only just opened and
+      // hasn't taken focus yet, owns its keys: Escape closes it, not Preview.
+      if (document.querySelector(OPEN_POPUP)) return;
       const target = event.target;
       if (target instanceof Element) {
         if (
