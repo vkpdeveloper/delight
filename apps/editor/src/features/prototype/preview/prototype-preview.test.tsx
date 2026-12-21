@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TailwindSourceLoader } from "@/features/preview/types";
 import {
@@ -16,10 +17,12 @@ import {
   shopPages,
   shopSource,
 } from "../fixtures";
+import { PreviewErrorBoundary } from "./preview-error-boundary";
 import { PrototypePreview } from "./prototype-preview";
 import { DEFAULT_SETTINGS, type PreviewSettings } from "./settings";
 
 const neverLoads: TailwindSourceLoader = () => new Promise(() => {});
+const user = userEvent.setup();
 
 afterEach(() => {
   cleanup();
@@ -219,5 +222,92 @@ describe("PrototypePreview", () => {
       container.querySelector(`[data-prototype-screen="${SCREENS.home}"]`),
     ).toBeTruthy();
     open.mockRestore();
+  });
+
+  it("opens every menu in the top bar without breaking", async () => {
+    const { container } = setup();
+    const OPEN =
+      '[role="menu"]:not([data-closed]):not([hidden]),[role="listbox"]:not([data-closed]):not([hidden])';
+    const open = async (name: string | RegExp) => {
+      const trigger = screen.getByRole(
+        name === "Device" ? "combobox" : "button",
+        { name },
+      );
+      await user.click(trigger);
+      await waitFor(() => expect(document.querySelector(OPEN)).toBeTruthy());
+      const popup = document.querySelector(OPEN);
+      const text = popup?.textContent ?? "";
+      await user.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(
+          !popup?.isConnected ||
+            popup.hasAttribute("data-closed") ||
+            popup.closest("[hidden]") !== null,
+        ).toBe(true),
+      );
+      return text;
+    };
+    // The design's two mode collections share one menu, each a group.
+    const modes = await open("Modes");
+    expect(modes).toContain("Color");
+    expect(modes).toContain("Density");
+    expect(await open("Preview options")).toContain("Background");
+    expect(await open(/^Size on screen/)).toContain("Fit to screen");
+    expect(await open("Device")).toContain("iPhone 16");
+    // Still playing: nothing took the window down.
+    expect(container.querySelector("[data-prototype-preview]")).toBeTruthy();
+  });
+
+  it("picks a design mode from the menu", async () => {
+    setup();
+    await user.click(screen.getByRole("button", { name: "Modes" }));
+    const dark = await screen.findByRole("menuitemradio", { name: "Dark" });
+    await user.click(dark);
+    await user.click(screen.getByRole("button", { name: "Modes" }));
+    expect(
+      (await screen.findByRole("menuitemradio", { name: "Dark" })).getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
+  });
+
+  it("scrolls like a phone on a phone and like a browser on a laptop", () => {
+    const phone = setup({ device: { kind: "preset", id: "iphone-16" } });
+    const scroller = phone.container.querySelector("[data-prototype-scroll]");
+    expect(scroller?.getAttribute("data-prototype-scroll")).toBe("touch");
+    expect(scroller?.className).toContain("scrollbar-none");
+    expect(
+      phone.container.querySelector("[data-prototype-safe-area]"),
+    ).toBeTruthy();
+    cleanup();
+    const laptop = setup({ device: { kind: "preset", id: "laptop" } });
+    expect(
+      laptop.container
+        .querySelector("[data-prototype-scroll]")
+        ?.getAttribute("data-prototype-scroll"),
+    ).toBe("browser");
+    expect(
+      laptop.container.querySelector("[data-prototype-safe-area]"),
+    ).toBeNull();
+  });
+});
+
+function Broken(): never {
+  throw new Error("Something broke");
+}
+
+describe("PreviewErrorBoundary", () => {
+  it("shows what went wrong and a way back instead of a blank window", () => {
+    const onClose = vi.fn();
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <PreviewErrorBoundary onClose={onClose}>
+        <Broken />
+      </PreviewErrorBoundary>,
+    );
+    expect(screen.getByRole("alert").textContent).toContain("Something broke");
+    fireEvent.click(screen.getByRole("button", { name: "Back to editing" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    quiet.mockRestore();
   });
 });

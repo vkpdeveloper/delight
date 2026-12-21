@@ -1,5 +1,6 @@
 import type { ShellData } from "@/data/model";
 import { findNode } from "@/data/stand-in";
+import { quietTransition } from "@/lib/view-transition";
 import type {
   CanvasController,
   EditorMode,
@@ -146,7 +147,10 @@ export function createActions(
         "startViewTransition" in document &&
         !prefersReducedMotion()
       ) {
-        document.startViewTransition(swap);
+        const transition = document.startViewTransition(swap);
+        // A transition the browser skips (another one started, the tab is
+        // hidden) rejects its promises; the theme has still changed.
+        quietTransition(transition);
       } else {
         swap();
       }

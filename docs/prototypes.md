@@ -206,6 +206,12 @@ screen.
   iPad mini, iPad Pro 11″, Laptop or Desktop, at their CSS viewport sizes and
   in their frame. Phones and tablets turn to landscape.
 
+On a phone or tablet, screens scroll the way they do on one: no scrollbar
+takes width, a thin indicator shows over the edge only while scrolling, and
+a screen can scroll a little past its end so nothing stays under the frame's
+rounded corners. In a browser frame or on a desktop size, the browser's own
+scrollbar shows and the page lays out beside it, as in a real window.
+
 The size on screen is Fit to screen (the default: shrink to fit, never
 enlarge), Fit width, Fill screen or Actual size. The design's modes (such as
 Light and Dark) switch from the top bar. The options menu turns the device

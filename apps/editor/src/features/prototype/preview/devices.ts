@@ -254,6 +254,32 @@ export interface StageLayout {
   canRotate: boolean;
   /** Responsive: the sides can be dragged. */
   resizable: boolean;
+  /**
+   * A phone or tablet: screens scroll the way they do on one, with no
+   * scrollbar taking width and a thin indicator only while scrolling.
+   * Otherwise they scroll like a browser window.
+   */
+  touch: boolean;
+  /**
+   * Room a screen can scroll into past its end, so nothing at its bottom
+   * stays under the frame's rounded corners.
+   */
+  safeBottom: number;
+}
+
+/** How far a frame's rounded bottom corners reach into the screen. */
+export function safeBottomOf(style: FrameStyle | "none"): number {
+  switch (style) {
+    case "phone-island":
+    case "phone-hole":
+      return 28;
+    case "phone":
+      return 20;
+    case "tablet":
+      return 12;
+    default:
+      return 0;
+  }
 }
 
 /** Where everything on the stage goes, and how big it shows. */
@@ -266,12 +292,14 @@ export function stageLayout(input: StageInput): StageLayout {
   let style: FrameStyle | "none" = "none";
   let canRotate = false;
   let resizable = false;
+  let kind: DeviceKind;
   switch (device.kind) {
     case "preset": {
       const preset = devicePreset(device.id) ?? DEVICES[0];
       if (!preset) throw new Error("No devices.");
       canRotate = preset.kind !== "desktop";
       const turn = canRotate && landscape;
+      kind = preset.kind;
       width = turn ? preset.height : preset.width;
       height = turn ? preset.width : preset.height;
       style = preset.frame;
@@ -282,6 +310,7 @@ export function stageLayout(input: StageInput): StageLayout {
     case "custom":
       width = clampSize(device.width, MIN_WIDTH, MAX_WIDTH);
       height = clampSize(device.height, MIN_HEIGHT, MAX_HEIGHT);
+      kind = kindOfWidth(width);
       style = frameForWidth(width);
       break;
     case "responsive": {
@@ -301,11 +330,14 @@ export function stageLayout(input: StageInput): StageLayout {
         scale: Math.min(1, roomWidth / width, roomHeight / height),
         canRotate: false,
         resizable,
+        touch: kindOfWidth(width) !== "desktop",
+        safeBottom: 0,
       };
     }
     default:
       width = Math.max(1, screen.width);
       height = designHeight(width, screen.height);
+      kind = kindOfWidth(width);
       style = frameForWidth(width);
   }
   const frame = frameMetrics(showFrame ? style : "none", landscape);
@@ -330,6 +362,8 @@ export function stageLayout(input: StageInput): StageLayout {
     scale: Math.max(0.05, scale),
     canRotate,
     resizable,
+    touch: kind !== "desktop",
+    safeBottom: safeBottomOf(frame.style),
   };
 }
 
