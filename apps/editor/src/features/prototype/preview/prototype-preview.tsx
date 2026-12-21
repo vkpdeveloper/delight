@@ -470,18 +470,23 @@ export function PrototypePreview({
   );
 
   // The screens take the keyboard as Preview opens, and focus goes back to
-  // where it was (the Preview button, say) once Preview closes.
+  // where it was (the Preview button, say) once Preview closes. The opener
+  // is kept once and a pending restore is cancelled on setup, so a replayed
+  // effect (StrictMode in development) never pulls focus out of Preview.
+  const opener = useRef<HTMLElement | null>(null);
+  const restoreFrame = useRef(0);
   useEffect(() => {
-    const before =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    window.cancelAnimationFrame(restoreFrame.current);
+    if (!opener.current && document.activeElement instanceof HTMLElement) {
+      opener.current = document.activeElement;
+    }
     rootRef.current
       ?.querySelector<HTMLElement>("[data-prototype-viewport]")
       ?.focus({ preventScroll: true });
     return () => {
+      const before = opener.current;
       if (!before) return;
-      window.requestAnimationFrame(() => {
+      restoreFrame.current = window.requestAnimationFrame(() => {
         if (before.isConnected && !before.closest("[inert]")) {
           before.focus({ preventScroll: true });
         }
@@ -628,8 +633,8 @@ export function PrototypePreview({
         style={{ translate: uiHidden ? "0 -12px" : "0 0" }}
       >
         {/* The buttons never shrink, so nothing slides over them in a
-            narrow window; only the title gives way. */}
-        <div className="flex flex-1 items-center gap-1">
+            narrow window; only the title gives way, however long it is. */}
+        <div className="flex shrink-0 items-center gap-1">
           <IconButton
             label="Close preview"
             icon={X}
@@ -643,6 +648,8 @@ export function PrototypePreview({
             aria-pressed={sidebarWanted}
             onClick={toggleSidebar}
           />
+        </div>
+        <div className="flex min-w-0 flex-1 items-center">
           <p className="ml-1 hidden min-w-0 items-baseline gap-1.5 truncate text-sm sm:flex">
             <span className="truncate text-muted-foreground">
               {journeyName}

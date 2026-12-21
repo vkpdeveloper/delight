@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TailwindSourceLoader } from "@/features/preview/types";
 import {
@@ -277,6 +278,33 @@ describe("PrototypePreview", () => {
     );
     press("ArrowRight", "ArrowRight");
     await waitFor(() => expect(showing(SCREENS.receipt)).toBeTruthy());
+  });
+
+  it("keeps focus in Preview when its effects run twice, as in StrictMode", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const { container, unmount } = render(
+      <StrictMode>
+        <PrototypePreview
+          source={shopSource()}
+          pages={shopPages()}
+          artboards={shopArtboards()}
+          start={SCREENS.home}
+          loadTailwind={neverLoads}
+          onClose={() => {}}
+          initialSettings={DEFAULT_SETTINGS}
+          reducedMotion
+        />
+      </StrictMode>,
+    );
+    const viewport = container.querySelector("[data-prototype-viewport]");
+    // Past the frame a replayed cleanup would have used.
+    await new Promise((done) => window.setTimeout(done, 50));
+    expect(document.activeElement).toBe(viewport);
+    unmount();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    opener.remove();
   });
 
   it("gives focus back to where it was when Preview closes", async () => {
