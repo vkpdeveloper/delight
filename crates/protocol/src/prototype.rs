@@ -24,6 +24,7 @@
 //! action when the pointer leaves or the press ends.
 
 use crate::ids::{ArtboardId, NodeId};
+use crate::library::{ComponentDefinition, ComponentPropType};
 use crate::model::ScalarValue;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -685,6 +686,47 @@ pub fn remap_screens(interactions: &mut [Interaction], copies: &BTreeMap<Artboar
     }
 }
 
+/// Whether a `set` of `name` to `value` fits an instance of `definition`:
+/// `name` is a variant axis and `value` one of its options, or `name` is a
+/// declared property and `value` of its type. The write engine refuses a
+/// new `set` that does not fit; undo and recovery leave one out.
+pub fn set_fits(definition: &ComponentDefinition, name: &str, value: &ScalarValue) -> bool {
+    if let Some(axis) = definition.variants.iter().find(|axis| axis.name == name) {
+        return matches!(value, ScalarValue::String(option)
+            if axis.options.iter().any(|known| &known.name == option));
+    }
+    definition
+        .properties
+        .iter()
+        .find(|property| property.name == name)
+        .is_some_and(|property| match (property.prop_type, value) {
+            (ComponentPropType::String, ScalarValue::String(_))
+            | (ComponentPropType::Boolean, ScalarValue::Bool(_)) => true,
+            (ComponentPropType::Number, ScalarValue::Number(number)) => number.is_finite(),
+            (ComponentPropType::Enum, ScalarValue::String(option)) => {
+                property.options.iter().any(|known| known == option)
+            }
+            _ => false,
+        })
+}
+
+/// Whether `name` can be toggled on an instance of `definition`: a variant
+/// axis with two options, a boolean property, or an enum property with two
+/// options.
+pub fn toggle_fits(definition: &ComponentDefinition, name: &str) -> bool {
+    if let Some(axis) = definition.variants.iter().find(|axis| axis.name == name) {
+        return axis.options.len() == 2;
+    }
+    definition
+        .properties
+        .iter()
+        .find(|property| property.name == name)
+        .is_some_and(|property| {
+            property.prop_type == ComponentPropType::Boolean
+                || (property.prop_type == ComponentPropType::Enum && property.options.len() == 2)
+        })
+}
+
 /// Whether `url` is an address `openUrl` accepts: an allowed scheme, no
 /// spaces or control characters, at most [`MAX_URL_BYTES`].
 pub fn is_allowed_url(url: &str) -> bool {
@@ -705,6 +747,29 @@ pub fn is_allowed_url(url: &str) -> bool {
         "http" | "https" => rest.starts_with("//") && rest.len() > 2,
         _ => true,
     }
+}
+
+/// Short key names a shortcut may use, with the `KeyboardEvent.key` value
+/// each stands for. Preview and the React export both read them this way.
+pub const SHORTCUT_KEY_ALIASES: &[(&str, &str)] = &[
+    ("Esc", "Escape"),
+    ("Space", " "),
+    ("Spacebar", " "),
+    ("Return", "Enter"),
+    ("Del", "Delete"),
+    ("Up", "ArrowUp"),
+    ("Down", "ArrowDown"),
+    ("Left", "ArrowLeft"),
+    ("Right", "ArrowRight"),
+];
+
+/// The `KeyboardEvent.key` value a shortcut's key name stands for: `Space`
+/// is `" "`, `Esc` is `Escape`; any other name stands for itself.
+pub fn shortcut_key(name: &str) -> &str {
+    SHORTCUT_KEY_ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == name)
+        .map_or(name, |(_, key)| key)
 }
 
 /// Modifier names a shortcut may start with.
@@ -1000,6 +1065,14 @@ mod tests {
         assert!(!is_allowed_url("https://exa mple.com"));
         assert!(!is_allowed_url("/relative"));
         assert!(!is_allowed_url("data:text/html,hi"));
+    }
+
+    #[test]
+    fn short_key_names_stand_for_keyboard_keys() {
+        assert_eq!(shortcut_key("Space"), " ");
+        assert_eq!(shortcut_key("Esc"), "Escape");
+        assert_eq!(shortcut_key("ArrowDown"), "ArrowDown");
+        assert_eq!(shortcut_key("k"), "k");
     }
 
     #[test]

@@ -50,9 +50,40 @@ export function layerPaths(root: Element): Map<string, HTMLElement> {
   return paths;
 }
 
-interface Shift {
-  dx: number;
-  dy: number;
+/**
+ * Where a layer must start on one axis: it maps its new box onto its old
+ * one, so a point `x` in the new layout starts at `old + scale * (x - start)`.
+ */
+interface AxisMap {
+  old: number;
+  start: number;
+  scale: number;
+}
+
+interface StartMap {
+  x: AxisMap;
+  y: AxisMap;
+}
+
+const IDENTITY: StartMap = {
+  x: { old: 0, start: 0, scale: 1 },
+  y: { old: 0, start: 0, scale: 1 },
+};
+
+/**
+ * The layer's own move and scale, given the map its nearest animated
+ * ancestor already applies to everything inside it. The ancestor's scale
+ * reaches the layer too, so the layer's own offset and scale are divided
+ * by it rather than added on top.
+ */
+function ownAxis(
+  want: AxisMap,
+  parent: AxisMap,
+): { move: number; scale: number } {
+  return {
+    move: parent.start - want.start + (want.old - parent.old) / parent.scale,
+    scale: want.scale / parent.scale,
+  };
 }
 
 /**
@@ -77,25 +108,38 @@ export function smartAnimate(
   };
   const before = layerPaths(fromRoot);
   const after = layerPaths(toRoot);
-  const shifts = new Map<Element, Shift>();
-  const fading = new Set<Element>();
-  let matched = 0;
+  // Measure every layer before any animation starts, since a running
+  // animation moves what getBoundingClientRect reports.
+  const layers: Array<{ element: HTMLElement; want: StartMap | null }> = [];
   for (const [path, element] of after) {
-    // The move an animated ancestor already gives this layer.
-    let inherited: Shift = { dx: 0, dy: 0 };
-    for (
-      let parent = element.parentElement;
-      parent && parent !== toRoot;
-      parent = parent.parentElement
-    ) {
-      const shift = shifts.get(parent);
-      if (shift) {
-        inherited = shift;
-        break;
-      }
-    }
     const old = before.get(path);
     if (!old) {
+      layers.push({ element, want: null });
+      continue;
+    }
+    const a = old.getBoundingClientRect();
+    const b = element.getBoundingClientRect();
+    layers.push({
+      element,
+      want: {
+        x: {
+          old: a.left,
+          start: b.left,
+          scale: b.width > 0 ? a.width / b.width : 1,
+        },
+        y: {
+          old: a.top,
+          start: b.top,
+          scale: b.height > 0 ? a.height / b.height : 1,
+        },
+      },
+    });
+  }
+  const animated = new Map<Element, StartMap>();
+  const fading = new Set<Element>();
+  let matched = 0;
+  for (const { element, want } of layers) {
+    if (!want) {
       // A new layer fades in, unless its parent layer already does.
       const parentLayer = element.parentElement?.closest("[data-node-id]");
       const parentFades = parentLayer ? fading.has(parentLayer) : false;
@@ -106,22 +150,31 @@ export function smartAnimate(
       continue;
     }
     matched += 1;
-    const a = old.getBoundingClientRect();
-    const b = element.getBoundingClientRect();
-    const dx = a.left - b.left;
-    const dy = a.top - b.top;
-    const own = { dx: dx - inherited.dx, dy: dy - inherited.dy };
-    const sx = b.width > 0 ? a.width / b.width : 1;
-    const sy = b.height > 0 ? a.height / b.height : 1;
-    const moved = Math.abs(own.dx) > 0.5 || Math.abs(own.dy) > 0.5;
-    const resized = Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01;
+    // The map an animated ancestor already gives this layer.
+    let inherited = IDENTITY;
+    for (
+      let parent = element.parentElement;
+      parent && parent !== toRoot;
+      parent = parent.parentElement
+    ) {
+      const map = animated.get(parent);
+      if (map) {
+        inherited = map;
+        break;
+      }
+    }
+    const x = ownAxis(want.x, inherited.x);
+    const y = ownAxis(want.y, inherited.y);
+    const moved = Math.abs(x.move) > 0.5 || Math.abs(y.move) > 0.5;
+    const resized =
+      Math.abs(x.scale - 1) > 0.01 || Math.abs(y.scale - 1) > 0.01;
     if (!moved && !resized) continue;
-    shifts.set(element, { dx, dy });
+    animated.set(element, want);
     element.animate(
       [
         {
           transformOrigin: "0 0",
-          transform: `translate(${own.dx}px, ${own.dy}px) scale(${sx}, ${sy})`,
+          transform: `translate(${x.move}px, ${y.move}px) scale(${x.scale}, ${y.scale})`,
         },
         { transformOrigin: "0 0", transform: "none" },
       ],

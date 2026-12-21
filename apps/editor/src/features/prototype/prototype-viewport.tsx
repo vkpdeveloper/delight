@@ -486,27 +486,27 @@ export function PrototypeViewport({
         !event.ctrlKey &&
         !event.altKey &&
         event.key !== "Escape";
-      if (!typing) {
-        const showing = showingVisits(state).reverse();
-        for (const visit of showing) {
-          for (const node of source.nodes(visit.artboardId) ?? []) {
-            for (const interaction of interactionsFor(node, "keyDown")) {
-              const trigger = interaction.trigger;
-              if (
-                trigger.kind === "keyDown" &&
-                matchesShortcut(trigger.shortcut, event)
-              ) {
-                event.preventDefault();
-                for (const each of interactionsFor(node, "keyDown")) {
-                  if (
-                    each.trigger.kind === "keyDown" &&
-                    each.trigger.shortcut === trigger.shortcut
-                  ) {
-                    runInteraction(visit.key, node.id, each, null);
-                  }
+      // Only the top screen hears keys: an open overlay holds the keyboard,
+      // the way a modal dialog does.
+      const top = showingVisits(state).at(-1);
+      if (!typing && top) {
+        for (const node of source.nodes(top.artboardId) ?? []) {
+          for (const interaction of interactionsFor(node, "keyDown")) {
+            const trigger = interaction.trigger;
+            if (
+              trigger.kind === "keyDown" &&
+              matchesShortcut(trigger.shortcut, event)
+            ) {
+              event.preventDefault();
+              for (const each of interactionsFor(node, "keyDown")) {
+                if (
+                  each.trigger.kind === "keyDown" &&
+                  each.trigger.shortcut === trigger.shortcut
+                ) {
+                  runInteraction(top.key, node.id, each, null);
                 }
-                return;
               }
+              return;
             }
           }
         }
@@ -525,8 +525,13 @@ export function PrototypeViewport({
   };
 
   // Screens that wait a while before moving on: timers start when a visit
-  // shows (and its layers have arrived) and stop when it goes.
+  // shows (and its layers have arrived) and stop when it goes. A timer that
+  // ends while an overlay covers its screen waits until the overlay closes,
+  // so a splash never moves on under a dialog people are reading.
   const timers = useRef(new Map<number, number[]>());
+  const waiting = useRef(
+    new Map<number, { nodeId: NodeId; interaction: Interaction }[]>(),
+  );
   useEffect(() => {
     const showing = showingVisits(state);
     const keys = new Set(showing.map((visit) => visit.key));
@@ -534,6 +539,14 @@ export function PrototypeViewport({
       if (keys.has(key)) continue;
       for (const timer of list) window.clearTimeout(timer);
       timers.current.delete(key);
+      waiting.current.delete(key);
+    }
+    for (const [key, list] of waiting.current) {
+      if (isCovered(state, key)) continue;
+      waiting.current.delete(key);
+      for (const { nodeId, interaction } of list) {
+        runInteraction(key, nodeId, interaction, null);
+      }
     }
     for (const visit of showing) {
       if (timers.current.has(visit.key)) continue;
@@ -545,7 +558,14 @@ export function PrototypeViewport({
           if (interaction.trigger.kind !== "afterDelay") continue;
           list.push(
             window.setTimeout(() => {
-              if (!showingVisit(player.getState(), visit.key)) return;
+              const now = player.getState();
+              if (!showingVisit(now, visit.key)) return;
+              if (isCovered(now, visit.key)) {
+                const list = waiting.current.get(visit.key) ?? [];
+                list.push({ nodeId: node.id, interaction });
+                waiting.current.set(visit.key, list);
+                return;
+              }
               runInteraction(visit.key, node.id, interaction, null);
             }, interaction.trigger.delayMs),
           );

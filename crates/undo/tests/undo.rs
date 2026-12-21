@@ -343,6 +343,13 @@ impl Source for Reader<'_> {
         Ok(self.world.writer.read(|doc| doc.variables()))
     }
 
+    fn component(
+        &self,
+        id: &delight_protocol::ComponentId,
+    ) -> Result<Option<delight_protocol::ComponentDefinition>, ProtocolError> {
+        Ok(self.world.writer.read(|doc| doc.component(id)))
+    }
+
     fn actor(&self, id: &ActorId) -> Option<Actor> {
         [&self.world.maya, &self.world.amber]
             .into_iter()
@@ -1285,6 +1292,89 @@ mod prototypes {
         let error = conflict(world.undo(&world.maya));
         assert!(error.message.contains("Amber Falcon"), "{error}");
         assert_eq!(interactions(&world, &ids.card), vec![show(&ids.sidebar)]);
+    }
+
+    #[test]
+    fn a_set_its_component_no_longer_takes_stays_out() {
+        use delight_protocol::{
+            ComponentDefinition, CreateComponent, InstanceData, ScalarValue, SetValue,
+            UpdateComponent,
+        };
+        let world = World::new();
+        let ids = &world.ids;
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../protocol/fixtures/component-button.json"
+        ))
+        .unwrap();
+        let mut button: ComponentDefinition =
+            serde_json::from_value(fixture["value"].clone()).unwrap();
+        button.specimen_artboard_id = None;
+        world.write(
+            &world.amber,
+            "Add the button",
+            vec![Op::CreateComponent(CreateComponent {
+                definition: Box::new(button.clone()),
+            })],
+        );
+        let id = NodeId::generate();
+        let set = click(Action::Set(SetValue {
+            node_id: None,
+            name: "size".into(),
+            value: ScalarValue::String("lg".into()),
+        }));
+        world.write(
+            &world.maya,
+            "Add a button",
+            vec![Op::InsertNodes(InsertNodes {
+                parent: Parent {
+                    artboard_id: ids.board.clone(),
+                    node_id: None,
+                },
+                position: Position::End,
+                nodes: vec![NewNode {
+                    id: Some(id.clone()),
+                    parent_id: None,
+                    kind: NodeKind::Instance,
+                    name: "Buy".into(),
+                    props: BTreeMap::new(),
+                    instance: Some(InstanceData {
+                        component_id: button.id.clone(),
+                        variants: BTreeMap::new(),
+                        props: BTreeMap::from([(
+                            "label".to_owned(),
+                            ScalarValue::String("Buy".into()),
+                        )]),
+                    }),
+                    slot: None,
+                    interactions: vec![set.clone(), show(&ids.title)],
+                }],
+            })],
+        );
+        world.write(
+            &world.maya,
+            "Delete the button",
+            vec![Op::DeleteNodes(DeleteNodes {
+                node_ids: vec![id.clone()],
+            })],
+        );
+        // The axis `size` becomes `scale`, so `set size` no longer fits.
+        let mut renamed = button.clone();
+        for axis in &mut renamed.variants {
+            if axis.name == "size" {
+                axis.name = "scale".into();
+            }
+        }
+        world.write(
+            &world.amber,
+            "Rename size",
+            vec![Op::UpdateComponent(UpdateComponent {
+                definition: Box::new(renamed),
+                migration: None,
+            })],
+        );
+
+        world.undo(&world.maya).unwrap();
+        assert_eq!(interactions(&world, &id), vec![show(&ids.title)]);
     }
 
     #[test]

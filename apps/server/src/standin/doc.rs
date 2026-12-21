@@ -1125,7 +1125,11 @@ impl Doc {
                         slot: new.slot.clone(),
                         last_edited_by: None,
                         last_edited_revision: 0,
-                        interactions: new.interactions.clone(),
+                        interactions: new
+                            .interactions
+                            .iter()
+                            .map(delight_protocol::Interaction::normalized)
+                            .collect(),
                     };
                     self.put_node(t, node, actor);
                 }
@@ -1136,7 +1140,10 @@ impl Doc {
                 self.locked(index, &node.artboard_id)?;
                 if node.locked
                     && op.locked != Some(false)
-                    && (!op.set.is_empty() || !op.unset.is_empty() || op.name.is_some())
+                    && (!op.set.is_empty()
+                        || !op.unset.is_empty()
+                        || op.name.is_some()
+                        || op.interactions.is_some())
                 {
                     return Err(op_error(
                         index,
@@ -1776,5 +1783,58 @@ mod tests {
         let back = Doc::from_saved(serde_json::from_str(&saved).unwrap());
         assert_eq!(back.node_count(), 1);
         assert_eq!(back.project.id, doc.project.id);
+    }
+    #[test]
+    fn locked_layers_keep_their_interactions() {
+        let (mut doc, actor, artboard) = setup();
+        let id = NodeId::generate();
+        let mut button = new_node("Pay", NodeKind::Frame);
+        button.id = Some(id.clone());
+        let back: delight_protocol::Interaction = serde_json::from_str(
+            r#"{"trigger":{"kind":"click"},"action":{"kind":"back","transition":{"animation":"dissolve"}}}"#,
+        )
+        .unwrap();
+        button.interactions = vec![back.clone()];
+        let insert = request(
+            &doc,
+            vec![Op::InsertNodes(InsertNodes {
+                parent: Parent {
+                    artboard_id: artboard.clone(),
+                    node_id: None,
+                },
+                position: Position::End,
+                nodes: vec![button],
+            })],
+            &[(&artboard, 1)],
+        );
+        doc.apply(&insert, &actor, "").unwrap();
+        // Inserted interactions are stored with their defaults filled in.
+        let stored = &doc.node_in(0, &id).unwrap().interactions;
+        assert_eq!(stored, &vec![back.normalized()]);
+
+        let patch = |doc: &Doc, locked: Option<bool>, interactions: Option<Vec<_>>| {
+            let revision = doc.artboards[&artboard].revision;
+            request(
+                doc,
+                vec![Op::PatchNode(PatchNode {
+                    node_id: id.clone(),
+                    name: None,
+                    visible: None,
+                    locked,
+                    set: BTreeMap::new(),
+                    unset: vec![],
+                    interactions,
+                })],
+                &[(&artboard, revision)],
+            )
+        };
+        let lock = patch(&doc, Some(true), None);
+        doc.apply(&lock, &actor, "").unwrap();
+        let clear = patch(&doc, None, Some(vec![]));
+        assert_eq!(
+            doc.apply(&clear, &actor, "").unwrap_err().code,
+            ErrorCode::Locked
+        );
+        assert_eq!(doc.node_in(0, &id).unwrap().interactions.len(), 1);
     }
 }

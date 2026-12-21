@@ -146,6 +146,9 @@ for an element that had some removes them, exactly as leaving out its
   itself point at the copy, and a duplicated page's screens link to each
   other. A duplicated artboard does not start the original's flow again; a
   duplicated page keeps its flows.
+- Undo, and restoring a layer from history, put interactions back only where
+  they still fit: a link to a screen or layer that is gone stays out, and so
+  does a `set` or `toggle` the instance's component no longer takes.
 
 ## 3. Reading a prototype
 
@@ -171,7 +174,9 @@ local component state.
 Preview plays the prototype. It starts at the selected screen (or the flow
 the person picks), runs every trigger, keeps a history for Back, stacks
 overlays with their backdrop, and animates each change with its transition.
-In-screen changes apply to the real rendered components. Restart goes back to
+In-screen changes apply to the real rendered components. Keys reach only the
+top screen or overlay, and an `afterDelay` on a screen covered by an overlay
+waits until the overlay closes. Restart goes back to
 the flow's first screen. Leaving Preview throws the session away, like every
 preview state.
 

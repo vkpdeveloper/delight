@@ -12,10 +12,11 @@ use crate::record::{Entity, Record, describe_field};
 use crate::snapshot::{Snapshot, Source};
 use crate::step::{Step, Touch};
 use delight_protocol::{
-    ActorId, ArtboardId, CreateArtboard, CreatePage, CreateVariable, DeleteArtboard, DeleteNodes,
-    DeletePage, DeleteVariable, ErrorCode, Expectations, InsertNodes, Interaction, MoveArtboard,
-    MoveNodes, MovePage, NewNode, Node, NodeId, Op, OpScope, PageId, Parent, PatchNode, PropKey,
-    ProtocolError, RenamePage, RenameProject, SetInstance, UpdateArtboard, UpdateVariable,
+    Action, ActorId, ArtboardId, CreateArtboard, CreatePage, CreateVariable, DeleteArtboard,
+    DeleteNodes, DeletePage, DeleteVariable, ErrorCode, Expectations, InsertNodes, Interaction,
+    MoveArtboard, MoveNodes, MovePage, NewNode, Node, NodeId, Op, OpScope, PageId, Parent,
+    PatchNode, PropKey, ProtocolError, RenamePage, RenameProject, SetInstance, UpdateArtboard,
+    UpdateVariable,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -102,10 +103,31 @@ pub fn snapshot_for<S: Source + ?Sized>(
                     }
                 }
                 // Undo writes an interaction back only while the layer it
-                // names exists, so it has to know where those layers are.
+                // names exists, so it has to know where those layers are,
+                // and only while a `set` or `toggle` still fits its
+                // instance, so it reads those instances' definitions.
                 if let Some(Record::Node(node)) = &touch.before {
                     for target in node.interactions.iter().filter_map(Interaction::node) {
                         snapshot.find_node(source, target)?;
+                    }
+                    for interaction in &node.interactions {
+                        if !matches!(interaction.action, Action::Set(_) | Action::Toggle(_)) {
+                            continue;
+                        }
+                        let target = match interaction.node() {
+                            None => Some(node.clone()),
+                            Some(id) => snapshot.node(id).cloned(),
+                        };
+                        let component = target
+                            .as_ref()
+                            .and_then(|target| target.instance.as_ref())
+                            .map(|instance| instance.component_id.clone());
+                        if let Some(id) = component
+                            && !snapshot.components.contains_key(&id)
+                            && let Some(definition) = source.component(&id)?
+                        {
+                            snapshot.components.insert(id, definition);
+                        }
                     }
                 }
                 snapshot.find_node(source, id)?;
@@ -320,10 +342,38 @@ impl<'a> Builder<'a> {
                 let layer = interaction
                     .node()
                     .is_none_or(|id| self.exists_after_undo(&Entity::Node(id.clone())));
-                kept || (screen && layer)
+                kept || (screen && layer && self.value_change_fits(old, interaction))
             })
             .cloned()
             .collect()
+    }
+
+    /// Whether a `set` or `toggle` still fits the instance it changes, as
+    /// the write engine will check. Other interactions always fit.
+    fn value_change_fits(&self, old: &Node, interaction: &Interaction) -> bool {
+        let (name, value) = match &interaction.action {
+            Action::Set(action) => (&action.name, Some(&action.value)),
+            Action::Toggle(action) => (&action.name, None),
+            _ => return true,
+        };
+        let target = match interaction.node() {
+            None => Some(old.clone()),
+            Some(id) => match self.touches.get(&Entity::Node(id.clone())) {
+                Some(touch) => node(&touch.before).cloned(),
+                None => self.snapshot.node(id).cloned(),
+            },
+        };
+        let Some(definition) = target
+            .as_ref()
+            .and_then(|target| target.instance.as_ref())
+            .and_then(|instance| self.snapshot.components.get(&instance.component_id))
+        else {
+            return false;
+        };
+        match value {
+            Some(value) => delight_protocol::set_fits(definition, name, value),
+            None => delight_protocol::toggle_fits(definition, name),
+        }
     }
 
     // ---- Checks ----

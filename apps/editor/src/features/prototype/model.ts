@@ -22,6 +22,7 @@ import {
   type Page,
   type PageId,
   type ScalarValue,
+  shortcutKey,
   type Transition,
   type TriggerKind,
 } from "@delight/protocol";
@@ -280,18 +281,6 @@ export interface KeyPress {
   shiftKey: boolean;
 }
 
-const KEY_ALIASES: Record<string, string> = {
-  Esc: "Escape",
-  Space: " ",
-  Spacebar: " ",
-  Return: "Enter",
-  Del: "Delete",
-  Up: "ArrowUp",
-  Down: "ArrowDown",
-  Left: "ArrowLeft",
-  Right: "ArrowRight",
-};
-
 /**
  * Whether a key press is a shortcut such as `Escape`, `ArrowRight`, `k`,
  * `Mod+K` or `Shift+Enter`. `Mod` is Command on a Mac and Control elsewhere.
@@ -306,7 +295,7 @@ export function matchesShortcut(
   if (shortcut === "") return false;
   const parts = shortcut === "+" ? ["+"] : shortcut.split("+");
   const named = parts.pop() ?? "";
-  const key = KEY_ALIASES[named] ?? named;
+  const key = shortcutKey(named);
   const wants = { meta: false, ctrl: false, alt: false, shift: false };
   for (const modifier of parts) {
     switch (modifier) {

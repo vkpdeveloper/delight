@@ -611,6 +611,11 @@ impl<'a> Planner<'a> {
                     &artboard.id,
                     &new_artboard,
                     self.current,
+                    &ValueTargets {
+                        recovered: &source.nodes,
+                        historical: self.historical,
+                        remap: &remap,
+                    },
                 ),
             })
             .collect();
@@ -953,6 +958,7 @@ fn recovered_interactions(
     source: &ArtboardId,
     copy: &ArtboardId,
     current: &ProjectState,
+    values: &ValueTargets<'_>,
 ) -> Vec<Interaction> {
     if node.interactions.is_empty() {
         return Vec::new();
@@ -974,13 +980,67 @@ fn recovered_interactions(
                             .any(|snapshot| snapshot.node(id).is_some())
                 }
             };
-            screen && layer
+            screen && layer && values.fits(node, interaction, current)
         })
         .cloned()
         .collect();
     delight_protocol::remap_interactions(&mut list, node_ids);
     delight_protocol::remap_screens(&mut list, &BTreeMap::from([(source.clone(), copy.clone())]));
     list
+}
+
+/// What a recovered `set` or `toggle` is checked against: the instance it
+/// changes, from the recovered artboard or the project today, and the
+/// definition that instance will link to after the write (an imported copy
+/// of the historical one, or today's).
+struct ValueTargets<'a> {
+    recovered: &'a [Node],
+    historical: &'a Library,
+    remap: &'a Remap,
+}
+
+impl ValueTargets<'_> {
+    /// Whether a `set` or `toggle` still fits; any other interaction does.
+    fn fits(&self, node: &Node, interaction: &Interaction, current: &ProjectState) -> bool {
+        let (name, value) = match &interaction.action {
+            delight_protocol::Action::Set(action) => (&action.name, Some(&action.value)),
+            delight_protocol::Action::Toggle(action) => (&action.name, None),
+            _ => return true,
+        };
+        let target = match interaction.node() {
+            None => Some(node),
+            Some(id) => self.recovered.iter().find(|n| n.id == *id).or_else(|| {
+                current
+                    .artboards
+                    .iter()
+                    .find_map(|snapshot| snapshot.node(id))
+            }),
+        };
+        let recovered = target.is_some_and(|t| self.recovered.iter().any(|n| n.id == t.id));
+        let Some(component) = target
+            .and_then(|target| target.instance.as_ref())
+            .map(|instance| &instance.component_id)
+        else {
+            return false;
+        };
+        let definition = if recovered && self.remap.components.contains_key(component) {
+            self.historical
+                .components
+                .iter()
+                .find(|c| &c.id == component)
+        } else {
+            current
+                .library
+                .components
+                .iter()
+                .find(|c| &c.id == component)
+        };
+        match (definition, value) {
+            (Some(definition), Some(value)) => delight_protocol::set_fits(definition, name, value),
+            (Some(definition), None) => delight_protocol::toggle_fits(definition, name),
+            (None, _) => false,
+        }
+    }
 }
 
 /// Where the copy goes: right of the rightmost artboard on the page, level

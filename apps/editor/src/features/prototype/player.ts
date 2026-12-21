@@ -390,6 +390,9 @@ export function swapOverlay(
     key: state.nextKey,
     artboardId,
     state: EMPTY_SCREEN_STATE,
+    // The swap itself plays `transition`, or none. The overlay still sits
+    // where the first one came in, so closing it leaves the same way: a
+    // swapped bottom sheet still slides down.
     arrival: transition ?? top.arrival,
   };
   return {

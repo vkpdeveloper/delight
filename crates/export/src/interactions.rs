@@ -353,7 +353,7 @@ fn key_condition(shortcut: &str) -> (String, bool, bool) {
     } else {
         let mut parts: Vec<&str> = shortcut.split('+').collect();
         let key = parts.pop().unwrap_or_default();
-        (key, parts)
+        (delight_protocol::shortcut_key(key), parts)
     };
     let mut conditions: Vec<String> = modifiers
         .iter()
@@ -1014,6 +1014,20 @@ mod tests {
                 false
             )
         );
+    }
+
+    #[test]
+    fn short_key_names_become_keyboard_keys() {
+        let (condition, prevent, typing) = key_condition("Space");
+        assert_eq!(condition, "event.key === \" \" && !isTyping(event)");
+        assert!(!prevent);
+        assert!(typing);
+        let (condition, prevent, _) = key_condition("Mod+Esc");
+        assert_eq!(
+            condition,
+            "(event.metaKey || event.ctrlKey) && event.key === \"Escape\""
+        );
+        assert!(prevent);
     }
 
     #[test]

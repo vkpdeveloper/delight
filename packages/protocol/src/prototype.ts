@@ -294,6 +294,29 @@ export function isAllowedUrl(url: string): boolean {
   return true;
 }
 
+/**
+ * Short key names a shortcut may use, with the `KeyboardEvent.key` value each
+ * stands for. Preview and the React export both read them this way.
+ */
+export const SHORTCUT_KEY_ALIASES: Readonly<Record<string, string>> = {
+  Esc: "Escape",
+  Space: " ",
+  Spacebar: " ",
+  Return: "Enter",
+  Del: "Delete",
+  Up: "ArrowUp",
+  Down: "ArrowDown",
+  Left: "ArrowLeft",
+  Right: "ArrowRight",
+};
+
+/** The `KeyboardEvent.key` value a shortcut's key name stands for. */
+export function shortcutKey(name: string): string {
+  return Object.hasOwn(SHORTCUT_KEY_ALIASES, name)
+    ? (SHORTCUT_KEY_ALIASES[name] ?? name)
+    : name;
+}
+
 /** Whether `shortcut` is a key name after optional `+`-joined modifiers. */
 export function isValidShortcut(shortcut: string): boolean {
   if (shortcut === "" || [...shortcut].length > MAX_SHORTCUT_CHARS)
