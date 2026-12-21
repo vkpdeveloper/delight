@@ -142,11 +142,13 @@ async fn verify(args: Args) -> Result<bool> {
     let report = integrity::check(&label, &acks, &stored);
     write_json(&out.join(format!("integrity-{label}.json")), &report)?;
     eprintln!(
-        "Integrity {label}: {} acknowledged writes, {} checkpoints, {} layers compared; \
-         {} lost writes, {} lost checkpoints, {} silent conflicts: {}",
+        "Integrity {label}: {} acknowledged writes, {} checkpoints, {} layers compared, \
+         {} frames' child order compared; {} lost writes, {} lost checkpoints, \
+         {} silent conflicts: {}",
         report.acknowledged_writes,
         report.acknowledged_checkpoints,
         report.nodes_checked,
+        report.orders_checked,
         report.lost_writes,
         report.lost_checkpoints,
         report.silent_conflicts,
