@@ -1,0 +1,38 @@
+[
+  {
+    "label": "Removing the Billing placeholder",
+    "document": true,
+    "ops": [
+      {
+        "op": "deleteArtboard",
+        "artboardId": "ab_billing0001"
+      }
+    ]
+  },
+  {
+    "label": "Building the Profile screen",
+    "artboards": [
+      "ab_profile0001"
+    ],
+    "ops": [
+      {
+        "op": "replaceTsx",
+        "nodeId": "n_profilemain1",
+        "tsx": "<main data-id=\"n_profilemain1\" data-name=\"Main\" className=\"flex flex-col gap-6 p-6 bg-background\">\n  <header data-name=\"Header\" className=\"flex flex-col gap-1\">\n    <h1 data-id=\"n_profilename1\" data-name=\"Title\" className=\"text-2xl font-semibold text-foreground\">Profile</h1>\n    <p data-name=\"Subtitle\" className=\"text-sm text-muted-foreground\">How you appear to your team in Atom.</p>\n  </header>\n  <Card data-name=\"Personal details\">\n    <CardHeader>\n      <CardTitle>Personal details</CardTitle>\n      <CardDescription>Your name and email are shown on everything you share.</CardDescription>\n    </CardHeader>\n    <CardContent>\n      <div data-name=\"Fields\" className=\"flex flex-col gap-4\">\n        <div data-name=\"Name field\" className=\"flex flex-col gap-2\">\n          <Label>Full name</Label>\n          <Input defaultValue=\"Ada Lovelace\" />\n        </div>\n        <div data-name=\"Email field\" className=\"flex flex-col gap-2\">\n          <Label>Email</Label>\n          <Input defaultValue=\"ada@atom.example\" />\n        </div>\n      </div>\n    </CardContent>\n    <CardFooter>\n      <div data-name=\"Actions\" className=\"flex w-full justify-end gap-2\">\n        <Button variant=\"outline\" label=\"Cancel\" />\n        <Button variant=\"default\" label=\"Save profile\" />\n      </div>\n    </CardFooter>\n  </Card>\n  <Card data-name=\"Role\">\n    <CardHeader>\n      <CardTitle>Role</CardTitle>\n      <CardDescription>Admins can invite people and change workspace settings.</CardDescription>\n    </CardHeader>\n    <CardContent>\n      <div data-name=\"Role row\" className=\"flex items-center justify-between gap-4\">\n        <p data-name=\"Role name\" className=\"text-sm text-foreground\">Workspace admin</p>\n        <Badge variant=\"secondary\" label=\"Admin\" />\n      </div>\n    </CardContent>\n  </Card>\n</main>"
+      }
+    ]
+  },
+  {
+    "label": "Building the Settings screen",
+    "artboards": [
+      "ab_settings001"
+    ],
+    "ops": [
+      {
+        "op": "replaceTsx",
+        "nodeId": "n_settingsmain",
+        "tsx": "<main data-id=\"n_settingsmain\" data-name=\"Main\" className=\"flex flex-col gap-6 p-6 bg-background\">\n  <header data-name=\"Header\" className=\"flex flex-col gap-1\">\n    <h1 data-id=\"n_settingstitl\" data-name=\"Title\" className=\"text-2xl font-semibold text-foreground\">Settings</h1>\n    <p data-name=\"Subtitle\" className=\"text-sm text-muted-foreground\">Notifications and security for your account.</p>\n  </header>\n  <Card data-name=\"Notifications\">\n    <CardHeader>\n      <CardTitle>Notifications</CardTitle>\n      <CardDescription>Choose what Atom emails you about.</CardDescription>\n    </CardHeader>\n    <CardContent>\n      <div data-name=\"Rows\" className=\"flex flex-col gap-4\">\n        <div data-name=\"Product updates\" className=\"flex items-center justify-between gap-4\">\n          <Label>Product updates</Label>\n          <Switch defaultChecked />\n        </div>\n        <Separator />\n        <div data-name=\"Security alerts\" className=\"flex items-center justify-between gap-4\">\n          <Label>Security alerts</Label>\n          <Switch defaultChecked />\n        </div>\n      </div>\n    </CardContent>\n  </Card>\n  <Card data-name=\"Security\">\n    <CardHeader>\n      <CardTitle>Security</CardTitle>\n      <CardDescription>Sign out of Atom on every other device.</CardDescription>\n    </CardHeader>\n    <CardFooter>\n      <div data-name=\"Actions\" className=\"flex w-full justify-end gap-2\">\n        <Button variant=\"destructive\" label=\"Sign out everywhere\" />\n      </div>\n    </CardFooter>\n  </Card>\n</main>"
+      }
+    ]
+  }
+]
