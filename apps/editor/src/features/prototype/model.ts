@@ -70,7 +70,7 @@ function scalarWords(value: ScalarValue): string {
  * `describe` gives agents: `Click “Pay now” → go to Receipt (push from the
  * right)`. `on` names the layer the interaction is on.
  */
-export function describe(
+export function describeInteraction(
   interaction: Interaction,
   on: string,
   names: PrototypeNames,
@@ -535,7 +535,11 @@ export function choreography(transition: Transition): Choreography {
     case "moveIn":
       return { enterFrom: towards(from, 1), exitTo: AT_REST, enterOnTop: true };
     case "moveOut":
-      return { enterFrom: AT_REST, exitTo: towards(away, 1), enterOnTop: false };
+      return {
+        enterFrom: AT_REST,
+        exitTo: towards(away, 1),
+        enterOnTop: false,
+      };
     case "dissolve":
     case "smart":
       return {

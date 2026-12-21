@@ -136,7 +136,7 @@ struct Checker<'c, 'a> {
 
 /// What looking up a layer found.
 enum Lookup {
-    Found(Node),
+    Found(Box<Node>),
     Missing,
     /// Nothing can tell: the layer is not among the run's nodes and no
     /// project lookup was given.
@@ -152,10 +152,12 @@ impl Checker<'_, '_> {
 
     fn layer(&self, id: &NodeId) -> Lookup {
         if let Some(node) = self.local.get(id) {
-            return Lookup::Found((*node).clone());
+            return Lookup::Found(Box::new((*node).clone()));
         }
         match self.ctx.targets() {
-            Some(targets) => targets.node(id).map_or(Lookup::Missing, Lookup::Found),
+            Some(targets) => targets
+                .node(id)
+                .map_or(Lookup::Missing, |node| Lookup::Found(Box::new(node))),
             None => Lookup::Unknown,
         }
     }
@@ -225,7 +227,7 @@ impl Checker<'_, '_> {
         let instance = match target {
             None => self.node.clone(),
             Some(id) => match self.layer(id) {
-                Lookup::Found(node) => node,
+                Lookup::Found(node) => *node,
                 Lookup::Unknown => return None,
                 Lookup::Missing => {
                     return Some(format!(

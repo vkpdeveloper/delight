@@ -135,8 +135,10 @@ export interface RunResult {
   scrollTo?: { visitKey: number; nodeId: NodeId };
 }
 
-export const MISSING_SCREEN = "This link goes to a screen that no longer exists.";
-export const MISSING_LAYER = "This interaction names a layer that no longer exists.";
+export const MISSING_SCREEN =
+  "This link goes to a screen that no longer exists.";
+export const MISSING_LAYER =
+  "This interaction names a layer that no longer exists.";
 
 /** A player at the start of a screen. */
 export function startPlayer(start: ArtboardId): PlayerState {
@@ -439,7 +441,10 @@ export function runAction(
         return { state: withNotice(state, MISSING_SCREEN) };
       }
       const next = navigate(state, action.artboardId, action.transition);
-      return { state: next, undo: { kind: "back", key: currentVisit(next).key } };
+      return {
+        state: next,
+        undo: { kind: "back", key: currentVisit(next).key },
+      };
     }
     case "back":
       return { state: back(state, action.transition) };
@@ -465,7 +470,9 @@ export function runAction(
       if (!ctx.hasScreen(action.artboardId)) {
         return { state: withNotice(state, MISSING_SCREEN) };
       }
-      return { state: swapOverlay(state, action.artboardId, action.transition) };
+      return {
+        state: swapOverlay(state, action.artboardId, action.transition),
+      };
     }
     case "closeOverlay":
       return { state: closeOverlay(state, action.transition) };
@@ -490,11 +497,7 @@ export function runAction(
       const before = visit.state.visible[action.nodeId];
       const shown = before ?? node.visible;
       const visible =
-        action.kind === "show"
-          ? true
-          : action.kind === "hide"
-            ? false
-            : !shown;
+        action.kind === "show" ? true : action.kind === "hide" ? false : !shown;
       return {
         state: withVisitState(
           state,

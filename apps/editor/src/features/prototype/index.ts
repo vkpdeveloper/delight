@@ -8,9 +8,9 @@
 // Chrome such as Back, Restart and flows sits outside, in `PlayerControls`.
 
 export {
+  buildConnections,
   type Connection,
   type Connector,
-  buildConnections,
   connectorPath,
   PrototypeConnections,
   type PrototypeConnectionsProps,
@@ -26,13 +26,13 @@ export {
   screenGroups,
 } from "./edit";
 export {
-  describe,
+  describeInteraction,
   type FlowEntry,
   flowsOf,
   hotspotIds,
   matchesShortcut,
-  patchNodes,
   type PrototypeNames,
+  patchNodes,
 } from "./model";
 export {
   canGoBack,
@@ -45,9 +45,9 @@ export {
 export { PlayerControls, type PlayerControlsProps } from "./player-controls";
 export { PrototypePanel, type PrototypePanelProps } from "./prototype-panel";
 export {
-  placeOverlay,
   PrototypeViewport,
   type PrototypeViewportProps,
+  placeOverlay,
 } from "./prototype-viewport";
 export {
   type PrototypePlayer,

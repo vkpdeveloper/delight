@@ -140,18 +140,19 @@ describe("PrototypeViewport", () => {
 
   it("stays put and says so when a link goes to a missing screen", async () => {
     const nodes = shopNodes();
-    const home = (nodes[SCREENS.home] ?? []).map((node): Node =>
-      node.id === LAYERS.pay
-        ? {
-            ...node,
-            interactions: [
-              {
-                trigger: { kind: "click" },
-                action: { kind: "navigate", artboardId: "ab_gone00001" },
-              },
-            ],
-          }
-        : node,
+    const home = (nodes[SCREENS.home] ?? []).map(
+      (node): Node =>
+        node.id === LAYERS.pay
+          ? {
+              ...node,
+              interactions: [
+                {
+                  trigger: { kind: "click" },
+                  action: { kind: "navigate", artboardId: "ab_gone00001" },
+                },
+              ],
+            }
+          : node,
     );
     const { layer, showing } = setup(
       shopSource({ ...nodes, [SCREENS.home]: home }),

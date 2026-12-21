@@ -40,7 +40,13 @@ describe("pending prototype writes", () => {
   it("removes them all for an empty list, and keeps them when left out", () => {
     const { artboard, nodes } = home();
     const cleared = overlayArtboard(artboard, nodes, [
-      { op: "patchNode", nodeId: LAYERS.pay, set: {}, unset: [], interactions: [] },
+      {
+        op: "patchNode",
+        nodeId: LAYERS.pay,
+        set: {},
+        unset: [],
+        interactions: [],
+      },
     ]);
     expect(cleared.nodes?.get(LAYERS.pay)?.interactions).toBeUndefined();
     const renamed = overlayArtboard(artboard, nodes, [

@@ -16,12 +16,12 @@ import { assetPath } from "@/data/live/assets";
 import { useLiveSession, useLiveView } from "@/data/live/context";
 import type { LiveSession, LiveView } from "@/data/live/session";
 import type { Box, CanvasTransform } from "@/features/presence";
+import { useReducedMotion } from "@/features/preview/motion";
+import { effectiveModes } from "@/features/preview/tokens";
 import {
   PreviewToolbar,
   type ToolbarCollection,
 } from "@/features/preview/toolbar";
-import { useReducedMotion } from "@/features/preview/motion";
-import { effectiveModes } from "@/features/preview/tokens";
 import type { ModeChoice } from "@/features/preview/types";
 import type { CanvasInsets } from "@/shell/canvas-contract";
 import { useEditor, useEditorState } from "@/shell/context";
@@ -59,7 +59,11 @@ function liveNodes(
 ): readonly Node[] | undefined {
   const map = view.nodes.get(artboardId);
   if (map && map.size > 0) return nodeArray(map);
-  return session.hasNodes(artboardId) ? (map ? nodeArray(map) : NO_NODES) : undefined;
+  return session.hasNodes(artboardId)
+    ? map
+      ? nodeArray(map)
+      : NO_NODES
+    : undefined;
 }
 
 /** The live project as a prototype source. */
@@ -205,8 +209,7 @@ function PrototypeStage({ start }: { start: ArtboardId }) {
     observer.observe(stage);
     return () => observer.disconnect();
   }, []);
-  const scale =
-    room && room.width > 0 ? Math.min(1, room.width / width) : 1;
+  const scale = room && room.width > 0 ? Math.min(1, room.width / width) : 1;
   const deviceHeight = first?.height ?? current?.height ?? 800;
   const height =
     room && room.height > 0

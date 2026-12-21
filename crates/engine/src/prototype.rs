@@ -77,13 +77,11 @@ fn check_interaction(
                 ));
             }
         }
-        Trigger::AfterDelay(delay) => {
-            if delay.delay_ms > MAX_DELAY_MS {
-                return Err(invalid_op(
-                    join(&trigger_path, "delayMs"),
-                    format!("A delay may be at most {MAX_DELAY_MS} ms."),
-                ));
-            }
+        Trigger::AfterDelay(delay) if delay.delay_ms > MAX_DELAY_MS => {
+            return Err(invalid_op(
+                join(&trigger_path, "delayMs"),
+                format!("A delay may be at most {MAX_DELAY_MS} ms."),
+            ));
         }
         _ => {}
     }

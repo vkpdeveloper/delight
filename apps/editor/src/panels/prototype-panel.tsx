@@ -10,8 +10,8 @@ export function PrototypePanel() {
     >
       <p>Interactions and flows show here.</p>
       <p>
-        Select a layer to say what happens when people use it in Preview, or
-        an artboard to start a flow there.
+        Select a layer to say what happens when people use it in Preview, or an
+        artboard to start a flow there.
       </p>
     </section>
   );

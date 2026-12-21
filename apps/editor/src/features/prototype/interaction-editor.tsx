@@ -33,8 +33,8 @@ import {
 import { cn } from "@/lib/utils";
 import {
   ACTION_LABELS,
-  ANIMATION_LABELS,
   type ActionContext,
+  ANIMATION_LABELS,
   actionOf,
   actionTransition,
   defaultValueFor,
@@ -161,7 +161,8 @@ export function InteractionEditor({
 }: InteractionEditorProps) {
   const { trigger, action } = interaction;
   const id = (part: string) => `${idPrefix}-${part}`;
-  const setAction = (next: Action) => onChange({ ...interaction, action: next });
+  const setAction = (next: Action) =>
+    onChange({ ...interaction, action: next });
 
   const triggerChoices = TRIGGER_KINDS.map((kind) => ({
     value: kind,
@@ -470,7 +471,9 @@ function InstanceFields({
     candidates.find((node) => node.id === targetId) ??
     context.layers.find((node) => node.id === targetId);
   const definition = target ? definitionOf(context.library, target) : undefined;
-  const names = toggle ? toggleableNames(definition) : settableNames(definition);
+  const names = toggle
+    ? toggleableNames(definition)
+    : settableNames(definition);
   const entry = names.find((item) => item.name === action.name);
   const known = candidates.some((node) => node.id === targetId);
 
@@ -480,8 +483,7 @@ function InstanceFields({
     const next = toggle
       ? toggleableNames(definitionOf(context.library, node))
       : settableNames(definitionOf(context.library, node));
-    const first =
-      next.find((item) => item.name === action.name) ?? next[0];
+    const first = next.find((item) => item.name === action.name) ?? next[0];
     if (!first) return;
     onChange(
       instanceAction(
@@ -606,7 +608,9 @@ function ValueField({
         label="To"
         value={String(value)}
         validate={(text) =>
-          number && !Number.isFinite(Number(text.trim())) ? "A number." : undefined
+          number && !Number.isFinite(Number(text.trim()))
+            ? "A number."
+            : undefined
         }
         onCommit={(text) => onChange(number ? Number(text.trim()) : text)}
       />
@@ -704,7 +708,8 @@ function TransitionFields({
               }
               onCommit={(text) => {
                 const durationMs = wholeMs(text, MAX_DURATION_MS);
-                if (durationMs !== undefined) update({ ...transition, durationMs });
+                if (durationMs !== undefined)
+                  update({ ...transition, durationMs });
               }}
             />
           </Field>

@@ -29,12 +29,12 @@ import {
 } from "@/features/library";
 import { PagesPanel } from "@/features/pages";
 import { PresenceList } from "@/features/presence";
-import { LivePrototypeSlot } from "@/features/prototype/live";
 import {
   ComponentThumbnail,
   ThumbnailProvider,
   thumbnailModes,
 } from "@/features/preview";
+import { LivePrototypeSlot } from "@/features/prototype/live";
 import { TokensEditor, type TokenUsage } from "@/features/tokens";
 import { useEditor, useEditorState } from "@/shell/context";
 import type {

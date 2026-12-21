@@ -1,15 +1,21 @@
 import type { Interaction } from "@delight/protocol";
-import { describe as group, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { billingLibrary } from "@/features/preview/fixtures";
-import { LAYERS, SCREENS, shopArtboards, shopNodes, shopPages } from "./fixtures";
+import {
+  LAYERS,
+  SCREENS,
+  shopArtboards,
+  shopNodes,
+  shopPages,
+} from "./fixtures";
 import {
   choreography,
-  describe,
+  describeInteraction,
   flowsOf,
   hotspotIds,
   matchesShortcut,
-  patchNodes,
   type PrototypeNames,
+  patchNodes,
   toggledValue,
 } from "./model";
 
@@ -20,7 +26,7 @@ const names: PrototypeNames = {
 };
 
 function sentence(interaction: Interaction, on = "Pay now"): string {
-  return describe(interaction, on, names);
+  return describeInteraction(interaction, on, names);
 }
 
 const press = (key: string, mods: Partial<Record<string, boolean>> = {}) => ({
@@ -31,7 +37,7 @@ const press = (key: string, mods: Partial<Record<string, boolean>> = {}) => ({
   shiftKey: mods.shift ?? false,
 });
 
-group("describe", () => {
+describe("describe", () => {
   it("says a click and where it goes, with how it moves", () => {
     expect(
       sentence({
@@ -101,7 +107,7 @@ group("describe", () => {
   });
 });
 
-group("matchesShortcut", () => {
+describe("matchesShortcut", () => {
   it("matches keys, aliases and Mod by platform", () => {
     expect(matchesShortcut("Escape", press("Escape"))).toBe(true);
     expect(matchesShortcut("Esc", press("Escape"))).toBe(true);
@@ -119,7 +125,7 @@ group("matchesShortcut", () => {
   });
 });
 
-group("what a screen shows", () => {
+describe("what a screen shows", () => {
   it("marks layers people can point at", () => {
     const nodes = shopNodes()[SCREENS.home] ?? [];
     expect([...hotspotIds(nodes)].sort()).toEqual(
@@ -159,7 +165,7 @@ group("what a screen shows", () => {
   });
 });
 
-group("flows and motion", () => {
+describe("flows and motion", () => {
   it("lists flows in page order", () => {
     const flows = flowsOf(shopPages(), shopArtboards());
     expect(flows).toEqual([

@@ -52,8 +52,8 @@ import {
 import { DesignLinkSchema } from "./link";
 import { NodeKindSchema, NodeSchema, PageSchema, ProjectSchema } from "./model";
 import { OpSchema } from "./ops";
-import { FlowSchema, InteractionSchema } from "./prototype";
 import { EnforcementSchema, RuleConfigSchema } from "./policy";
+import { FlowSchema, InteractionSchema } from "./prototype";
 import {
   CheckStatusSchema,
   CheckSummarySchema,

@@ -329,12 +329,19 @@ function instanceAction(
     own[0] ?? instanceTargets(context.layers, context.library, toggle)[0];
   if (!target) return undefined;
   const definition = definitionOf(context.library, target);
-  const names = toggle ? toggleableNames(definition) : settableNames(definition);
+  const names = toggle
+    ? toggleableNames(definition)
+    : settableNames(definition);
   const first = names[0];
   if (!first) return undefined;
   const on = target.id === context.node.id ? {} : { nodeId: target.id };
   if (toggle) return { kind: "toggle", name: first.name, ...on };
-  return { kind: "set", name: first.name, value: defaultValueFor(first), ...on };
+  return {
+    kind: "set",
+    name: first.name,
+    value: defaultValueFor(first),
+    ...on,
+  };
 }
 
 /** The transition an action names, if it can name one. */
@@ -456,7 +463,8 @@ export function problemWith(interaction: Interaction): string | undefined {
     return `A delay is a whole number of milliseconds up to ${MAX_DELAY_MS}.`;
   }
   if (interaction.intent !== undefined) {
-    if (interaction.intent.trim() === "") return "Say what it means, or leave it empty.";
+    if (interaction.intent.trim() === "")
+      return "Say what it means, or leave it empty.";
     if ([...interaction.intent].length > MAX_INTENT_CHARS) {
       return `Keep the meaning to ${MAX_INTENT_CHARS} characters.`;
     }
@@ -480,7 +488,10 @@ export function problemWith(interaction: Interaction): string | undefined {
 }
 
 /** Why a flow name can't be saved, or undefined when it can. */
-export function flowProblem(name: string, description: string): string | undefined {
+export function flowProblem(
+  name: string,
+  description: string,
+): string | undefined {
   if (name.trim() === "") return "A flow needs a name.";
   if ([...name].length > MAX_FLOW_NAME_CHARS) {
     return `Keep the name to ${MAX_FLOW_NAME_CHARS} characters.`;
@@ -494,7 +505,10 @@ export function flowProblem(name: string, description: string): string | undefin
 // ---- writes
 
 /** Replaces a layer's interactions; an empty list removes them all. */
-export function interactionsOp(nodeId: NodeId, interactions: Interaction[]): Op {
+export function interactionsOp(
+  nodeId: NodeId,
+  interactions: Interaction[],
+): Op {
   return { op: "patchNode", nodeId, set: {}, unset: [], interactions };
 }
 
@@ -519,7 +533,12 @@ export function removeFlowOp(artboardId: ArtboardId): Op {
 /** A list with one item moved by `by` places, or unchanged at an end. */
 export function moved<T>(list: readonly T[], index: number, by: -1 | 1): T[] {
   const target = index + by;
-  if (index < 0 || index >= list.length || target < 0 || target >= list.length) {
+  if (
+    index < 0 ||
+    index >= list.length ||
+    target < 0 ||
+    target >= list.length
+  ) {
     return [...list];
   }
   const next = [...list];

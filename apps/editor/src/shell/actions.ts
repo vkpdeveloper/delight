@@ -105,7 +105,8 @@ export function createActions(
       if (layout === "pane") patch.drawer = "right";
       if (layout === "phone") {
         // The sheet has no Prototype tab; the phone shows the inspector.
-        patch.sheetTab = tab === undefined || tab === "prototype" ? "design" : tab;
+        patch.sheetTab =
+          tab === undefined || tab === "prototype" ? "design" : tab;
         if (state.sheetSnap === "peek") patch.sheetSnap = "half";
       }
       store.set(patch);

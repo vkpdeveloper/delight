@@ -36,7 +36,12 @@ import {
   screenGroups,
 } from "./edit";
 import { InteractionEditor } from "./interaction-editor";
-import { describe, type FlowEntry, flowsOf, type PrototypeNames } from "./model";
+import {
+  describeInteraction,
+  type FlowEntry,
+  flowsOf,
+  type PrototypeNames,
+} from "./model";
 
 export interface PrototypePanelProps {
   /** Selected layer and artboard ids. */
@@ -66,7 +71,9 @@ function buildIndex(
   artboards: readonly Artboard[],
   nodesOf: (artboardId: ArtboardId) => readonly Node[] | undefined,
 ): Index {
-  const byArtboard = new Map(artboards.map((artboard) => [artboard.id, artboard]));
+  const byArtboard = new Map(
+    artboards.map((artboard) => [artboard.id, artboard]),
+  );
   const nodes = new Map<NodeId, Node>();
   for (const artboard of artboards) {
     for (const node of nodesOf(artboard.id) ?? []) nodes.set(node.id, node);
@@ -106,12 +113,17 @@ export function PrototypePanel({
   const artboard =
     first !== undefined ? index.artboards.get(first as ArtboardId) : undefined;
   const node =
-    first !== undefined && !artboard ? index.nodes.get(first as NodeId) : undefined;
+    first !== undefined && !artboard
+      ? index.nodes.get(first as NodeId)
+      : undefined;
 
   let body: ReactNode;
   if (selection.length > 1) {
     body = (
-      <Quiet>Select one layer to see what it does, or one artboard to start a flow there.</Quiet>
+      <Quiet>
+        Select one layer to see what it does, or one artboard to start a flow
+        there.
+      </Quiet>
     );
   } else if (node) {
     const screen = index.artboards.get(node.artboardId);
@@ -244,7 +256,11 @@ function LayerInteractions({
           <ol className="flex min-w-0 flex-col gap-1" aria-label="Interactions">
             {list.map((interaction, position) => {
               const expanded = open === position;
-              const sentence = describe(interaction, node.name, names);
+              const sentence = describeInteraction(
+                interaction,
+                node.name,
+                names,
+              );
               const editorId = `${idPrefix}-${node.id}-${position}`;
               return (
                 <li
@@ -273,7 +289,10 @@ function LayerInteractions({
                         className="size-6"
                         disabled={position === 0}
                         onClick={() => {
-                          save(moved(list, position, -1), "Reorder interactions");
+                          save(
+                            moved(list, position, -1),
+                            "Reorder interactions",
+                          );
                           if (expanded) setOpen(position - 1);
                         }}
                       />
@@ -283,7 +302,10 @@ function LayerInteractions({
                         className="size-6"
                         disabled={position === list.length - 1}
                         onClick={() => {
-                          save(moved(list, position, 1), "Reorder interactions");
+                          save(
+                            moved(list, position, 1),
+                            "Reorder interactions",
+                          );
                           if (expanded) setOpen(position + 1);
                         }}
                       />
@@ -312,7 +334,9 @@ function LayerInteractions({
                           // Only a complete interaction is saved.
                           if (problemWith(next) !== undefined) return;
                           save(
-                            list.map((item, at) => (at === position ? next : item)),
+                            list.map((item, at) =>
+                              at === position ? next : item,
+                            ),
                             "Edit interaction",
                           );
                         }}
@@ -329,7 +353,11 @@ function LayerInteractions({
           size="sm"
           className="self-start"
           disabled={!candidate}
-          title={candidate ? undefined : "This layer already has every quick start. Open one to change it."}
+          title={
+            candidate
+              ? undefined
+              : "This layer already has every quick start. Open one to change it."
+          }
           onClick={() => {
             if (!candidate) return;
             save([...list, candidate], "Add interaction");
@@ -362,7 +390,10 @@ function FlowSection({
   return (
     <>
       <header className="flex min-w-0 flex-col gap-0.5 border-border border-b px-3 py-3">
-        <h2 className="min-w-0 truncate font-medium text-sm" title={artboard.name}>
+        <h2
+          className="min-w-0 truncate font-medium text-sm"
+          title={artboard.name}
+        >
           {artboard.name}
         </h2>
         <p className="text-2xs text-muted-foreground">Screen</p>
@@ -460,7 +491,9 @@ function ScreenInteractions({
   return (
     <Section title="On this screen">
       {nodes === undefined ? (
-        <p className="text-muted-foreground text-xs">Loading {artboard.name}…</p>
+        <p className="text-muted-foreground text-xs">
+          Loading {artboard.name}…
+        </p>
       ) : withInteractions.length === 0 ? (
         <p className="text-muted-foreground text-xs">
           No layer on this screen does anything yet. Select a layer to add an
@@ -475,14 +508,16 @@ function ScreenInteractions({
                 className="flex w-full min-w-0 flex-col gap-0.5 rounded-md px-1.5 py-1 text-left outline-none transition-colors hover:bg-accent focus-visible:focus-ring"
                 onClick={() => onSelect?.(node.id)}
               >
-                <span className="truncate font-medium text-xs">{node.name}</span>
+                <span className="truncate font-medium text-xs">
+                  {node.name}
+                </span>
                 {(node.interactions ?? []).map((interaction, position) => (
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: interactions have no ids
                     key={position}
                     className="text-2xs text-muted-foreground leading-snug"
                   >
-                    {describe(interaction, node.name, names)}
+                    {describeInteraction(interaction, node.name, names)}
                   </span>
                 ))}
               </button>
@@ -510,8 +545,8 @@ function FlowList({
   if (flows.length === 0) {
     return (
       <Quiet>
-        No flows yet. Select an artboard and start a flow there, so Preview
-        and agents know where the prototype begins.
+        No flows yet. Select an artboard and start a flow there, so Preview and
+        agents know where the prototype begins.
       </Quiet>
     );
   }

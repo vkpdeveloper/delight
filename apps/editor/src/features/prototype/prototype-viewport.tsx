@@ -12,7 +12,11 @@ import type {
   Transition,
   TriggerKind,
 } from "@delight/protocol";
-import { AnimatePresence, motion, type Transition as Motion } from "motion/react";
+import {
+  AnimatePresence,
+  type Transition as Motion,
+  motion,
+} from "motion/react";
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -226,8 +230,7 @@ function overlayPose(
 ): Pose {
   if (!transition) return AT_REST;
   const pose = choreography(transition).enterFrom;
-  const edge =
-    overlay.position !== "center" && overlay.position !== "anchor";
+  const edge = overlay.position !== "center" && overlay.position !== "anchor";
   // A dialog or menu that moves in also fades, so it never shows half cut.
   return edge || (pose.x === 0 && pose.y === 0)
     ? pose
@@ -279,10 +282,7 @@ export function placeOverlay(
         };
       }
       const gap = 4;
-      const left = Math.max(
-        0,
-        Math.min(anchor.x, viewport.width - width),
-      );
+      const left = Math.max(0, Math.min(anchor.x, viewport.width - width));
       let top = anchor.y + anchor.height + gap;
       if (top + height > viewport.height && anchor.y - gap - height >= 0) {
         top = anchor.y - gap - height;
@@ -341,11 +341,8 @@ export function PrototypeViewport({
   const { state } = player;
   const current = currentVisit(state);
   const currentArtboard = source.artboard(current.artboardId);
-  const viewportHeight = Math.max(
-    1,
-    height ?? currentArtboard?.height ?? 800,
-  );
-  const rootRef = useRef<HTMLDivElement>(null);
+  const viewportHeight = Math.max(1, height ?? currentArtboard?.height ?? 800);
+  const rootRef = useRef<HTMLElement>(null);
   const docs = useRef(new Map<number, Document>());
   const scrollers = useRef(new Map<number, HTMLDivElement>());
   const whileUndos = useRef(new Map<string, Undo[]>());
@@ -598,7 +595,7 @@ export function PrototypeViewport({
   const custom: Custom = { change: state.change, reduced };
   const viewport = { width, height: viewportHeight };
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     // Keys pressed in a screen's frame arrive through that frame's own
     // listener; these are keys pressed on the viewport itself.
     if (event.target !== event.currentTarget) return;
@@ -606,9 +603,8 @@ export function PrototypeViewport({
   };
 
   return (
-    <div
+    <section
       ref={rootRef}
-      role="region"
       aria-roledescription="prototype"
       aria-label={`Prototype: ${currentArtboard?.name ?? "screen"}`}
       tabIndex={-1}
@@ -677,7 +673,7 @@ export function PrototypeViewport({
           </span>
         ) : null}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -887,11 +883,21 @@ function ScreenLayer({
 
   const variants = {
     enter: (value: Custom) => {
-      const move = screenMotion(value.change, visit.key, "enter", value.reduced);
+      const move = screenMotion(
+        value.change,
+        visit.key,
+        "enter",
+        value.reduced,
+      );
       return { ...poseStyle(move.pose), zIndex: move.zIndex };
     },
     center: (value: Custom) => {
-      const move = screenMotion(value.change, visit.key, "enter", value.reduced);
+      const move = screenMotion(
+        value.change,
+        visit.key,
+        "enter",
+        value.reduced,
+      );
       return {
         ...poseStyle(AT_REST),
         zIndex: move.zIndex,
@@ -989,9 +995,10 @@ function OverlayLayer({
   };
   const place = placeOverlay(overlay, size, viewport);
   const edge = overlay.position !== "center" && overlay.position !== "anchor";
-  const layoutWidth = edge && (overlay.position === "top" || overlay.position === "bottom")
-    ? viewport.width
-    : place.width;
+  const layoutWidth =
+    edge && (overlay.position === "top" || overlay.position === "bottom")
+      ? viewport.width
+      : place.width;
 
   const transitionOf = (value: Custom): Transition | undefined => {
     const change = value.change;
@@ -1008,7 +1015,9 @@ function OverlayLayer({
   };
   const panelVariants = {
     enter: (value: Custom) =>
-      poseStyle(value.reduced ? AT_REST : overlayPose(overlay, transitionOf(value))),
+      poseStyle(
+        value.reduced ? AT_REST : overlayPose(overlay, transitionOf(value)),
+      ),
     center: (value: Custom) => ({
       ...poseStyle(AT_REST),
       transition: motionFor(transitionOf(value), value.reduced),

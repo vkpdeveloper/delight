@@ -65,8 +65,19 @@ export function shopArtboards(): Artboard[] {
       flow: { name: "Checkout", description: "Paying for an order" },
     }),
     screen({ id: SCREENS.receipt, name: "Receipt", order: "a1", x: 500 }),
-    screen({ id: SCREENS.menu, name: "Menu", order: "a2", x: 1000, height: 240 }),
-    screen({ id: SCREENS.admin, name: "Admin", order: "a0", pageId: OTHER_PAGE }),
+    screen({
+      id: SCREENS.menu,
+      name: "Menu",
+      order: "a2",
+      x: 1000,
+      height: 240,
+    }),
+    screen({
+      id: SCREENS.admin,
+      name: "Admin",
+      order: "a0",
+      pageId: OTHER_PAGE,
+    }),
   ];
 }
 

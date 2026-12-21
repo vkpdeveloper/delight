@@ -763,7 +763,7 @@ pub fn describe(interaction: &Interaction, on: &str, names: &dyn PrototypeNames)
     let screen = |id: &ArtboardId| {
         names
             .screen(id)
-            .map_or_else(|| "a missing screen".to_owned(), |name| name)
+            .unwrap_or_else(|| "a missing screen".to_owned())
     };
     let layer = |id: Option<&NodeId>| match id {
         None => format!("“{on}”"),
@@ -837,7 +837,7 @@ pub fn describe(interaction: &Interaction, on: &str, names: &dyn PrototypeNames)
 }
 
 fn seconds(ms: u32) -> String {
-    if ms % 1000 == 0 {
+    if ms.is_multiple_of(1000) {
         let s = ms / 1000;
         if s == 1 {
             "1 second".to_owned()

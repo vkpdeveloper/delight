@@ -95,11 +95,7 @@ describe("the prototype player", () => {
 
   it("shows a layer while hovering and takes it back after", () => {
     const start = startPlayer(SCREENS.home);
-    const shown = run(
-      start,
-      { kind: "show", nodeId: LAYERS.tip },
-      LAYERS.card,
-    );
+    const shown = run(start, { kind: "show", nodeId: LAYERS.tip }, LAYERS.card);
     const visit = currentVisit(shown.state);
     expect(visit.state.visible[LAYERS.tip]).toBe(true);
     if (!shown.undo) throw new Error("Show gives an undo");

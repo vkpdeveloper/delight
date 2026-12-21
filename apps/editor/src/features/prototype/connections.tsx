@@ -185,7 +185,10 @@ export function PrototypeConnections({
       data-prototype-connections=""
       aria-hidden="true"
     >
-      <svg className="absolute inset-0 size-full overflow-visible">
+      <svg
+        className="absolute inset-0 size-full overflow-visible"
+        aria-hidden="true"
+      >
         {lines.map(({ connection, path }) => {
           const broken = connection.target === "missing";
           const strong = focused(connection);
