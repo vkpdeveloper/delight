@@ -1,11 +1,11 @@
 // Prototypes: what layers do when people use them, played in Preview,
 // edited in the Prototype tab and drawn over the canvas.
 //
-// The player is in three layers, so a new Preview can reuse it as it is:
-// `player.ts` is the state machine (plain data, no React), the
-// `usePrototypePlayer` hook runs it against a `PrototypeSource`, and
-// `PrototypeViewport` draws the screens and overlays and listens to them.
-// Chrome such as Back, Restart and flows sits outside, in `PlayerControls`.
+// The player is in three layers: `player.ts` is the state machine (plain
+// data, no React), the `usePrototypePlayer` hook runs it against a
+// `PrototypeSource`, and `PrototypeViewport` draws the screens and overlays
+// and listens to them. `PrototypePreview` is the full-window Preview around
+// them: devices, flows, stepping through screens and Preview's own keys.
 
 export {
   buildConnections,
@@ -42,7 +42,18 @@ export {
   runAction,
   startPlayer,
 } from "./player";
-export { PlayerControls, type PlayerControlsProps } from "./player-controls";
+export {
+  DEVICES,
+  type DeviceChoice,
+  type ScaleMode,
+  stageLayout,
+} from "./preview/devices";
+export {
+  PREVIEW_KEYS,
+  PrototypePreview,
+  type PrototypePreviewProps,
+} from "./preview/prototype-preview";
+export { flowScreens, pageScreens } from "./preview/screens";
 export { PrototypePanel, type PrototypePanelProps } from "./prototype-panel";
 export {
   PrototypeViewport,

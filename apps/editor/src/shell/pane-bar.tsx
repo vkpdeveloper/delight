@@ -25,7 +25,7 @@ const pill =
 export function PaneBar({ layout }: { layout: Exclude<ShellLayout, "full"> }) {
   const { data, actions } = useEditor();
   const drawer = useEditorState((s) => s.drawer);
-  const hidden = useEditorState((s) => s.presenting);
+  const hidden = useEditorState((s) => s.presenting || s.mode === "preview");
   const preview = useEditorState((s) => s.mode === "preview");
   const issueCount = data.issues.length;
 

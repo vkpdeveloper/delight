@@ -1,40 +1,22 @@
-// The prototype on the live project: Preview playing it from the artboard
-// in focus, the Prototype tab editing it through writes, and its lines
+// The prototype on the live project: Preview playing it full window from
+// the screen in focus, the Prototype tab editing it through writes, and its lines
 // drawn over the canvas while that tab is open.
 
-import type {
-  Artboard,
-  ArtboardId,
-  CollectionId,
-  ModeId,
-  Node,
-  NodeId,
-  Op,
-} from "@delight/protocol";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Artboard, ArtboardId, Node, NodeId, Op } from "@delight/protocol";
+import { useCallback, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { assetPath } from "@/data/live/assets";
 import { useLiveSession, useLiveView } from "@/data/live/context";
 import type { LiveSession, LiveView } from "@/data/live/session";
 import type { Box, CanvasTransform } from "@/features/presence";
-import { useReducedMotion } from "@/features/preview/motion";
-import { effectiveModes } from "@/features/preview/tokens";
-import {
-  PreviewToolbar,
-  type ToolbarCollection,
-} from "@/features/preview/toolbar";
-import type { ModeChoice } from "@/features/preview/types";
-import type { CanvasInsets } from "@/shell/canvas-contract";
 import { useEditor, useEditorState } from "@/shell/context";
 import type { PanelSlotProps } from "@/shell/slots";
 import { PrototypeConnections } from "./connections";
 import { flowsOf } from "./model";
-import { PlayerControls } from "./player-controls";
+import { PrototypePreview } from "./preview/prototype-preview";
+import { pageScreens } from "./preview/screens";
 import { PrototypePanel } from "./prototype-panel";
-import { PrototypeViewport } from "./prototype-viewport";
-import {
-  type PrototypeSource,
-  usePrototypePlayer,
-} from "./use-prototype-player";
+import type { PrototypeSource } from "./use-prototype-player";
 
 const NO_NODES: readonly Node[] = [];
 
@@ -103,164 +85,71 @@ export interface LivePrototypePreviewProps {
   pageId: string;
   selection: readonly string[];
   artboards: readonly Artboard[];
-  insets: CanvasInsets;
+}
+
+/** Where Preview opens: the selected screen, the page's first flow, or its first screen. */
+function openingScreen(
+  view: LiveView,
+  pageId: string,
+  selection: readonly string[],
+  artboards: readonly Artboard[],
+): ArtboardId | undefined {
+  const selected = focusedArtboard(view, selection, undefined);
+  if (selected) return selected;
+  const flow = flowsOf(view.pages, artboards).find(
+    (item) => item.pageId === pageId,
+  );
+  if (flow) return flow.artboardId;
+  return pageScreens(artboards, pageId)[0];
 }
 
 /**
- * Preview on the live canvas: the prototype playing from the artboard in
- * focus, with the width and mode controls and Back, Restart and flows.
+ * Preview on the live project: the prototype playing full window from the
+ * selected screen, a flow on this page, or its first screen.
  */
 export function LivePrototypePreview({
   pageId,
   selection,
   artboards,
-  insets,
 }: LivePrototypePreviewProps) {
-  const view = useLiveView();
-  const focusId = useMemo(
-    () => focusedArtboard(view, selection, artboards[0]?.id),
-    [view, selection, artboards],
-  );
-  const frame = {
-    paddingTop: insets.top,
-    paddingRight: insets.right,
-    paddingBottom: insets.bottom,
-    paddingLeft: insets.left,
-  };
-  if (!focusId) {
-    return (
-      <div
-        className="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground"
-        style={frame}
-      >
-        This page has no artboards to preview.
-      </div>
-    );
-  }
-  return (
-    <div
-      className="absolute inset-0 bg-background"
-      style={frame}
-      data-page-id={pageId}
-    >
-      <PrototypeStage start={focusId} />
-    </div>
-  );
-}
-
-const NO_OVERRIDES: ModeChoice = {};
-
-function PrototypeStage({ start }: { start: ArtboardId }) {
   const session = useLiveSession();
   const view = useLiveView();
   const { actions } = useEditor();
   const source = useLivePrototypeSource();
-  const player = usePrototypePlayer(source, start);
-  const reducedMotion = useReducedMotion();
-  const { state } = player;
-  const showing = state.history[state.history.length - 1];
-  const current = showing ? view.artboards.get(showing.artboardId) : undefined;
-  const first = view.artboards.get(state.start);
-
-  // Width and modes are preview conditions; the saved artboards never change.
-  const [chosenWidth, setChosenWidth] = useState<number | null>(null);
-  const [overrides, setOverrides] = useState<ModeChoice>(NO_OVERRIDES);
-  const savedWidth = current?.width ?? first?.width ?? 1280;
-  const width = chosenWidth ?? savedWidth;
-
-  const collections = useMemo<ToolbarCollection[]>(
-    () =>
-      [...view.library.collections]
-        .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
-        .map(({ id, name, modes }) => ({
-          id,
-          name,
-          modes: modes.map((item) => ({ id: item.id, name: item.name })),
-        })),
-    [view.library.collections],
+  // Preview opens where people were; later selection changes don't move it.
+  const [start] = useState(() =>
+    openingScreen(view, pageId, selection, artboards),
   );
-  const shownModes = useMemo(
-    () => effectiveModes(view.library, current?.modes ?? {}, overrides),
-    [view.library, current?.modes, overrides],
-  );
-  const flows = useMemo(
-    () => flowsOf(view.pages, view.artboards.values()),
-    [view.pages, view.artboards],
-  );
-
-  // The stage fits the viewport: never wider than the room, and as tall as
-  // the first screen or the room, whichever is less, like a device.
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<{ width: number; height: number } | null>(
-    null,
-  );
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        setRoom({
-          width: entry.contentRect.width,
-          height: entry.contentRect.height,
-        });
-      }
-    });
-    observer.observe(stage);
-    return () => observer.disconnect();
-  }, []);
-  const scale = room && room.width > 0 ? Math.min(1, room.width / width) : 1;
-  const deviceHeight = first?.height ?? current?.height ?? 800;
-  const height =
-    room && room.height > 0
-      ? Math.min(deviceHeight, room.height / scale)
-      : deviceHeight;
-
+  const allArtboards = useMemo(() => [...view.artboards.values()], [view]);
   const assetUrl = useCallback(
     (assetId: string) => assetPath(session.projectId, assetId),
     [session.projectId],
   );
+  const close = useCallback(() => actions.setMode("edit"), [actions]);
 
-  return (
-    <section
-      aria-label="Prototype preview"
-      className="flex h-full min-w-0 flex-col gap-3"
-    >
-      <PreviewToolbar
-        mode="preview"
-        onModeChange={(mode) => {
-          if (mode === "edit") actions.setMode("edit");
-        }}
-        width={width}
-        savedWidth={savedWidth}
-        onWidthChange={(next) => setChosenWidth(next)}
-        collections={collections}
-        modes={shownModes}
-        onModeChoice={(collectionId: CollectionId, modeId: ModeId) =>
-          setOverrides((modes) => ({ ...modes, [collectionId]: modeId }))
-        }
-        reducedMotion={reducedMotion}
-      />
-      <PlayerControls
-        player={player}
-        screenName={current?.name ?? "A missing screen"}
-        flows={flows}
-        selectedScreen={start}
-      />
-      <div ref={stageRef} className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <PrototypeViewport
-          player={player}
-          source={source}
-          width={width}
-          height={height}
-          scale={scale}
-          modes={overrides}
-          assetUrl={assetUrl}
-          reducedMotion={reducedMotion}
-          className="rounded-sm shadow-lg hairline-over [--hairline:var(--ring)]"
-        />
+  if (!start) {
+    return (
+      <div className="absolute inset-0 z-30 grid place-items-center bg-canvas text-center">
+        <div className="flex flex-col items-center gap-3">
+          <p className="text-muted-foreground text-sm">
+            This page has no screens to preview yet.
+          </p>
+          <Button variant="secondary" onClick={close}>
+            Back to editing
+          </Button>
+        </div>
       </div>
-    </section>
+    );
+  }
+  return (
+    <PrototypePreview
+      source={source}
+      pages={view.pages}
+      artboards={allArtboards}
+      start={start}
+      assetUrl={assetUrl}
+      onClose={close}
+    />
   );
 }
 

@@ -46,7 +46,7 @@ export function BottomSheet() {
   const { data, actions, store } = useEditor();
   const snap = useEditorState((s) => s.sheetSnap);
   const tab = useEditorState((s) => s.sheetTab);
-  const hidden = useEditorState((s) => s.presenting);
+  const hidden = useEditorState((s) => s.presenting || s.mode === "preview");
   const sheetRef = useRef<HTMLElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
   const draggedRef = useRef(false);

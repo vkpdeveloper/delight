@@ -9,6 +9,7 @@ import type {
   Library,
   Node,
   NodeId,
+  Transition,
 } from "@delight/protocol";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { targetScreen } from "./model";
@@ -57,7 +58,14 @@ export interface PrototypePlayer {
   back(): void;
   closeOverlay(): void;
   restart(): void;
-  goTo(artboardId: ArtboardId): void;
+  goTo(
+    artboardId: ArtboardId,
+    options?: {
+      transition?: Transition;
+      reverse?: boolean;
+      keepStart?: boolean;
+    },
+  ): void;
   dismissNotice(): void;
 }
 
@@ -96,8 +104,14 @@ export function usePrototypePlayer(
       back: () => commit(back(stateRef.current)),
       closeOverlay: () => commit(closeOverlay(stateRef.current)),
       restart: () => commit(restart(stateRef.current)),
-      goTo: (artboardId: ArtboardId) =>
-        commit(goTo(stateRef.current, artboardId)),
+      goTo: (
+        artboardId: ArtboardId,
+        options?: {
+          transition?: Transition;
+          reverse?: boolean;
+          keepStart?: boolean;
+        },
+      ) => commit(goTo(stateRef.current, artboardId, options)),
       dismissNotice: () => commit(dismissNotice(stateRef.current)),
     };
   }, []);

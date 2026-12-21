@@ -26,8 +26,11 @@ export function LeftIsland({
   const width = useEditorState((s) => s.leftWidth);
   const open = useEditorState((s) =>
     layout === "pane"
-      ? s.drawer === "left" && !s.panelsHidden && !s.presenting
-      : !s.panelsHidden && !s.presenting,
+      ? s.drawer === "left" &&
+        !s.panelsHidden &&
+        !s.presenting &&
+        s.mode !== "preview"
+      : !s.panelsHidden && !s.presenting && s.mode !== "preview",
   );
 
   return (

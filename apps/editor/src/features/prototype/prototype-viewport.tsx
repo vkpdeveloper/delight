@@ -82,6 +82,18 @@ export interface PrototypeViewportProps {
   loadTailwind?: TailwindSourceLoader;
   /** Overrides the editor's reduced-motion preference. */
   reducedMotion?: boolean;
+  /** Outlines every hotspot all the time, not only after a missed click. */
+  showHotspots?: boolean;
+  /**
+   * Also hears keys pressed anywhere in the window, outside a field, menu
+   * or dialog, the way a full-window preview takes the keyboard.
+   */
+  windowKeys?: boolean;
+  /**
+   * A key the prototype did not use: no `keyDown` interaction matched it
+   * and no overlay closed. A preview takes its own shortcuts from here.
+   */
+  onUnhandledKey?: (event: KeyboardEvent) => void;
   className?: string;
 }
 
@@ -93,8 +105,9 @@ const NOTICE_MS = 2600;
 
 /** Styles a prototype adds to each screen's document. */
 const PROTOTYPE_CSS = `[data-prototype-hotspot] { cursor: pointer; }
-[data-prototype-hotspot]:focus-visible { outline: 2px solid #1D4CF8; outline-offset: 2px; }
-html[data-prototype-flash] [data-prototype-hotspot] { outline: 2px solid rgb(29 76 248 / 0.85); outline-offset: 1px; background-color: rgb(29 76 248 / 0.1); }
+[data-prototype-hotspot]:focus-visible { outline: 2px solid #1D4CF8; outline-offset: -2px; }
+html[data-prototype-flash] [data-prototype-hotspot] { outline: 2px solid rgb(29 76 248 / 0.85); outline-offset: -2px; background-color: rgb(29 76 248 / 0.1); }
+html[data-prototype-hints] [data-prototype-hotspot] { outline: 1.5px solid rgb(29 76 248 / 0.7); outline-offset: -1.5px; background-color: rgb(29 76 248 / 0.06); }
 `;
 
 function prototypeStyle(doc: Document): void {
@@ -334,6 +347,9 @@ export function PrototypeViewport({
   assetUrl,
   loadTailwind,
   reducedMotion,
+  showHotspots = false,
+  windowKeys = false,
+  onUnhandledKey,
   className,
 }: PrototypeViewportProps) {
   const prefersReduced = useReducedMotion();
@@ -347,8 +363,8 @@ export function PrototypeViewport({
   const scrollers = useRef(new Map<number, HTMLDivElement>());
   const whileUndos = useRef(new Map<string, Undo[]>());
   const stores = useRef(new Map<number, PreviewStateStore>());
-  const scaleRef = useRef(scale);
-  scaleRef.current = scale;
+  const unhandledRef = useRef(onUnhandledKey);
+  unhandledRef.current = onUnhandledKey;
 
   // One interactive state store per visit, so Back brings back what was
   // typed and ticked; stores for visits that are gone are dropped.
@@ -375,8 +391,11 @@ export function PrototypeViewport({
       const root = rootRef.current;
       const frame = docs.current.get(visitKey)?.defaultView?.frameElement;
       if (!element || !root || !frame) return undefined;
-      const s = scaleRef.current || 1;
       const rootBox = root.getBoundingClientRect();
+      // Whatever scales the viewport, its own or a preview's around it, the
+      // drawn width over the laid-out width is the scale.
+      const s =
+        root.offsetWidth > 0 ? rootBox.width / root.offsetWidth || 1 : 1;
       const frameBox = frame.getBoundingClientRect();
       const box = element.getBoundingClientRect();
       return {
@@ -419,6 +438,43 @@ export function PrototypeViewport({
       doc?.documentElement.removeAttribute("data-prototype-flash");
     };
   }, [flashing]);
+
+  // Hints: every hotspot outlined, in every screen and overlay that shows.
+  useEffect(() => {
+    for (const doc of docs.current.values()) {
+      if (showHotspots) {
+        doc.documentElement.setAttribute("data-prototype-hints", "");
+      } else doc.documentElement.removeAttribute("data-prototype-hints");
+    }
+  });
+
+  // A full-window preview hears keys pressed outside the screens too.
+  useEffect(() => {
+    if (!windowKeys) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const target = event.target;
+      if (target instanceof Element) {
+        if (
+          target.closest(
+            '[role="menu"],[role="listbox"],[role="dialog"]:not([data-prototype-overlay]),input,textarea,select,[contenteditable="true"],[data-ending-style]',
+          )
+        ) {
+          return;
+        }
+        // A focused button or link keeps Enter and Space for itself.
+        if (
+          (event.key === "Enter" || event.key === " ") &&
+          target.closest("button,a[href],[role='button']")
+        ) {
+          return;
+        }
+      }
+      handlers.current?.keyDown(event);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [windowKeys]);
 
   const runInteraction = useCallback(
     (
@@ -514,7 +570,9 @@ export function PrototypeViewport({
       if (event.key === "Escape" && state.overlays.length > 0) {
         event.preventDefault();
         player.closeOverlay();
+        return;
       }
+      if (!typing) unhandledRef.current?.(event);
     },
     flash(visitKey) {
       setFlashing(visitKey);
@@ -618,7 +676,7 @@ export function PrototypeViewport({
   const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     // Keys pressed in a screen's frame arrive through that frame's own
     // listener; these are keys pressed on the viewport itself.
-    if (event.target !== event.currentTarget) return;
+    if (windowKeys || event.target !== event.currentTarget) return;
     handlers.current?.keyDown(event.nativeEvent);
   };
 

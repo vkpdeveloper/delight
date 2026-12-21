@@ -97,7 +97,7 @@ test("inspect, change a variant, Preview and back at 480px", async ({
     .getByRole("button", { name: "Preview" });
   await page.keyboard.press("Shift+KeyP");
   await expect(previewToggle).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("region", { name: /artboard$/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.keyboard.press("Shift+KeyP");
   await expect(previewToggle).toHaveAttribute("aria-pressed", "false");

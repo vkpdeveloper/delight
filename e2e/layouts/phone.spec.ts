@@ -160,21 +160,20 @@ test("inspect and change a variant in the sheet, Preview and back", async ({
     .getByRole("button", { name: "Preview" });
   await previewToggle.tap();
   await expect(previewToggle).toHaveAttribute("aria-pressed", "true");
-  const stage = page.getByRole("region", { name: /artboard$/ });
+  const stage = page.getByRole("region", { name: "Preview", exact: true });
   await expect(stage).toBeVisible();
   await expectNoSidewaysScroll(page);
 
-  // Preview modes: a desktop width scaled to fit, then the artboard's own.
-  const wide = stage.getByRole("button", { name: "1440 px" });
-  await wide.tap();
-  await expect(wide).toHaveAttribute("aria-pressed", "true");
+  // Preview devices: a laptop scaled to fit, then the design's own size.
+  await stage.getByRole("combobox", { name: "Device" }).tap();
+  await page.getByRole("option", { name: "Laptop" }).tap();
+  await expect(stage.locator('[data-device-frame="browser"]')).toBeVisible();
   await expectNoSidewaysScroll(page);
-  const saved = stage.getByRole("button", { name: "Saved" });
-  await saved.tap();
-  await expect(saved).toHaveAttribute("aria-pressed", "true");
+  await stage.getByRole("combobox", { name: "Device" }).tap();
+  await page.getByRole("option", { name: "Design size" }).tap();
   await expectNoSidewaysScroll(page);
 
-  await previewToggle.tap();
+  await stage.getByRole("button", { name: "Close preview" }).tap();
   await expect(previewToggle).toHaveAttribute("aria-pressed", "false");
   await expect(selected(page)).toBeVisible();
   await expectInSight(page, [sheet(page)]);

@@ -129,7 +129,7 @@ export const FULL_SCREENS: readonly Screen[] = [
     open: async (page) => {
       await press(page, "Shift+KeyP");
       await expect(
-        page.getByRole("region", { name: /artboard$/ }).first(),
+        page.getByRole("region", { name: "Preview", exact: true }).first(),
       ).toBeVisible();
     },
   },
