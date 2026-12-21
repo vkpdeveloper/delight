@@ -13,6 +13,7 @@ import { useEditor, useEditorState } from "@/shell/context";
 import type { PanelSlotProps } from "@/shell/slots";
 import { PrototypeConnections } from "./connections";
 import { flowsOf } from "./model";
+import { PreviewErrorBoundary } from "./preview/preview-error-boundary";
 import { PrototypePreview } from "./preview/prototype-preview";
 import { pageScreens } from "./preview/screens";
 import { PrototypePanel } from "./prototype-panel";
@@ -142,14 +143,16 @@ export function LivePrototypePreview({
     );
   }
   return (
-    <PrototypePreview
-      source={source}
-      pages={view.pages}
-      artboards={allArtboards}
-      start={start}
-      assetUrl={assetUrl}
-      onClose={close}
-    />
+    <PreviewErrorBoundary onClose={close}>
+      <PrototypePreview
+        source={source}
+        pages={view.pages}
+        artboards={allArtboards}
+        start={start}
+        assetUrl={assetUrl}
+        onClose={close}
+      />
+    </PreviewErrorBoundary>
   );
 }
 

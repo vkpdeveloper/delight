@@ -85,6 +85,14 @@ export interface PrototypeViewportProps {
   /** Outlines every hotspot all the time, not only after a missed click. */
   showHotspots?: boolean;
   /**
+   * How screens scroll: `touch` like a phone (no scrollbar taking width, a
+   * thin indicator only while scrolling), `browser` with the browser's own
+   * scrollbar, `quiet` with the editor's faint one.
+   */
+  scrolling?: Scrolling;
+  /** Room each screen can scroll into past its end, as a device's safe area. */
+  safeBottom?: number;
+  /**
    * Also hears keys pressed anywhere in the window, outside a field, menu
    * or dialog, the way a full-window preview takes the keyboard.
    */
@@ -348,6 +356,8 @@ export function PrototypeViewport({
   loadTailwind,
   reducedMotion,
   showHotspots = false,
+  scrolling = "quiet",
+  safeBottom = 0,
   windowKeys = false,
   onUnhandledKey,
   className,
@@ -715,6 +725,8 @@ export function PrototypeViewport({
             docs={docs}
             registerDoc={registerDoc}
             registerScroller={registerScroller}
+            scrolling={scrolling}
+            safeBottom={safeBottom}
           />
         </AnimatePresence>
         <AnimatePresence custom={custom}>
@@ -733,6 +745,8 @@ export function PrototypeViewport({
               handlers={handlers}
               registerDoc={registerDoc}
               registerScroller={registerScroller}
+              scrolling={scrolling}
+              safeBottom={safeBottom}
             />
           ))}
         </AnimatePresence>
@@ -765,6 +779,8 @@ interface LayerCommon {
   handlers: { current: Handlers | null };
   registerDoc: (key: number, doc: Document | null) => void;
   registerScroller: (key: number, element: HTMLDivElement | null) => void;
+  scrolling: Scrolling;
+  safeBottom: number;
 }
 
 /** Listens inside one screen's frame and passes what people do on. */
@@ -918,9 +934,12 @@ function ScreenLayer({
   docs,
   registerDoc,
   registerScroller,
+  scrolling,
+  safeBottom,
 }: ScreenLayerProps) {
   const { artboard, previewSource, hotspots } = useScreen(source, visit);
   const [doc, setDoc] = useState<Document | null>(null);
+  const [gutter, setGutter] = useState(0);
   const onDocument = useCallback(
     (next: Document | null) => {
       setDoc(next);
@@ -1003,9 +1022,13 @@ function ScreenLayer({
       data-prototype-screen={visit.artboardId}
       data-prototype-visit={visit.key}
     >
-      <div
-        ref={(element) => registerScroller(visit.key, element)}
-        className="scrollbar-quiet absolute inset-0 overflow-x-hidden overflow-y-auto bg-background"
+      <Scroller
+        visitKey={visit.key}
+        register={registerScroller}
+        scrolling={scrolling}
+        safeBottom={safeBottom}
+        className="absolute inset-0 bg-background"
+        onGutter={setGutter}
       >
         {!artboard ? (
           <Quiet>This screen no longer exists.</Quiet>
@@ -1015,7 +1038,7 @@ function ScreenLayer({
           <ArtboardRenderer
             source={previewSource}
             mode="preview"
-            width={width}
+            width={Math.max(1, width - gutter)}
             modes={modes}
             selection={NO_SELECTION}
             state={store}
@@ -1025,7 +1048,7 @@ function ScreenLayer({
             onDocument={onDocument}
           />
         )}
-      </div>
+      </Scroller>
     </motion.div>
   );
 }
@@ -1055,6 +1078,7 @@ function OverlayLayer({
   handlers,
   registerDoc,
   registerScroller,
+  scrolling,
 }: OverlayLayerProps) {
   const { artboard, previewSource, hotspots } = useScreen(source, overlay);
   const [doc, setDoc] = useState<Document | null>(null);
@@ -1164,9 +1188,12 @@ function OverlayLayer({
         data-prototype-visit={overlay.key}
         data-prototype-overlay={overlay.position}
       >
-        <div
-          ref={(element) => registerScroller(overlay.key, element)}
-          className="scrollbar-quiet size-full overflow-x-hidden overflow-y-auto"
+        <Scroller
+          visitKey={overlay.key}
+          register={registerScroller}
+          scrolling={scrolling}
+          safeBottom={0}
+          className="size-full"
         >
           {!artboard ? (
             <Quiet>This screen no longer exists.</Quiet>
@@ -1186,8 +1213,149 @@ function OverlayLayer({
               onDocument={onDocument}
             />
           )}
-        </div>
+        </Scroller>
       </motion.div>
     </>
+  );
+}
+
+// ---- scrolling
+
+export type Scrolling = "quiet" | "touch" | "browser";
+
+const SCROLL_CLASS: Record<Scrolling, string> = {
+  quiet: "scrollbar-quiet",
+  touch: "scrollbar-none",
+  browser: "",
+};
+
+/** How long a touch scroll indicator stays after scrolling stops. */
+const INDICATOR_MS = 900;
+
+/** A screen's scrolling area, with a device's safe area past its end. */
+function Scroller({
+  visitKey,
+  register,
+  scrolling,
+  safeBottom,
+  className,
+  onGutter,
+  children,
+}: {
+  visitKey: number;
+  register: (key: number, element: HTMLDivElement | null) => void;
+  scrolling: Scrolling;
+  safeBottom: number;
+  className?: string;
+  /** The width a scrollbar takes, so the screen lays out beside it. */
+  onGutter?: (width: number) => void;
+  children: ReactNode;
+}) {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const gutterRef = useRef(onGutter);
+  gutterRef.current = onGutter;
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === "undefined") return;
+    // A browser scrollbar that takes room narrows the page, as in a real
+    // window; overlay scrollbars and touch scrolling take none.
+    const observer = new ResizeObserver(() => read());
+    const read = () => {
+      // The content growing past the screen is what brings a scrollbar.
+      for (const child of element.children) observer.observe(child);
+      gutterRef.current?.(
+        Math.max(0, element.offsetWidth - element.clientWidth),
+      );
+    };
+    observer.observe(element);
+    const added = new MutationObserver(read);
+    added.observe(element, { childList: true });
+    read();
+    return () => {
+      observer.disconnect();
+      added.disconnect();
+    };
+  }, [element]);
+  const ref = useCallback(
+    (next: HTMLDivElement | null) => {
+      register(visitKey, next);
+      setElement(next);
+    },
+    [register, visitKey],
+  );
+  return (
+    <>
+      <div
+        ref={ref}
+        data-prototype-scroll={scrolling}
+        className={cn(
+          "overflow-x-hidden overflow-y-auto overscroll-contain",
+          SCROLL_CLASS[scrolling],
+          className,
+        )}
+      >
+        {children}
+        {safeBottom > 0 ? (
+          <div
+            aria-hidden="true"
+            data-prototype-safe-area=""
+            style={{ height: safeBottom }}
+          />
+        ) : null}
+      </div>
+      {scrolling === "touch" ? (
+        <TouchIndicator target={element} inset={Math.max(3, safeBottom)} />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A phone's scroll indicator: a thin bar over the content's edge that shows
+ * while the screen scrolls and fades once it stops. It takes no width.
+ */
+function TouchIndicator({
+  target,
+  inset,
+}: {
+  target: HTMLDivElement | null;
+  /** Kept clear at the top and bottom, inside rounded screen corners. */
+  inset: number;
+}) {
+  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!target) return;
+    let timer = 0;
+    const onScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = target;
+      if (scrollHeight <= clientHeight + 1) {
+        setShown(false);
+        return;
+      }
+      const track = clientHeight - inset * 2;
+      const height = Math.max(32, (track * clientHeight) / scrollHeight);
+      const progress = scrollTop / (scrollHeight - clientHeight);
+      setBar({ top: inset + progress * (track - height), height });
+      setShown(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setShown(false), INDICATOR_MS);
+    };
+    target.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      target.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+    };
+  }, [target, inset]);
+  if (!bar) return null;
+  return (
+    <span
+      aria-hidden="true"
+      data-prototype-scroll-indicator={shown ? "shown" : "hidden"}
+      className={cn(
+        "pointer-events-none absolute right-0.5 z-40 w-[3px] rounded-full bg-black/45 shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.4)] transition-opacity duration-200 ease-out motion-reduce:transition-none",
+        shown ? "opacity-100" : "opacity-0",
+      )}
+      style={{ top: bar.top, height: bar.height }}
+    />
   );
 }

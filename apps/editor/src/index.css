@@ -529,6 +529,14 @@ html[data-motion="reduced"] ::after {
  * ScrollArea component instead, whose bar floats over the content and takes
  * no width.
  */
+/* No scrollbar at all, the way phones scroll; content keeps its width. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @utility scrollbar-quiet {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;

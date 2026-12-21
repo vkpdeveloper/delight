@@ -27,6 +27,18 @@
             document.documentElement.dataset.agentMotion = "off";
           }
         } catch {}
+        // The browser's own cross-fade between pages rejects its promises
+        // when it can't run (with reduced motion, say). Nothing waits on
+        // them, so mark them handled before the first frame.
+        const quiet = (event) => {
+          const t = event.viewTransition;
+          if (!t) return;
+          for (const p of [t.ready, t.finished, t.updateCallbackDone]) {
+            if (p) p.catch(() => {});
+          }
+        };
+        addEventListener("pageswap", quiet);
+        addEventListener("pagereveal", quiet);
       })();
     </script>
   </head>

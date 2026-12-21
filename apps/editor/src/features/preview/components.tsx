@@ -7,6 +7,7 @@ import type { ComponentDefinition, ScalarValue } from "@delight/protocol";
 import {
   type ComponentType,
   createContext,
+  Fragment,
   type ReactNode,
   useContext,
   useEffect,
@@ -48,7 +49,10 @@ function orderedSlots(
     if (seen.has(name)) continue;
     seen.add(name);
     const content = slots.get(name);
-    if (content !== undefined) result.push(content);
+    // Each slot is keyed by its name, so React can tell them apart.
+    if (content !== undefined) {
+      result.push(<Fragment key={name}>{content}</Fragment>);
+    }
   }
   return result;
 }

@@ -33,6 +33,7 @@ import {
 import { motion } from "motion/react";
 import {
   type CSSProperties,
+  Fragment,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -575,6 +576,8 @@ export function PrototypePreview({
                   loadTailwind={loadTailwind}
                   reducedMotion={reduced}
                   showHotspots={settings.hints}
+                  scrolling={layout.touch ? "touch" : "browser"}
+                  safeBottom={layout.safeBottom}
                   windowKeys
                   onUnhandledKey={onUnhandledKey}
                 />
@@ -697,13 +700,14 @@ export function PrototypePreview({
                 <Kbd>{key(PREVIEW_KEYS.hints)}</Kbd>
               </MenuCheckboxItem>
               <MenuSeparator />
-              <MenuLabel>Background</MenuLabel>
               <MenuRadioGroup
                 value={settings.background}
                 onValueChange={(value) =>
                   update({ background: value as StageBackground })
                 }
               >
+                {/* A group's label must sit inside its group. */}
+                <MenuLabel>Background</MenuLabel>
                 <MenuRadioItem value="editor">Same as the editor</MenuRadioItem>
                 <MenuRadioItem value="light">Light</MenuRadioItem>
                 <MenuRadioItem value="dark">Dark</MenuRadioItem>
@@ -1083,20 +1087,20 @@ function ModesPicker({
       </MenuTrigger>
       <MenuContent align="end">
         {collections.map((collection, index) => (
-          <div key={collection.id}>
+          <Fragment key={collection.id}>
             {index > 0 ? <MenuSeparator /> : null}
-            <MenuLabel>{collection.name}</MenuLabel>
             <MenuRadioGroup
               value={modes[collection.id]}
               onValueChange={(value) => onMode(collection.id, value as ModeId)}
             >
+              <MenuLabel>{collection.name}</MenuLabel>
               {collection.modes.map((item) => (
                 <MenuRadioItem key={item.id} value={item.id}>
                   {item.name}
                 </MenuRadioItem>
               ))}
             </MenuRadioGroup>
-          </div>
+          </Fragment>
         ))}
       </MenuContent>
     </Menu>
