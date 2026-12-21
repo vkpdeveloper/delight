@@ -409,8 +409,20 @@ export function restart(state: PlayerState): PlayerState {
   return goTo(state, state.start);
 }
 
-/** Starts again at a screen, such as a flow's first one. */
-export function goTo(state: PlayerState, artboardId: ArtboardId): PlayerState {
+/**
+ * Starts again at a screen, such as a flow's first one. A preview stepping
+ * through a flow passes a transition (played backwards with `reverse`) and
+ * `keepStart`, so Restart still returns to where the flow begins.
+ */
+export function goTo(
+  state: PlayerState,
+  artboardId: ArtboardId,
+  options: {
+    transition?: Transition;
+    reverse?: boolean;
+    keepStart?: boolean;
+  } = {},
+): PlayerState {
   const from = currentVisit(state);
   const visit: ScreenVisit = {
     key: state.nextKey,
@@ -418,11 +430,17 @@ export function goTo(state: PlayerState, artboardId: ArtboardId): PlayerState {
     state: EMPTY_SCREEN_STATE,
   };
   return {
-    start: artboardId,
+    start: options.keepStart ? state.start : artboardId,
     history: [visit],
     overlays: [],
     nextKey: state.nextKey + 1,
-    change: { kind: "screen", from: from.key, to: visit.key, reverse: false },
+    change: {
+      kind: "screen",
+      from: from.key,
+      to: visit.key,
+      transition: options.transition,
+      reverse: options.reverse ?? false,
+    },
   };
 }
 

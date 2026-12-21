@@ -290,7 +290,9 @@ function DockArea({
   layout: ShellLayout;
   insets: CanvasInsets;
 }) {
-  const presenting = useEditorState((s) => s.presenting);
+  const presenting = useEditorState(
+    (s) => s.presenting || s.mode === "preview",
+  );
   const snap = useEditorState((s) => s.sheetSnap);
   const phone = layout === "phone";
   const hidden = presenting || (phone && snap === "full");

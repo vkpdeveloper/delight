@@ -15,6 +15,7 @@ import {
   type Op,
   type PropValue,
 } from "@delight/protocol";
+import { AnimatePresence } from "motion/react";
 import {
   type PointerEvent,
   useCallback,
@@ -360,6 +361,7 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
     <>
       <div
         className="absolute inset-0"
+        inert={preview}
         onPointerDownCapture={onPointerDownCapture}
         onWheelCapture={() => latest.current.onUserNavigate()}
         data-live-canvas=""
@@ -417,15 +419,17 @@ export function LiveCanvasSlot(props: CanvasSlotProps) {
             </>
           ) : null}
         </DelightCanvas>
+      </div>
+      <AnimatePresence>
         {preview ? (
           <LivePrototypePreview
+            key="preview"
             pageId={props.pageId}
             selection={props.selection}
             artboards={session.artboardsOnPage(props.pageId, view)}
-            insets={props.insets}
           />
         ) : null}
-      </div>
+      </AnimatePresence>
       {pageEmpty ? (
         <EmptyPageHint
           insets={props.insets}

@@ -89,6 +89,14 @@ export function EditorProvider({
   );
 }
 
+/** Editor shortcuts that still work while Preview is open. */
+const PREVIEW_COMMANDS = new Set([
+  "view.preview",
+  "editor.command-menu",
+  "editor.theme-light",
+  "editor.theme-dark",
+]);
+
 /**
  * One window-level listener for every shortcut. Single-key shortcuts are
  * ignored while typing in a field or inside a menu or dialog; shortcuts
@@ -115,6 +123,11 @@ function useGlobalShortcuts({ store, actions, commands }: EditorContextValue) {
         const shortcut = command.shortcut;
         if (!shortcut || !matchesShortcut(event, shortcut)) continue;
         if (command.when && !command.when(state)) continue;
+        // Preview takes the keyboard for the prototype and its own keys;
+        // only leaving it, the theme and the command menu still work.
+        if (state.mode === "preview" && !PREVIEW_COMMANDS.has(command.id)) {
+          continue;
+        }
         if ((typing || inWidget) && !shortcut.mod) return;
         event.preventDefault();
         command.run();

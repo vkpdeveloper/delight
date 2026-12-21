@@ -171,14 +171,72 @@ local component state.
 
 ## 4. Playing a prototype
 
-Preview plays the prototype. It starts at the selected screen (or the flow
-the person picks), runs every trigger, keeps a history for Back, stacks
+Preview (Shift+P, or the Preview button) plays the prototype full window,
+the way people will use it. It opens on the selected screen, or on the
+page's first flow, or on its first screen. Leaving Preview throws the session
+away, like every preview state.
+
+**The player.** Preview runs every trigger, keeps a history for Back, stacks
 overlays with their backdrop, and animates each change with its transition.
 In-screen changes apply to the real rendered components. Keys reach only the
 top screen or overlay, and an `afterDelay` on a screen covered by an overlay
-waits until the overlay closes. Restart goes back to
-the flow's first screen. Leaving Preview throws the session away, like every
-preview state.
+waits until the overlay closes.
+
+**Flows and screens.** The sidebar lists every flow with its description,
+and "Every screen on" the page for designs that have no flow yet. Under it
+are the flow's screens in the order people reach them: breadth first from
+the flow's first screen, following `navigate` links, including links from
+inside an overlay. Overlays aren't steps; they open on a screen. A page's
+screens read in rows, left to right. Clicking a screen jumps there.
+
+**Stepping through.** The footer has Back (the prototype's own history),
+Previous and Next (the flow's order, sliding in from their side), the
+screen's place in the flow and Restart, which goes back to the flow's first
+screen.
+
+**Devices.** The top bar picks what the prototype plays on:
+
+- **Design size**: the first screen's own width, as tall as a real device of
+  that width (a long page scrolls inside it), in a phone, tablet or browser
+  frame that fits the width.
+- **Responsive**: fills the room; drag either side (or focus a side and use
+  the arrow keys) to try other widths.
+- **Custom size**: a width and height people type.
+- **A device**: iPhone 16, iPhone 16 Pro Max, iPhone SE, Pixel 9, Galaxy S24,
+  iPad mini, iPad Pro 11″, Laptop or Desktop, at their CSS viewport sizes and
+  in their frame. Phones and tablets turn to landscape.
+
+The size on screen is Fit to screen (the default: shrink to fit, never
+enlarge), Fit width, Fill screen or Actual size. The design's modes (such as
+Light and Dark) switch from the top bar. The options menu turns the device
+frame and hotspot outlines on and off, sets the background (the editor's, or
+light or dark), hides the controls and lists the keys. Preview remembers
+these choices in the browser.
+
+**Hotspots.** A click that hits nothing outlines every hotspot for a moment.
+Show hotspots (H) keeps them outlined.
+
+**Keys.** The prototype hears every key first: a `keyDown` interaction on
+the showing screen wins, and Escape closes the top overlay. Keys it doesn't
+use are Preview's:
+
+| Key           | What it does                          |
+| ------------- | ------------------------------------- |
+| → , Space, N  | Next screen in the flow               |
+| ←             | Previous screen in the flow           |
+| ⌫             | Back                                  |
+| R             | Restart                               |
+| Z             | Next size on screen                   |
+| D             | Device frame on or off                |
+| H             | Show hotspots                         |
+| S             | Flows sidebar                         |
+| F             | Full screen                           |
+| ⌘\ or Ctrl+\  | Hide or show the controls             |
+| ?             | Preview's keys                        |
+| Esc, Shift+P  | Close Preview                         |
+
+The editor's own shortcuts (tools, panels, zoom) are off while Preview is
+open; the command menu and the editor theme still work.
 
 ## 5. Checking a prototype
 

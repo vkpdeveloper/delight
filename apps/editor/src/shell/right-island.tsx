@@ -24,8 +24,11 @@ export function RightIsland({
   const width = useEditorState((s) => s.rightWidth);
   const open = useEditorState((s) =>
     layout === "pane"
-      ? s.drawer === "right" && !s.panelsHidden && !s.presenting
-      : !s.panelsHidden && !s.presenting,
+      ? s.drawer === "right" &&
+        !s.panelsHidden &&
+        !s.presenting &&
+        s.mode !== "preview"
+      : !s.panelsHidden && !s.presenting && s.mode !== "preview",
   );
 
   return (
