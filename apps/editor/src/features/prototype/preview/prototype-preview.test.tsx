@@ -267,6 +267,18 @@ describe("PrototypePreview", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("still steps with the arrow keys after a menu has closed", async () => {
+    const { showing, press } = setup();
+    await user.click(screen.getByRole("combobox", { name: "Device" }));
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(document.querySelector('[role="listbox"][data-open]')).toBeNull(),
+    );
+    press("ArrowRight", "ArrowRight");
+    await waitFor(() => expect(showing(SCREENS.receipt)).toBeTruthy());
+  });
+
   it("gives focus back to where it was when Preview closes", async () => {
     const opener = document.createElement("button");
     opener.textContent = "Preview";
